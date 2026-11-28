@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -10,13 +9,27 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import QDate, QTime, Qt
 
+from client.models.appointment_model import AppointmentModel
+from client.controllers.appointment_controller import AppointmentController
+
 
 class BookingPage(QWidget):
 
     def __init__(self, api_service=None):
         super().__init__()
 
-        self.api_service = api_service
+        # ================= MVC =================
+
+        self.appointment_model = AppointmentModel(
+            api_service
+        )
+
+        self.appointment_controller = AppointmentController(
+            self.appointment_model
+        )
+
+        # ====================================
+
         self.doctors = []
         self.services = []
         self.selected_doctor = None
@@ -75,6 +88,10 @@ class BookingPage(QWidget):
                 background-color: #207A77;
             }
 
+            QPushButton#submitButton:disabled {
+                background-color: #A0AEC0;
+            }
+
             QPushButton#refreshButton {
                 background-color: #E8F3F2;
                 color: #278F8B;
@@ -87,7 +104,12 @@ class BookingPage(QWidget):
         self.setup_ui()
         self.load_data()
 
+    # =====================================================
+    # VIEW - GIAO DIỆN
+    # =====================================================
+
     def setup_ui(self):
+
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(30, 25, 30, 25)
         main_layout.setSpacing(15)
@@ -132,7 +154,9 @@ class BookingPage(QWidget):
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setMinimumDate(QDate.currentDate())
-        self.date_edit.setDate(QDate.currentDate().addDays(1))
+        self.date_edit.setDate(
+            QDate.currentDate().addDays(1)
+        )
         self.date_edit.setMinimumHeight(42)
 
         form.addRow("Ngày khám:", self.date_edit)
@@ -156,7 +180,7 @@ class BookingPage(QWidget):
 
         card_layout.addLayout(form)
 
-        # Hiển thị trạng thái
+        # Trạng thái
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet(
@@ -172,9 +196,13 @@ class BookingPage(QWidget):
         refresh_button.setObjectName("refreshButton")
         refresh_button.clicked.connect(self.load_data)
 
-        self.submit_button = QPushButton("XÁC NHẬN ĐẶT LỊCH")
+        self.submit_button = QPushButton(
+            "XÁC NHẬN ĐẶT LỊCH"
+        )
         self.submit_button.setObjectName("submitButton")
-        self.submit_button.clicked.connect(self.submit_booking)
+        self.submit_button.clicked.connect(
+            self.submit_booking
+        )
 
         button_layout.addWidget(refresh_button)
         button_layout.addStretch()
@@ -185,50 +213,16 @@ class BookingPage(QWidget):
         main_layout.addWidget(card)
         main_layout.addStretch()
 
-    def get_list_data(self, result):
-        data = result.get("data", [])
+    # =====================================================
+    # VIEW - HIỂN THỊ DỮ LIỆU
+    # =====================================================
 
-        if isinstance(data, dict):
-            data = data.get("results", [])
-
-        return data if isinstance(data, list) else []
-
-    def load_data(self):
-        if not self.api_service:
-            self.status_label.setText("Chưa kết nối API.")
-            return
-
-        self.status_label.setText(
-            "Đang tải danh sách bác sĩ và dịch vụ..."
-        )
-
-        # Tải bác sĩ
-        doctor_result = self.api_service.get_doctors()
-
-        if not doctor_result.get("success"):
-            self.status_label.setText(
-                "Không tải được danh sách bác sĩ. "
-                "Vui lòng đăng nhập lại."
-            )
-            return
-
-        self.doctors = self.get_list_data(doctor_result)
-
-        # Tải dịch vụ
-        service_result = self.api_service.get_services()
-
-        if not service_result.get("success"):
-            self.status_label.setText(
-                "Không tải được danh sách dịch vụ."
-            )
-            return
-
-        self.services = self.get_list_data(service_result)
+    def display_doctors(self, doctors):
 
         self.doctor_combo.clear()
-        self.service_combo.clear()
 
-        for doctor in self.doctors:
+        for doctor in doctors:
+
             name = (
                 doctor.get("full_name")
                 or doctor.get("username")
@@ -240,7 +234,12 @@ class BookingPage(QWidget):
                 doctor.get("id")
             )
 
-        for service in self.services:
+    def display_services(self, services):
+
+        self.service_combo.clear()
+
+        for service in services:
+
             name = service.get("name", "Dịch vụ")
             price = service.get("price", 0)
 
@@ -254,58 +253,104 @@ class BookingPage(QWidget):
                 name
             )
 
-        # Chọn lại bác sĩ nếu đã được truyền từ trang bác sĩ
+    # =====================================================
+    # VIEW -> CONTROLLER -> MODEL
+    # TẢI DỮ LIỆU
+    # =====================================================
+
+    def load_data(self):
+
+        self.status_label.setText(
+            "Đang tải danh sách bác sĩ và dịch vụ..."
+        )
+
+        # View gọi Controller lấy bác sĩ
+        doctor_result = (
+            self.appointment_controller.get_doctors()
+        )
+
+        if not doctor_result.get("success"):
+
+            self.status_label.setText(
+                "Không tải được danh sách bác sĩ. "
+                "Vui lòng đăng nhập lại."
+            )
+
+            return
+
+        self.doctors = doctor_result.get("data", [])
+
+        # View gọi Controller lấy dịch vụ
+        service_result = (
+            self.appointment_controller.get_services()
+        )
+
+        if not service_result.get("success"):
+
+            self.status_label.setText(
+                "Không tải được danh sách dịch vụ."
+            )
+
+            return
+
+        self.services = service_result.get("data", [])
+
+        # View hiển thị dữ liệu
+        self.display_doctors(self.doctors)
+        self.display_services(self.services)
+
+        # Chọn lại bác sĩ nếu được truyền từ trang bác sĩ
         if self.selected_doctor:
-            self.set_selected_doctor(self.selected_doctor)
+            self.set_selected_doctor(
+                self.selected_doctor
+            )
 
         if not self.doctors or not self.services:
+
             self.status_label.setText(
                 "Hiện chưa có đủ bác sĩ hoặc dịch vụ để đặt lịch."
             )
+
         else:
+
             self.status_label.setText(
                 f"Đã tải {len(self.doctors)} bác sĩ và "
                 f"{len(self.services)} dịch vụ."
             )
 
+    # =====================================================
+    # NHẬN BÁC SĨ ĐƯỢC CHỌN TỪ TRANG BÁC SĨ
+    # =====================================================
+
     def set_selected_doctor(self, doctor):
+
         self.selected_doctor = doctor
 
         doctor_id = doctor.get("id")
 
         for index in range(self.doctor_combo.count()):
+
             if self.doctor_combo.itemData(index) == doctor_id:
+
                 self.doctor_combo.setCurrentIndex(index)
                 break
 
+    # =====================================================
+    # VIEW -> CONTROLLER
+    # ĐẶT LỊCH
+    # =====================================================
+
     def submit_booking(self):
-        if not self.api_service:
-            return
 
         doctor_id = self.doctor_combo.currentData()
         service_name = self.service_combo.currentData()
 
-        if not doctor_id or not service_name:
-            QMessageBox.warning(
-                self,
-                "Thiếu thông tin",
-                "Vui lòng chọn bác sĩ và dịch vụ khám."
-            )
-            return
-
         reason = self.reason_input.toPlainText().strip()
-
-        if not reason:
-            QMessageBox.warning(
-                self,
-                "Thiếu thông tin",
-                "Vui lòng nhập lý do khám."
-            )
-            return
 
         selected_date = self.date_edit.date()
         selected_time = self.time_edit.time()
 
+        # View tổng hợp dữ liệu từ giao diện
         appointment_date = datetime(
             selected_date.year(),
             selected_date.month(),
@@ -314,16 +359,6 @@ class BookingPage(QWidget):
             selected_time.minute(),
             tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")
         )
-
-        if appointment_date <= datetime.now(
-            ZoneInfo("Asia/Ho_Chi_Minh")
-        ):
-            QMessageBox.warning(
-                self,
-                "Ngày giờ không hợp lệ",
-                "Vui lòng chọn thời gian trong tương lai."
-            )
-            return
 
         booking_data = {
             "doctor": doctor_id,
@@ -336,11 +371,16 @@ class BookingPage(QWidget):
         self.submit_button.setText("ĐANG GỬI...")
 
         try:
-            result = self.api_service.create_appointment(
-                booking_data
+
+            # Controller kiểm tra và xử lý nghiệp vụ
+            result = (
+                self.appointment_controller.create_appointment(
+                    booking_data
+                )
             )
 
             if result.get("success"):
+
                 QMessageBox.information(
                     self,
                     "Đặt lịch thành công",
@@ -355,14 +395,24 @@ class BookingPage(QWidget):
                 )
 
             else:
+
                 error_data = result.get("data") or {}
 
                 if isinstance(error_data, dict):
+
                     error_message = "\n".join(
                         f"{key}: {value}"
                         for key, value in error_data.items()
                     )
+
                 else:
+
+                    error_message = result.get(
+                        "message",
+                        "Không thể đặt lịch."
+                    )
+
+                if not error_message:
                     error_message = result.get(
                         "message",
                         "Không thể đặt lịch."
@@ -374,6 +424,17 @@ class BookingPage(QWidget):
                     error_message
                 )
 
+        except Exception as error:
+
+            QMessageBox.warning(
+                self,
+                "Lỗi",
+                f"Đã xảy ra lỗi khi đặt lịch:\n{error}"
+            )
+
         finally:
+
             self.submit_button.setEnabled(True)
-            self.submit_button.setText("XÁC NHẬN ĐẶT LỊCH")
+            self.submit_button.setText(
+                "XÁC NHẬN ĐẶT LỊCH"
+            )

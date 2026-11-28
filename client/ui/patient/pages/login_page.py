@@ -1,10 +1,12 @@
-
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout,
+    QWidget, QVBoxLayout,
     QLabel, QLineEdit, QPushButton,
-    QMessageBox, QFrame
+    QFrame
 )
 from PySide6.QtCore import Qt, Signal
+
+from client.models.auth_model import AuthModel
+from client.controllers.auth_controller import AuthController
 
 
 class LoginPage(QWidget):
@@ -14,7 +16,13 @@ class LoginPage(QWidget):
     def __init__(self, api_service):
         super().__init__()
 
-        self.api_service = api_service
+        # Khởi tạo Model
+        self.auth_model = AuthModel(api_service)
+
+        # Khởi tạo Controller
+        self.auth_controller = AuthController(
+            self.auth_model
+        )
 
         self.setStyleSheet("""
             QWidget {
@@ -70,9 +78,17 @@ class LoginPage(QWidget):
             QPushButton#loginButton:hover {
                 background-color: #207A77;
             }
+
+            QPushButton#loginButton:disabled {
+                background-color: #A0AEC0;
+            }
         """)
 
         self.setup_ui()
+
+    # =====================================================
+    # VIEW - GIAO DIỆN
+    # =====================================================
 
     def setup_ui(self):
 
@@ -135,6 +151,7 @@ class LoginPage(QWidget):
         self.password_input.setPlaceholderText(
             "Nhập mật khẩu"
         )
+
         self.password_input.setEchoMode(
             QLineEdit.Password
         )
@@ -142,7 +159,7 @@ class LoginPage(QWidget):
         layout.addWidget(password_label)
         layout.addWidget(self.password_input)
 
-        # Thông báo lỗi
+        # Thông báo
         self.message_label = QLabel("")
         self.message_label.setStyleSheet(
             "color: #D64545; font-size: 12px;"
@@ -151,10 +168,13 @@ class LoginPage(QWidget):
 
         layout.addWidget(self.message_label)
 
-        # Nút đăng nhập
+        # Button
         self.login_button = QPushButton("ĐĂNG NHẬP")
         self.login_button.setObjectName("loginButton")
-        self.login_button.clicked.connect(self.handle_login)
+
+        self.login_button.clicked.connect(
+            self.handle_login
+        )
 
         layout.addWidget(self.login_button)
 
@@ -164,79 +184,52 @@ class LoginPage(QWidget):
             self.handle_login
         )
 
+    # =====================================================
+    # VIEW -> CONTROLLER
+    # =====================================================
+
     def handle_login(self):
 
         username = self.username_input.text().strip()
         password = self.password_input.text()
 
-        if not username or not password:
-            self.message_label.setText(
-                "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu."
-            )
-            return
-
-        self.login_button.setEnabled(False)
-        self.login_button.setText("ĐANG ĐĂNG NHẬP...")
         self.message_label.clear()
 
+        # View lấy dữ liệu từ giao diện
+        self.login_button.setEnabled(False)
+        self.login_button.setText("ĐANG ĐĂNG NHẬP...")
+
         try:
-            # Bước 1: Đăng nhập lấy JWT
-            result = self.api_service.login(
+
+            # Gọi Controller xử lý đăng nhập
+            result = self.auth_controller.login(
                 username,
                 password
             )
 
+            # Đăng nhập thất bại
             if not result.get("success"):
-                error_data = result.get("data") or {}
-
-                message = (
-                    error_data.get("detail")
-                    or result.get("message")
-                    or "Đăng nhập thất bại."
-                )
-
-                self.message_label.setText(message)
-                return
-
-            # Bước 2: Lấy thông tin tài khoản
-            user_result = self.api_service.get_current_user()
-
-            if not user_result.get("success"):
-                self.api_service.logout()
-
                 self.message_label.setText(
-                    "Không lấy được thông tin tài khoản."
+                    result.get(
+                        "message",
+                        "Đăng nhập thất bại."
+                    )
                 )
                 return
 
-            user_data = user_result.get("data") or {}
+            # Đăng nhập thành công
+            user_data = result.get("user_data") or {}
 
-            # Chỉ cho phép tài khoản bệnh nhân vào cổng bệnh nhân
-            if user_data.get("role") != "PATIENT":
-                self.api_service.logout()
-
-                self.message_label.setText(
-                    "Tài khoản này không thuộc nhóm bệnh nhân."
-                )
-                return
-
-            # Bước 3: Lấy hồ sơ bệnh nhân
-            profile_result = (
-                self.api_service.get_patient_profile()
-            )
-
-            if profile_result.get("success"):
-                profile_data = profile_result.get("data") or {}
-                user_data.update(profile_data)
-
-            # Phát tín hiệu đăng nhập thành công
+            # Phát tín hiệu để Main Window chuyển giao diện
             self.login_success.emit(user_data)
 
         except Exception as error:
+
             self.message_label.setText(
                 f"Đã xảy ra lỗi: {error}"
             )
 
         finally:
+
             self.login_button.setEnabled(True)
             self.login_button.setText("ĐĂNG NHẬP")

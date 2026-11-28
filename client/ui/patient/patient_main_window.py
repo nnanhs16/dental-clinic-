@@ -1,4 +1,3 @@
-
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -23,15 +22,26 @@ from client.ui.patient.pages.reviews_page import ReviewsPage
 
 class PatientMainWindow(QMainWindow):
 
-    def __init__(self, api_service=None, user_data=None):
+    def __init__(
+        self,
+        api_service=None,
+        user_data=None
+    ):
         super().__init__()
 
         self.api_service = api_service
         self.user_data = user_data or {}
+
         self.selected_doctor = None
 
-        self.setWindowTitle("Dental Care - Cổng thông tin bệnh nhân")
-        self.setMinimumSize(1200, 750)
+        self.setWindowTitle(
+            "Dental Care - Cổng thông tin bệnh nhân"
+        )
+
+        self.setMinimumSize(
+            1200,
+            750
+        )
 
         self.setup_ui()
 
@@ -42,18 +52,32 @@ class PatientMainWindow(QMainWindow):
     def setup_ui(self):
 
         central_widget = QWidget()
-        self.setCentralWidget(central_widget)
 
-        root_layout = QHBoxLayout(central_widget)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
+        self.setCentralWidget(
+            central_widget
+        )
+
+        root_layout = QHBoxLayout(
+            central_widget
+        )
+
+        root_layout.setContentsMargins(
+            0, 0, 0, 0
+        )
+
+        root_layout.setSpacing(
+            0
+        )
 
         # =====================================
         # 1. SIDEBAR
         # =====================================
 
         self.sidebar = PatientSidebar()
-        root_layout.addWidget(self.sidebar)
+
+        root_layout.addWidget(
+            self.sidebar
+        )
 
         # =====================================
         # 2. KHU VỰC BÊN PHẢI
@@ -61,9 +85,17 @@ class PatientMainWindow(QMainWindow):
 
         right_widget = QWidget()
 
-        right_layout = QVBoxLayout(right_widget)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(0)
+        right_layout = QVBoxLayout(
+            right_widget
+        )
+
+        right_layout.setContentsMargins(
+            0, 0, 0, 0
+        )
+
+        right_layout.setSpacing(
+            0
+        )
 
         # =====================================
         # 3. HEADER
@@ -75,21 +107,30 @@ class PatientMainWindow(QMainWindow):
             or "Bệnh nhân"
         )
 
-        self.header = PatientHeader(user_name)
-        right_layout.addWidget(self.header)
+        self.header = PatientHeader(
+            user_name
+        )
+
+        right_layout.addWidget(
+            self.header
+        )
 
         # =====================================
         # 4. STACKED WIDGET
         # =====================================
 
         self.stack = QStackedWidget()
+
         self.pages = {}
 
         # =====================================
         # 5. TRANG CHỦ
         # =====================================
 
-        self.home_page = HomePage(self.user_data)
+        self.home_page = HomePage(
+            user_data=self.user_data,
+            api_service=self.api_service
+        )
 
         self.home_page.parent_window = self
 
@@ -196,69 +237,104 @@ class PatientMainWindow(QMainWindow):
         # 12. HOÀN THIỆN GIAO DIỆN
         # =====================================
 
-        right_layout.addWidget(self.stack)
+        right_layout.addWidget(
+            self.stack
+        )
 
-        root_layout.addWidget(right_widget)
+        root_layout.addWidget(
+            right_widget
+        )
 
-        # Kết nối sự kiện chuyển trang từ Sidebar
+        # =====================================
+        # 13. KẾT NỐI SIDEBAR
+        # =====================================
+
         self.sidebar.page_changed.connect(
             self.navigate_to
         )
 
-        # Mặc định mở trang chủ
-        self.navigate_to("home")
+        # =====================================
+        # 14. MẶC ĐỊNH TRANG CHỦ
+        # =====================================
+
+        self.navigate_to(
+            "home"
+        )
 
     # ==========================================
     # ĐĂNG KÝ TRANG
     # ==========================================
 
-    def register_page(self, page_id, page, title):
+    def register_page(
+        self,
+        page_id,
+        page,
+        title
+    ):
 
         self.pages[page_id] = {
             "widget": page,
             "title": title
         }
 
-        self.stack.addWidget(page)
+        self.stack.addWidget(
+            page
+        )
 
     # ==========================================
     # CHUYỂN TRANG
     # ==========================================
 
-    def navigate_to(self, page_id):
+    def navigate_to(
+        self,
+        page_id
+    ):
 
         if page_id not in self.pages:
             return
 
-        page_info = self.pages[page_id]
+        page_info = self.pages[
+            page_id
+        ]
 
-        # Hiển thị trang được chọn
+        # Hiển thị trang
         self.stack.setCurrentWidget(
             page_info["widget"]
         )
 
-        # Cập nhật tiêu đề Header
+        # Cập nhật tiêu đề
         self.header.set_title(
             page_info["title"]
         )
 
-        # Tải lại dữ liệu khi mở trang lịch sử
-        if page_id == "history":
+        # =====================================
+        # LOAD DỮ LIỆU TRANG
+        # =====================================
+
+        if page_id == "home":
+
+            self.home_page.load_statistics()
+
+        elif page_id == "history":
+
             self.history_page.load_all_data()
 
-        # Tải lại thông tin cá nhân
         elif page_id == "account":
+
             self.account_page.load_profile()
 
-        # Tải lại danh sách đánh giá
         elif page_id == "reviews":
+
             self.reviews_page.load_reviews()
 
     # ==========================================
     # CHỌN BÁC SĨ ĐỂ ĐẶT LỊCH
     # ==========================================
 
-    def select_doctor_for_booking(self, doctor):
+    def select_doctor_for_booking(
+        self,
+        doctor
+    ):
 
         self.selected_doctor = doctor
 
@@ -266,4 +342,6 @@ class PatientMainWindow(QMainWindow):
             doctor
         )
 
-        self.navigate_to("booking")
+        self.navigate_to(
+            "booking"
+        )

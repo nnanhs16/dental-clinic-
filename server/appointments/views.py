@@ -60,11 +60,18 @@ class AppointmentListCreateView(generics.ListCreateAPIView):
 
 
 # API xem chi tiết, đổi lịch và hủy lịch
+# API xem chi tiết, đổi lịch
 class AppointmentDetailView(generics.RetrieveUpdateAPIView):
 
     serializer_class = AppointmentSerializer
     permission_classes = [permissions.IsAuthenticated]
-    http_method_names = ["get", "patch", "head", "options"]
+
+    http_method_names = [
+        "get",
+        "patch",
+        "head",
+        "options"
+    ]
 
     def get_queryset(self):
         return Appointment.objects.filter(
@@ -75,11 +82,17 @@ class AppointmentDetailView(generics.RetrieveUpdateAPIView):
         )
 
     def perform_update(self, serializer):
+
         appointment = self.get_object()
 
-        if appointment.status != Appointment.Status.PENDING:
+        # Cho phép đổi lịch khi đang chờ
+        # hoặc đã được xác nhận
+        if appointment.status not in [
+            Appointment.Status.PENDING,
+            Appointment.Status.CONFIRMED
+        ]:
             raise ValidationError(
-                "Chỉ lịch hẹn đang chờ xác nhận mới được thay đổi."
+                "Lịch hẹn này không thể thay đổi."
             )
 
         serializer.save()
