@@ -86,11 +86,26 @@ class PatientRegisterSerializer(serializers.ModelSerializer):
 
     # Kiểm tra email đã tồn tại chưa
     def validate_email(self, value):
+        value = value.strip()
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(
                 "Email này đã được sử dụng."
             )
 
+        return value
+
+    # Kiểm tra số điện thoại đã được đăng ký chưa
+    def validate_phone_number(self, value):
+        value = value.strip()
+        if User.objects.filter(phone_number=value).exists():
+            raise serializers.ValidationError("Số điện thoại này đã được sử dụng.")
+        return value
+
+    def validate_full_name(self, value):
+        # Cho phép tiếng Việt có dấu, khoảng trắng; không kiểm tra trùng họ tên.
+        value = " ".join(value.strip().split())
+        if not value:
+            raise serializers.ValidationError("Vui lòng nhập họ và tên.")
         return value
 
     # Tạo tài khoản và hồ sơ bệnh nhân

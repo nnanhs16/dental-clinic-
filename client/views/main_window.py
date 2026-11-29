@@ -1,13 +1,13 @@
-
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout,
     QHBoxLayout, QStackedWidget
 )
 
-from client.ui.components.sidebar import Sidebar
-from client.ui.components.header import Header
-from client.ui.pages.dashboard_page import DashboardPage
-from client.ui.pages.placeholder_page import PlaceholderPage
+from client.views.components.sidebar import Sidebar
+from client.views.components.header import Header
+
+from client.views.pages.dashboard_page import DashboardPage
+from client.views.pages.placeholder_page import PlaceholderPage
 
 
 class MainWindow(QMainWindow):
@@ -45,7 +45,11 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.pages = {}
 
-        self.add_page("dashboard", DashboardPage(), "Tổng quan")
+        self.add_page(
+            "dashboard",
+            DashboardPage(),
+            "Tổng quan"
+        )
 
         self.add_page(
             "patients",
@@ -100,6 +104,7 @@ class MainWindow(QMainWindow):
             "widget": page,
             "title": title
         }
+
         self.stack.addWidget(page)
 
     def navigate_to(self, page_id):

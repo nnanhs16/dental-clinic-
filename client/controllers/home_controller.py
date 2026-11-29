@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+
+
 class HomeController:
     """
     CONTROLLER:
@@ -8,7 +11,7 @@ class HomeController:
         self.home_model = home_model
 
     # ==========================================
-    # CHUẨN HÓA DỮ LIỆU
+    # CHUẨN HÓA DỮ LIỆU API
     # ==========================================
 
     def normalize_data(self, result):
@@ -16,16 +19,11 @@ class HomeController:
         if not result.get("success"):
             return result
 
-        data = result.get(
-            "data",
-            []
-        )
+        data = result.get("data", [])
 
+        # API có thể trả về dạng phân trang
         if isinstance(data, dict):
-            data = data.get(
-                "results",
-                []
-            )
+            data = data.get("results", [])
 
         if not isinstance(data, list):
             data = []
@@ -33,10 +31,7 @@ class HomeController:
         return {
             "success": True,
             "data": data,
-            "message": result.get(
-                "message",
-                ""
-            )
+            "message": result.get("message", "")
         }
 
     # ==========================================
@@ -47,9 +42,7 @@ class HomeController:
 
         result = self.home_model.get_appointments()
 
-        return self.normalize_data(
-            result
-        )
+        return self.normalize_data(result)
 
     # ==========================================
     # LỊCH SỬ KHÁM
@@ -59,9 +52,7 @@ class HomeController:
 
         result = self.home_model.get_medical_records()
 
-        return self.normalize_data(
-            result
-        )
+        return self.normalize_data(result)
 
     # ==========================================
     # DỊCH VỤ
@@ -71,9 +62,52 @@ class HomeController:
 
         result = self.home_model.get_services()
 
-        return self.normalize_data(
-            result
+        return self.normalize_data(result)
+
+    # ==========================================
+    # KIỂM TRA LỊCH HẸN SẮP TỚI
+    # ==========================================
+
+    def is_upcoming_appointment(self, appointment):
+
+        status = appointment.get("status")
+
+        # Chỉ tính lịch chưa hủy và chưa hoàn thành
+        valid_statuses = [
+            "PENDING",
+            "CONFIRMED"
+        ]
+
+        if status not in valid_statuses:
+            return False
+
+        appointment_datetime = appointment.get(
+            "appointment_datetime"
         )
+
+        if not appointment_datetime:
+            return False
+
+        try:
+
+            # Chuyển chuỗi ISO thành datetime
+            appointment_datetime = datetime.fromisoformat(
+                appointment_datetime.replace("Z", "+00:00")
+            )
+
+            # Nếu datetime không có timezone
+            if appointment_datetime.tzinfo is None:
+                appointment_datetime = appointment_datetime.replace(
+                    tzinfo=timezone.utc
+                )
+
+            current_datetime = datetime.now(timezone.utc)
+
+            return appointment_datetime > current_datetime
+
+        except (ValueError, TypeError):
+
+            return False
 
     # ==========================================
     # THỐNG KÊ TRANG CHỦ
@@ -87,7 +121,53 @@ class HomeController:
 
         services_result = self.get_services()
 
-        # Nếu một API lỗi thì vẫn cho trang chủ hiển thị
+        # ======================================
+        # KIỂM TRA LỖI API
+        # ======================================
+
+        errors = []
+
+        if not appointments_result.get("success"):
+            errors.append(
+                appointments_result.get(
+                    "message",
+                    "Không thể tải lịch hẹn."
+                )
+            )
+
+        if not records_result.get("success"):
+            errors.append(
+                records_result.get(
+                    "message",
+                    "Không thể tải lịch sử khám."
+                )
+            )
+
+        if not services_result.get("success"):
+            errors.append(
+                services_result.get(
+                    "message",
+                    "Không thể tải dịch vụ."
+                )
+            )
+
+        # Nếu cả 3 API đều lỗi
+        if (
+            not appointments_result.get("success")
+            and not records_result.get("success")
+            and not services_result.get("success")
+        ):
+
+            return {
+                "success": False,
+                "data": None,
+                "message": "Không thể tải dữ liệu trang chủ."
+            }
+
+        # ======================================
+        # LẤY DỮ LIỆU
+        # ======================================
+
         appointments = (
             appointments_result.get("data", [])
             if appointments_result.get("success")
@@ -106,37 +186,29 @@ class HomeController:
             else []
         )
 
-        # Lịch hẹn chưa bị hủy
-        upcoming_appointments = []
+        # ======================================
+        # ĐẾM LỊCH HẸN SẮP TỚI
+        # ======================================
 
-        for appointment in appointments:
+        upcoming_appointments = [
+            appointment
+            for appointment in appointments
+            if self.is_upcoming_appointment(appointment)
+        ]
 
-            status = appointment.get(
-                "status",
-                ""
-            )
+        # ======================================
+        # ĐẾM DỊCH VỤ ĐANG HOẠT ĐỘNG
+        # ======================================
 
-            if status not in [
-                "CANCELLED",
-                "COMPLETED",
-            ]:
+        active_services = [
+            service
+            for service in services
+            if service.get("is_active", True)
+        ]
 
-                upcoming_appointments.append(
-                    appointment
-                )
-
-        # Chỉ tính dịch vụ đang hoạt động
-        active_services = []
-
-        for service in services:
-
-            if service.get(
-                "is_active",
-                True
-            ):
-                active_services.append(
-                    service
-                )
+        # ======================================
+        # KẾT QUẢ
+        # ======================================
 
         return {
             "success": True,
@@ -149,6 +221,11 @@ class HomeController:
                 ),
                 "services": len(
                     active_services
-                ),
-            }
+                )
+            },
+            "message": (
+                " ".join(errors)
+                if errors
+                else "Tải dữ liệu thành công."
+            )
         }

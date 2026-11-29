@@ -108,8 +108,13 @@ class AppointmentController:
             }
 
         vietnam_timezone = ZoneInfo("Asia/Ho_Chi_Minh")
-
         now = datetime.now(vietnam_timezone)
+
+        # Nếu datetime không có timezone thì gắn múi giờ Việt Nam
+        if selected_datetime.tzinfo is None:
+            selected_datetime = selected_datetime.replace(
+                tzinfo=vietnam_timezone
+            )
 
         if selected_datetime <= now:
             return {
@@ -128,7 +133,6 @@ class AppointmentController:
 
     def create_appointment(self, booking_data):
 
-        # Kiểm tra dữ liệu
         validation_result = self.validate_booking(
             booking_data
         )
@@ -136,7 +140,6 @@ class AppointmentController:
         if not validation_result.get("success"):
             return validation_result
 
-        # Dữ liệu hợp lệ thì Model gửi API
         return self.appointment_model.create_appointment(
             booking_data
         )

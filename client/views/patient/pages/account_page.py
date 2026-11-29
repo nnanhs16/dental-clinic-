@@ -1,49 +1,76 @@
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
-    QLabel, QLineEdit, QPushButton, QMessageBox,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QMessageBox,
     QFrame
 )
-from PySide6.QtCore import Qt
 
-from client.models.patient_model import PatientModel
-from client.controllers.patient_controller import PatientController
+from PySide6.QtCore import Qt
 
 
 class AccountPage(QWidget):
     """
     VIEW:
+
     Hiển thị giao diện tài khoản bệnh nhân.
 
-    Không gọi API trực tiếp.
-    Các thao tác dữ liệu được xử lý thông qua Controller.
+    View chịu trách nhiệm:
+    - Hiển thị thông tin
+    - Nhận dữ liệu từ người dùng
+    - Gửi yêu cầu tới PatientController
+    - Hiển thị kết quả
+
+    View không:
+    - Khởi tạo Model
+    - Khởi tạo Controller
+    - Gọi API trực tiếp
     """
 
-    def __init__(self, api_service, user_data=None):
+    def __init__(
+        self,
+        patient_controller=None,
+        user_data=None
+    ):
         super().__init__()
 
+        # Controller được truyền từ MainWindow
+        self.patient_controller = patient_controller
+
+        # Dữ liệu người dùng đăng nhập
         self.user_data = user_data or {}
 
-        # Khởi tạo Model
-        self.patient_model = PatientModel(api_service)
-
-        # Khởi tạo Controller
-        self.patient_controller = PatientController(
-            self.patient_model
-        )
-
         self.setup_ui()
-        self.load_profile()
 
     # =========================================================
     # VIEW - THIẾT KẾ GIAO DIỆN
     # =========================================================
 
     def setup_ui(self):
+
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(25, 20, 25, 20)
+
+        # Khắc phục QLabel bị kế thừa nền xám từ stylesheet toàn ứng dụng
+        self.setStyleSheet("QLabel { background-color: transparent; }")
+
+        main_layout.setContentsMargins(
+            25, 20, 25, 20
+        )
+
         main_layout.setSpacing(18)
 
-        title = QLabel("Tài khoản cá nhân")
+        # =====================================================
+        # TIÊU ĐỀ
+        # =====================================================
+
+        title = QLabel(
+            "Tài khoản cá nhân"
+        )
+
         title.setStyleSheet("""
             font-size: 24px;
             font-weight: bold;
@@ -53,15 +80,21 @@ class AccountPage(QWidget):
         subtitle = QLabel(
             "Quản lý và cập nhật thông tin cá nhân của bạn."
         )
-        subtitle.setStyleSheet(
-            "color: #718096; font-size: 13px;"
-        )
+
+        subtitle.setStyleSheet("""
+            color: #718096;
+            font-size: 13px;
+        """)
 
         main_layout.addWidget(title)
         main_layout.addWidget(subtitle)
 
-        # Card chứa thông tin
+        # =====================================================
+        # CARD THÔNG TIN
+        # =====================================================
+
         card = QFrame()
+
         card.setStyleSheet("""
             QFrame {
                 background-color: white;
@@ -71,10 +104,18 @@ class AccountPage(QWidget):
         """)
 
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(25, 25, 25, 25)
+
+        card_layout.setContentsMargins(
+            25, 25, 25, 25
+        )
+
         card_layout.setSpacing(18)
 
-        form_title = QLabel("Thông tin cá nhân")
+        # Tiêu đề Card
+        form_title = QLabel(
+            "Thông tin cá nhân"
+        )
+
         form_title.setStyleSheet("""
             font-size: 17px;
             font-weight: bold;
@@ -82,11 +123,21 @@ class AccountPage(QWidget):
             border: none;
         """)
 
-        card_layout.addWidget(form_title)
+        card_layout.addWidget(
+            form_title
+        )
+
+        # =====================================================
+        # FORM
+        # =====================================================
 
         form = QFormLayout()
+
         form.setSpacing(15)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+
+        form.setLabelAlignment(
+            Qt.AlignmentFlag.AlignLeft
+        )
 
         # Các trường nhập thông tin
         self.full_name_input = QLineEdit()
@@ -97,6 +148,7 @@ class AccountPage(QWidget):
         self.address_input = QLineEdit()
         self.occupation_input = QLineEdit()
 
+        # Placeholder
         self.date_of_birth_input.setPlaceholderText(
             "Ví dụ: 2005-03-16"
         )
@@ -105,6 +157,7 @@ class AccountPage(QWidget):
             "Ví dụ: FEMALE hoặc MALE"
         )
 
+        # Danh sách các Input
         self.inputs = [
             self.full_name_input,
             self.email_input,
@@ -115,9 +168,14 @@ class AccountPage(QWidget):
             self.occupation_input
         ]
 
-        # Style các trường nhập
+        # =====================================================
+        # STYLE INPUT
+        # =====================================================
+
         for field in self.inputs:
+
             field.setMinimumHeight(38)
+
             field.setStyleSheet("""
                 QLineEdit {
                     border: 1px solid #CBD5E0;
@@ -130,19 +188,58 @@ class AccountPage(QWidget):
                 QLineEdit:focus {
                     border: 1px solid #3182CE;
                 }
+
+                QLineEdit:disabled {
+                    background-color: #EDF2F7;
+                    color: #718096;
+                }
             """)
 
-        form.addRow("Họ và tên:", self.full_name_input)
-        form.addRow("Email:", self.email_input)
-        form.addRow("Số điện thoại:", self.phone_input)
-        form.addRow("Ngày sinh:", self.date_of_birth_input)
-        form.addRow("Giới tính:", self.gender_input)
-        form.addRow("Địa chỉ:", self.address_input)
-        form.addRow("Nghề nghiệp:", self.occupation_input)
+        # =====================================================
+        # THÊM INPUT VÀO FORM
+        # =====================================================
+
+        form.addRow(
+            "Họ và tên:",
+            self.full_name_input
+        )
+
+        form.addRow(
+            "Email:",
+            self.email_input
+        )
+
+        form.addRow(
+            "Số điện thoại:",
+            self.phone_input
+        )
+
+        form.addRow(
+            "Ngày sinh:",
+            self.date_of_birth_input
+        )
+
+        form.addRow(
+            "Giới tính:",
+            self.gender_input
+        )
+
+        form.addRow(
+            "Địa chỉ:",
+            self.address_input
+        )
+
+        form.addRow(
+            "Nghề nghiệp:",
+            self.occupation_input
+        )
 
         card_layout.addLayout(form)
 
-        # Ghi chú
+        # =====================================================
+        # GHI CHÚ
+        # =====================================================
+
         note = QLabel(
             "Lưu ý: Ngày sinh nhập theo định dạng YYYY-MM-DD."
         )
@@ -155,12 +252,23 @@ class AccountPage(QWidget):
 
         card_layout.addWidget(note)
 
-        # Nút lưu
+        # =====================================================
+        # BUTTON
+        # =====================================================
+
         button_layout = QHBoxLayout()
+
         button_layout.addStretch()
 
-        self.save_button = QPushButton("Lưu thay đổi")
-        self.save_button.setMinimumSize(140, 42)
+        self.save_button = QPushButton(
+            "Lưu thay đổi"
+        )
+
+        self.save_button.setMinimumSize(
+            140,
+            42
+        )
+
         self.save_button.setCursor(
             Qt.CursorShape.PointingHandCursor
         )
@@ -184,20 +292,31 @@ class AccountPage(QWidget):
             }
         """)
 
-        # View kết nối sự kiện với Controller thông qua hàm
-        self.save_button.clicked.connect(self.save_profile)
+        # View kết nối sự kiện
+        self.save_button.clicked.connect(
+            self.save_profile
+        )
 
-        button_layout.addWidget(self.save_button)
-        card_layout.addLayout(button_layout)
+        button_layout.addWidget(
+            self.save_button
+        )
+
+        card_layout.addLayout(
+            button_layout
+        )
 
         main_layout.addWidget(card)
+
         main_layout.addStretch()
 
     # =========================================================
     # VIEW - HIỂN THỊ DỮ LIỆU
     # =========================================================
 
-    def display_profile(self, profile):
+    def display_profile(
+        self,
+        profile
+    ):
         """
         Hiển thị dữ liệu hồ sơ lên giao diện.
         """
@@ -231,17 +350,33 @@ class AccountPage(QWidget):
         )
 
     # =========================================================
-    # VIEW -> CONTROLLER -> MODEL -> API
+    # VIEW -> CONTROLLER
+    # LOAD PROFILE
     # =========================================================
 
     def load_profile(self):
         """
-        View yêu cầu Controller lấy dữ liệu hồ sơ.
+        View yêu cầu Controller lấy thông tin hồ sơ.
         """
+
+        if not self.patient_controller:
+
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Chưa kết nối PatientController."
+            )
+
+            return
 
         result = self.patient_controller.load_profile()
 
+        # =====================================================
+        # KIỂM TRA KẾT QUẢ
+        # =====================================================
+
         if not result.get("success"):
+
             QMessageBox.warning(
                 self,
                 "Thông báo",
@@ -250,67 +385,129 @@ class AccountPage(QWidget):
                     "Không thể tải thông tin cá nhân."
                 )
             )
+
             return
 
-        profile = result.get("data", {})
+        profile = result.get(
+            "data",
+            {}
+        )
 
-        # Xử lý nếu API trả dữ liệu trong results
-        if isinstance(profile, dict) and "results" in profile:
+        # =====================================================
+        # XỬ LÝ DATA
+        # =====================================================
+
+        if (
+            isinstance(profile, dict)
+            and "results" in profile
+        ):
+
             profile = profile["results"]
 
         if not isinstance(profile, dict):
+
             QMessageBox.warning(
                 self,
                 "Thông báo",
                 "Dữ liệu hồ sơ không đúng định dạng."
             )
+
             return
 
-        # View chỉ hiển thị dữ liệu
-        self.display_profile(profile)
+        # =====================================================
+        # HIỂN THỊ
+        # =====================================================
+
+        self.display_profile(
+            profile
+        )
 
     # =========================================================
-    # VIEW -> CONTROLLER -> MODEL -> API
+    # VIEW -> CONTROLLER
+    # SAVE PROFILE
     # =========================================================
 
     def save_profile(self):
         """
         Lấy dữ liệu từ giao diện.
-        Gửi dữ liệu cho Controller xử lý.
+        Gửi dữ liệu tới Controller.
         """
+
+        if not self.patient_controller:
+
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Chưa kết nối PatientController."
+            )
+
+            return
+
+        # =====================================================
+        # LẤY DỮ LIỆU TỪ FORM
+        # =====================================================
 
         data = {
             "full_name": self.full_name_input.text().strip(),
+
             "email": self.email_input.text().strip(),
+
             "phone_number": self.phone_input.text().strip(),
+
             "date_of_birth": (
-                self.date_of_birth_input.text().strip() or None
+                self.date_of_birth_input.text().strip()
+                or None
             ),
+
             "gender": self.gender_input.text().strip(),
+
             "address": self.address_input.text().strip(),
+
             "occupation": self.occupation_input.text().strip()
         }
 
+        # =====================================================
+        # TRẠNG THÁI BUTTON
+        # =====================================================
+
         self.save_button.setEnabled(False)
-        self.save_button.setText("Đang lưu...")
 
-        # View gọi Controller, không gọi APIService
-        result = self.patient_controller.update_profile(data)
+        self.save_button.setText(
+            "Đang lưu..."
+        )
 
+        # =====================================================
+        # VIEW -> CONTROLLER
+        # =====================================================
+
+        result = self.patient_controller.update_profile(
+            data
+        )
+
+        # Khôi phục button
         self.save_button.setEnabled(True)
-        self.save_button.setText("Lưu thay đổi")
+
+        self.save_button.setText(
+            "Lưu thay đổi"
+        )
+
+        # =====================================================
+        # XỬ LÝ KẾT QUẢ
+        # =====================================================
 
         if result.get("success"):
+
             QMessageBox.information(
                 self,
                 "Thành công",
                 "Thông tin cá nhân đã được cập nhật."
             )
 
-            # Tải lại dữ liệu mới
+            # Tải lại hồ sơ sau khi cập nhật
             self.load_profile()
 
         else:
+
             QMessageBox.warning(
                 self,
                 "Không thể cập nhật",

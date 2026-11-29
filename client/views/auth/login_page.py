@@ -1,0 +1,541 @@
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QLabel, QLineEdit,
+    QPushButton, QMessageBox, QFrame
+)
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont
+
+
+class LoginPage(QWidget):
+    login_success = Signal(object)
+
+    def __init__(self, auth_controller):
+        super().__init__()
+
+        self.auth_controller = auth_controller
+        self.is_register_mode = False
+
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #F5F7FA;
+                font-family: Arial;
+            }
+
+            QLabel {
+                background-color: transparent;
+            }
+
+            QFrame#loginCard {
+                background-color: white;
+                border-radius: 14px;
+            }
+
+            QLineEdit {
+                border: 1px solid #D9DEE7;
+                border-radius: 7px;
+                padding: 12px;
+                font-size: 14px;
+                background: white;
+                color: #172B4D;
+            }
+
+            QLineEdit:focus {
+                border: 1px solid #2563EB;
+            }
+
+            QPushButton#loginButton {
+                background-color: #2563EB;
+                color: white;
+                border: none;
+                border-radius: 7px;
+                padding: 12px;
+                font-size: 15px;
+                font-weight: bold;
+            }
+
+            QPushButton#loginButton:hover {
+                background-color: #1D4ED8;
+            }
+
+            QPushButton#loginButton:disabled {
+                background-color: #93B4F5;
+            }
+
+            QPushButton#registerButton {
+                background-color: #E8F0FE;
+                color: #2563EB;
+                border: none;
+                border-radius: 7px;
+                padding: 10px;
+                font-size: 14px;
+                font-weight: bold;
+            }
+
+            QPushButton#registerButton:hover {
+                background-color: #D6E4FD;
+            }
+
+            QPushButton#backButton {
+                background-color: transparent;
+                color: #64748B;
+                border: none;
+                font-size: 13px;
+            }
+
+            QPushButton#backButton:hover {
+                color: #2563EB;
+            }
+        """)
+
+        self.setup_ui()
+
+    # ==============================
+    # KHỞI TẠO GIAO DIỆN
+    # ==============================
+
+    def setup_ui(self):
+        main_layout = QVBoxLayout(self)
+        main_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        card = QFrame()
+        card.setObjectName("loginCard")
+        card.setFixedWidth(480)
+
+        self.layout = QVBoxLayout(card)
+        self.layout.setContentsMargins(40, 35, 40, 35)
+        self.layout.setSpacing(16)
+
+        # Tiêu đề
+        self.title = QLabel("DENTAL CLINIC")
+        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.title.setFont(
+            QFont("Arial", 23, QFont.Weight.Bold)
+        )
+        self.title.setStyleSheet("color: #2563EB;")
+
+        self.subtitle = QLabel(
+            "Đăng nhập tài khoản bệnh nhân"
+        )
+        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.subtitle.setStyleSheet(
+            "color: #64748B; font-size: 14px;"
+        )
+
+        self.layout.addWidget(self.title)
+        self.layout.addWidget(self.subtitle)
+
+        # ==============================
+        # TÊN ĐĂNG NHẬP
+        # ==============================
+
+        self.username_input = QLineEdit()
+        self.username_input.setPlaceholderText(
+            "Tên đăng nhập"
+        )
+
+        self.layout.addWidget(self.username_input)
+
+        # ==============================
+        # HỌ VÀ TÊN
+        # Chỉ hiện khi đăng ký
+        # ==============================
+
+        self.fullname_input = QLineEdit()
+        self.fullname_input.setPlaceholderText(
+            "Họ và tên"
+        )
+        self.fullname_input.hide()
+
+        self.layout.addWidget(self.fullname_input)
+
+        # ==============================
+        # EMAIL
+        # Chỉ hiện khi đăng ký
+        # ==============================
+
+        self.email_input = QLineEdit()
+        self.email_input.setPlaceholderText(
+            "Email"
+        )
+        self.email_input.hide()
+
+        self.layout.addWidget(self.email_input)
+
+        # ==============================
+        # SỐ ĐIỆN THOẠI
+        # Chỉ hiện khi đăng ký
+        # ==============================
+
+        self.phone_input = QLineEdit()
+        self.phone_input.setPlaceholderText(
+            "Số điện thoại"
+        )
+        self.phone_input.hide()
+
+        self.layout.addWidget(self.phone_input)
+
+        # ==============================
+        # MẬT KHẨU
+        # ==============================
+
+        self.password_input = QLineEdit()
+        self.password_input.setPlaceholderText(
+            "Mật khẩu"
+        )
+        self.password_input.setEchoMode(
+            QLineEdit.EchoMode.Password
+        )
+
+        self.layout.addWidget(self.password_input)
+
+        # ==============================
+        # XÁC NHẬN MẬT KHẨU
+        # Chỉ hiện khi đăng ký
+        # ==============================
+
+        self.confirm_password_input = QLineEdit()
+        self.confirm_password_input.setPlaceholderText(
+            "Nhập lại mật khẩu"
+        )
+        self.confirm_password_input.setEchoMode(
+            QLineEdit.EchoMode.Password
+        )
+        self.confirm_password_input.hide()
+
+        self.layout.addWidget(
+            self.confirm_password_input
+        )
+
+        # ==============================
+        # NÚT ĐĂNG NHẬP / ĐĂNG KÝ
+        # ==============================
+
+        self.submit_button = QPushButton(
+            "ĐĂNG NHẬP"
+        )
+        self.submit_button.setObjectName(
+            "loginButton"
+        )
+        self.submit_button.clicked.connect(
+            self.handle_submit
+        )
+
+        self.layout.addWidget(
+            self.submit_button
+        )
+
+        # ==============================
+        # NÚT CHUYỂN SANG ĐĂNG KÝ
+        # ==============================
+
+        self.register_button = QPushButton(
+            "Chưa có tài khoản? Đăng ký"
+        )
+        self.register_button.setObjectName(
+            "registerButton"
+        )
+        self.register_button.clicked.connect(
+            self.show_register
+        )
+
+        self.layout.addWidget(
+            self.register_button
+        )
+
+        # ==============================
+        # NÚT QUAY LẠI ĐĂNG NHẬP
+        # ==============================
+
+        self.back_button = QPushButton(
+            "← Quay lại đăng nhập"
+        )
+        self.back_button.setObjectName(
+            "backButton"
+        )
+        self.back_button.clicked.connect(
+            self.show_login
+        )
+        self.back_button.hide()
+
+        self.layout.addWidget(
+            self.back_button
+        )
+
+        main_layout.addWidget(card)
+
+        # Enter để submit
+        self.password_input.returnPressed.connect(
+            self.handle_submit
+        )
+
+        self.confirm_password_input.returnPressed.connect(
+            self.handle_submit
+        )
+
+    # ==============================
+    # CHUYỂN SANG ĐĂNG KÝ
+    # ==============================
+
+    def show_register(self):
+        self.is_register_mode = True
+
+        self.subtitle.setText(
+            "Tạo tài khoản bệnh nhân mới"
+        )
+
+        self.fullname_input.show()
+        self.email_input.show()
+        self.phone_input.show()
+        self.confirm_password_input.show()
+
+        self.submit_button.setText(
+            "ĐĂNG KÝ"
+        )
+
+        self.register_button.hide()
+        self.back_button.show()
+
+        self.password_input.clear()
+        self.confirm_password_input.clear()
+
+    # ==============================
+    # QUAY LẠI ĐĂNG NHẬP
+    # ==============================
+
+    def show_login(self):
+        self.is_register_mode = False
+
+        self.subtitle.setText(
+            "Đăng nhập tài khoản bệnh nhân"
+        )
+
+        self.fullname_input.hide()
+        self.email_input.hide()
+        self.phone_input.hide()
+        self.confirm_password_input.hide()
+
+        self.submit_button.setText(
+            "ĐĂNG NHẬP"
+        )
+
+        self.register_button.show()
+        self.back_button.hide()
+
+        self.password_input.clear()
+        self.confirm_password_input.clear()
+
+    # ==============================
+    # XỬ LÝ SUBMIT
+    # ==============================
+
+    def handle_submit(self):
+        if self.is_register_mode:
+            self.handle_register()
+        else:
+            self.handle_login()
+
+    # ==============================
+    # ĐĂNG NHẬP
+    # ==============================
+
+    def handle_login(self):
+        username = self.username_input.text().strip()
+        password = self.password_input.text()
+
+        if not username or not password:
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu."
+            )
+            return
+
+        self.submit_button.setEnabled(False)
+        self.submit_button.setText(
+            "ĐANG ĐĂNG NHẬP..."
+        )
+
+        try:
+            result = self.auth_controller.login(
+                username,
+                password
+            )
+
+            if result.get("success"):
+                user_data = result.get(
+                    "user_data",
+                    {}
+                )
+
+                self.login_success.emit(
+                    user_data
+                )
+
+            else:
+                QMessageBox.warning(
+                    self,
+                    "Đăng nhập thất bại",
+                    result.get(
+                        "message",
+                        "Tên đăng nhập hoặc mật khẩu không đúng."
+                    )
+                )
+
+        except Exception as e:
+            QMessageBox.critical(
+                self,
+                "Lỗi",
+                f"Không thể đăng nhập:\n{str(e)}"
+            )
+
+        finally:
+            self.submit_button.setEnabled(True)
+
+            if self.is_register_mode:
+                self.submit_button.setText(
+                    "ĐĂNG KÝ"
+                )
+            else:
+                self.submit_button.setText(
+                    "ĐĂNG NHẬP"
+                )
+
+    # ==============================
+    # ĐĂNG KÝ
+    # ==============================
+
+    def handle_register(self):
+        username = self.username_input.text().strip()
+        fullname = self.fullname_input.text().strip()
+        email = self.email_input.text().strip()
+        phone_number = self.phone_input.text().strip()
+
+        password = self.password_input.text()
+        confirm_password = (
+            self.confirm_password_input.text()
+        )
+
+        # Kiểm tra các trường bắt buộc
+        if (
+            not username
+            or not fullname
+            or not email
+            or not phone_number
+            or not password
+            or not confirm_password
+        ):
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Vui lòng nhập đầy đủ thông tin."
+            )
+            return
+
+        # Kiểm tra username
+        if len(username) < 4:
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Tên đăng nhập phải có ít nhất 4 ký tự."
+            )
+            return
+
+        # Kiểm tra email cơ bản
+        if (
+            "@" not in email
+            or "." not in email.split("@")[-1]
+        ):
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Email không hợp lệ."
+            )
+            return
+
+        # Kiểm tra số điện thoại
+        if (
+            not phone_number.isdigit()
+            or len(phone_number) != 10
+        ):
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Số điện thoại phải gồm 10 chữ số."
+            )
+            return
+
+        # Kiểm tra mật khẩu
+        if len(password) < 8:
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Mật khẩu phải có ít nhất 8 ký tự."
+            )
+            return
+
+        # Kiểm tra xác nhận mật khẩu
+        if password != confirm_password:
+            QMessageBox.warning(
+                self,
+                "Thông báo",
+                "Mật khẩu xác nhận không khớp."
+            )
+            return
+
+        self.submit_button.setEnabled(False)
+        self.submit_button.setText(
+            "ĐANG ĐĂNG KÝ..."
+        )
+
+        try:
+            result = self.auth_controller.register(
+                username=username,
+                full_name=fullname,
+                password=password,
+                email=email,
+                phone_number=phone_number
+            )
+
+            if result.get("success"):
+                QMessageBox.information(
+                    self,
+                    "Đăng ký thành công",
+                    "Tài khoản đã được tạo thành công!\n"
+                    "Vui lòng đăng nhập."
+                )
+
+                self.show_login()
+
+                # Giữ lại username vừa đăng ký
+                self.username_input.setText(
+                    username
+                )
+
+            else:
+                QMessageBox.warning(
+                    self,
+                    "Đăng ký thất bại",
+                    result.get(
+                        "message",
+                        "Không thể tạo tài khoản."
+                    )
+                )
+
+        except Exception as e:
+            QMessageBox.critical(
+                self,
+                "Lỗi đăng ký",
+                f"Không thể đăng ký tài khoản:\n{str(e)}"
+            )
+
+        finally:
+            self.submit_button.setEnabled(True)
+
+            if self.is_register_mode:
+                self.submit_button.setText(
+                    "ĐĂNG KÝ"
+                )
+            else:
+                self.submit_button.setText(
+                    "ĐĂNG NHẬP"
+                )

@@ -2,22 +2,31 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QTableWidget,
-    QTableWidgetItem, QTabWidget, QMessageBox,
-    QDialog, QFormLayout, QDateTimeEdit,
-    QDialogButtonBox, QHeaderView, QFrame
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QMessageBox,
+    QDialog,
+    QFormLayout,
+    QDateTimeEdit,
+    QDialogButtonBox,
+    QHeaderView,
 )
 from PySide6.QtCore import Qt, QDateTime
 
-from client.models.history_model import HistoryModel
-from client.controllers.history_controller import HistoryController
 
+# ==========================================================
+# VIEW: DIALOG ĐỔI LỊCH KHÁM
+# ==========================================================
 
 class RescheduleDialog(QDialog):
     """
-    VIEW:
-    Dialog đổi lịch khám.
+    View dialog cho phép người dùng chọn ngày giờ khám mới.
     """
 
     def __init__(self, current_datetime, parent=None):
@@ -31,9 +40,7 @@ class RescheduleDialog(QDialog):
 
         self.datetime_edit = QDateTimeEdit()
         self.datetime_edit.setCalendarPopup(True)
-        self.datetime_edit.setDisplayFormat(
-            "dd/MM/yyyy HH:mm"
-        )
+        self.datetime_edit.setDisplayFormat("dd/MM/yyyy HH:mm")
 
         self.datetime_edit.setMinimumDateTime(
             QDateTime.currentDateTime()
@@ -48,13 +55,11 @@ class RescheduleDialog(QDialog):
                 ZoneInfo("Asia/Ho_Chi_Minh")
             )
 
-            # FIX: Không truyền 5 tham số vào QDateTime
             self.datetime_edit.setDateTime(
                 QDateTime(local_time)
             )
 
         except (ValueError, AttributeError, TypeError):
-
             self.datetime_edit.setDateTime(
                 QDateTime.currentDateTime().addDays(1)
             )
@@ -85,6 +90,9 @@ class RescheduleDialog(QDialog):
         layout.addWidget(buttons)
 
     def get_datetime(self):
+        """
+        Trả về ngày giờ theo múi giờ Việt Nam.
+        """
 
         selected = self.datetime_edit.dateTime().toPython()
 
@@ -92,28 +100,32 @@ class RescheduleDialog(QDialog):
             tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")
         ).isoformat()
 
+
+# ==========================================================
+# VIEW: HISTORY PAGE
+# ==========================================================
+
 class HistoryPage(QWidget):
     """
     VIEW:
+
     Hiển thị lịch hẹn và lịch sử khám bệnh.
 
-    View giao tiếp với HistoryController.
+    View chỉ:
+    - Hiển thị dữ liệu
+    - Nhận thao tác người dùng
+    - Gửi yêu cầu tới Controller
+
     Không gọi API trực tiếp.
+    Không khởi tạo Model.
+    Không khởi tạo Controller.
     """
 
-    def __init__(self, api_service=None):
+    def __init__(self, history_controller=None):
         super().__init__()
 
-        self.api_service = api_service
-
-        # MVC
-        self.history_model = HistoryModel(
-            api_service
-        )
-
-        self.history_controller = HistoryController(
-            self.history_model
-        )
+        # Controller được MainWindow truyền vào
+        self.history_controller = history_controller
 
         self.appointments = []
         self.medical_records = []
@@ -123,6 +135,10 @@ class HistoryPage(QWidget):
                 background-color: #F4F7FB;
                 color: #172B4D;
                 font-family: Arial;
+            }
+
+            QLabel {
+                background-color: transparent;
             }
 
             QTabWidget::pane {
@@ -185,7 +201,6 @@ class HistoryPage(QWidget):
         """)
 
         self.setup_ui()
-        self.load_all_data()
 
     # ==================================================
     # VIEW: XÂY DỰNG GIAO DIỆN
@@ -201,6 +216,7 @@ class HistoryPage(QWidget):
 
         main_layout.setSpacing(15)
 
+        # Tiêu đề
         title = QLabel(
             "Lịch hẹn và lịch sử khám"
         )
@@ -209,6 +225,7 @@ class HistoryPage(QWidget):
             "font-size: 23px; font-weight: bold;"
         )
 
+        # Mô tả
         subtitle = QLabel(
             "Theo dõi lịch hẹn, kết quả khám "
             "và lịch tái khám của bạn."
@@ -224,32 +241,28 @@ class HistoryPage(QWidget):
         top_layout.addWidget(title)
         top_layout.addStretch()
 
-        refresh_button = QPushButton(
+        self.refresh_button = QPushButton(
             "↻ Làm mới"
         )
 
-        refresh_button.clicked.connect(
+        self.refresh_button.clicked.connect(
             self.load_all_data
         )
 
-        top_layout.addWidget(
-            refresh_button
-        )
+        top_layout.addWidget(self.refresh_button)
 
-        main_layout.addLayout(
-            top_layout
-        )
+        main_layout.addLayout(top_layout)
+        main_layout.addWidget(subtitle)
 
-        main_layout.addWidget(
-            subtitle
-        )
+        # ==================================================
+        # TABS
+        # ==================================================
 
-        # Tabs
         self.tabs = QTabWidget()
 
-        # ==========================================
+        # ==================================================
         # TAB LỊCH HẸN
-        # ==========================================
+        # ==================================================
 
         appointment_tab = QWidget()
 
@@ -283,9 +296,9 @@ class HistoryPage(QWidget):
             "Lịch hẹn"
         )
 
-        # ==========================================
+        # ==================================================
         # TAB LỊCH SỬ KHÁM
-        # ==========================================
+        # ==================================================
 
         record_tab = QWidget()
 
@@ -323,7 +336,10 @@ class HistoryPage(QWidget):
             self.tabs
         )
 
-        # Trạng thái
+        # ==================================================
+        # TRẠNG THÁI
+        # ==================================================
+
         self.status_label = QLabel("")
 
         self.status_label.setStyleSheet(
@@ -365,85 +381,86 @@ class HistoryPage(QWidget):
     # ==================================================
 
     def load_all_data(self):
-
-        if not self.api_service:
-
-            self.status_label.setText(
-                "Chưa kết nối API."
-            )
-
+        """Tải lại cả lịch hẹn và hồ sơ khám thông qua Controller."""
+        if not self.history_controller:
+            self.status_label.setText("Chưa kết nối Controller.")
             return
 
-        self.status_label.setText(
-            "Đang tải dữ liệu..."
+        get_appointments = getattr(
+            self.history_controller, "get_appointments", None
+        )
+        get_records = getattr(
+            self.history_controller, "get_medical_records", None
         )
 
-        # Controller lấy lịch hẹn
-        appointment_result = (
-            self.history_controller.get_appointments()
-        )
-
-        # Controller lấy hồ sơ khám
-        record_result = (
-            self.history_controller.get_medical_records()
-        )
-
-        # ==========================================
-        # LỊCH HẸN
-        # ==========================================
-
-        if appointment_result.get("success"):
-
-            self.appointments = (
-                appointment_result.get("data", [])
-            )
-
-            self.display_appointments()
-
-        else:
-
-            self.appointments = []
-
-            self.appointment_table.setRowCount(0)
-
-        # ==========================================
-        # HỒ SƠ KHÁM
-        # ==========================================
-
-        if record_result.get("success"):
-
-            self.medical_records = (
-                record_result.get("data", [])
-            )
-
-            self.display_medical_records()
-
-        else:
-
-            self.medical_records = []
-
-            self.record_table.setRowCount(0)
-
-        # ==========================================
-        # TRẠNG THÁI
-        # ==========================================
-
-        if (
-            appointment_result.get("success")
-            and record_result.get("success")
-        ):
-
+        if not callable(get_appointments) or not callable(get_records):
             self.status_label.setText(
-                f"Có {len(self.appointments)} lịch hẹn "
-                f"và {len(self.medical_records)} hồ sơ khám."
+                "Controller chưa có hàm tải lịch hẹn/hồ sơ khám."
             )
+            return
 
-        else:
+        self.status_label.setText("Đang tải dữ liệu...")
+        self.refresh_button.setEnabled(False)
+        self.refresh_button.setText("Đang tải...")
 
-            self.status_label.setText(
-                "Một số dữ liệu chưa tải được. "
-                "Vui lòng kiểm tra kết nối hoặc đăng nhập lại."
+        try:
+            appointment_result = get_appointments()
+            record_result = get_records()
+
+            if not isinstance(appointment_result, dict):
+                appointment_result = {
+                    "success": False,
+                    "message": "Kết quả tải lịch hẹn không hợp lệ."
+                }
+            if not isinstance(record_result, dict):
+                record_result = {
+                    "success": False,
+                    "message": "Kết quả tải hồ sơ khám không hợp lệ."
+                }
+
+            if appointment_result.get("success"):
+                data = appointment_result.get("data", [])
+                self.appointments = data if isinstance(data, list) else []
+                self.display_appointments()
+            else:
+                self.appointments = []
+                self.appointment_table.setRowCount(0)
+
+            if record_result.get("success"):
+                data = record_result.get("data", [])
+                self.medical_records = data if isinstance(data, list) else []
+                self.display_medical_records()
+            else:
+                self.medical_records = []
+                self.record_table.setRowCount(0)
+
+            if appointment_result.get("success") and record_result.get("success"):
+                self.status_label.setText(
+                    f"Có {len(self.appointments)} lịch hẹn và "
+                    f"{len(self.medical_records)} hồ sơ khám."
+                )
+            else:
+                messages = []
+                if not appointment_result.get("success"):
+                    messages.append(
+                        "Lịch hẹn: " + str(appointment_result.get("message", "Tải thất bại"))
+                    )
+                if not record_result.get("success"):
+                    messages.append(
+                        "Hồ sơ khám: " + str(record_result.get("message", "Tải thất bại"))
+                    )
+                self.status_label.setText(" | ".join(messages))
+
+        except Exception as exc:
+            self.status_label.setText(f"Lỗi tải dữ liệu: {exc}")
+            QMessageBox.warning(
+                self,
+                "Không thể làm mới dữ liệu",
+                f"Đã xảy ra lỗi khi tải dữ liệu:\n{exc}"
             )
+        finally:
+            self.refresh_button.setEnabled(True)
+            self.refresh_button.setText("↻ Làm mới")
 
     # ==================================================
     # FORMAT NGÀY GIỜ
@@ -522,9 +539,9 @@ class HistoryPage(QWidget):
                     item
                 )
 
-            # ==========================================
+            # ==================================================
             # CỘT THAO TÁC
-            # ==========================================
+            # ==================================================
 
             action_widget = QWidget()
 
@@ -554,9 +571,9 @@ class HistoryPage(QWidget):
                 )
 
                 change_button.clicked.connect(
-                lambda checked=False, a=appointment:
-                self.reschedule_appointment(a)
-            )
+                    lambda checked=False, a=appointment:
+                    self.reschedule_appointment(a)
+                )
 
                 # Nút hủy lịch
                 cancel_button = QPushButton(
@@ -568,8 +585,7 @@ class HistoryPage(QWidget):
                 )
 
                 cancel_button.clicked.connect(
-                    lambda checked=False,
-                    a=appointment:
+                    lambda checked=False, a=appointment:
                     self.cancel_appointment(a)
                 )
 
@@ -773,7 +789,7 @@ class HistoryPage(QWidget):
             )
 
     # ==================================================
-    # HIỂN THỊ LỖI API
+    # HIỂN THỊ LỖI
     # ==================================================
 
     def show_api_error(

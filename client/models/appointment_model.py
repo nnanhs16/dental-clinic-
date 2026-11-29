@@ -15,6 +15,4 @@ class AppointmentModel:
         return self.api_service.get_services()
 
     def create_appointment(self, booking_data):
-        return self.api_service.create_appointment(
-            booking_data
-        )
+        return self.api_service.create_appointment(booking_data)

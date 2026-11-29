@@ -1,92 +1,97 @@
 class ReviewController:
-    """
-    CONTROLLER:
-    Xử lý nghiệp vụ đánh giá dịch vụ.
-    """
+    """Controller xử lý dữ liệu, kiểm tra đầu vào và gọi Model."""
 
     def __init__(self, review_model):
         self.review_model = review_model
 
-    # =========================
-    # CHUẨN HÓA DANH SÁCH
-    # =========================
+    @staticmethod
+    def normalize_list(result):
+        if isinstance(result, dict):
+            if result.get("success") is False:
+                return {
+                    "success": False,
+                    "data": [],
+                    "message": result.get("message", "")
+                }
 
-    def normalize_list(self, result):
+            data = result.get(
+                "data",
+                result.get("results", result)
+            )
 
-        if not result.get("success"):
-            return result
+            if isinstance(data, dict):
+                data = data.get("results", [])
 
-        data = result.get("data", [])
+            if not isinstance(data, list):
+                data = []
 
-        if isinstance(data, dict):
-            data = data.get("results", [])
+            return {
+                "success": result.get("success", True),
+                "data": data,
+                "message": result.get("message", "")
+            }
 
-        if not isinstance(data, list):
-            data = []
+        if isinstance(result, list):
+            return {
+                "success": True,
+                "data": result,
+                "message": ""
+            }
 
         return {
-            "success": True,
-            "data": data,
-            "message": result.get("message", "")
+            "success": False,
+            "data": [],
+            "message": "Dữ liệu trả về không hợp lệ."
         }
 
-    # =========================
-    # LẤY DỊCH VỤ
-    # =========================
-
     def get_services(self):
-
-        result = self.review_model.get_services()
-
-        return self.normalize_list(result)
-
-    # =========================
-    # LẤY ĐÁNH GIÁ
-    # =========================
+        return self.normalize_list(
+            self.review_model.get_services()
+        )
 
     def get_reviews(self):
+        return self.normalize_list(
+            self.review_model.get_reviews()
+        )
 
-        result = self.review_model.get_reviews()
+    @staticmethod
+    def validate_review(service_id, rating, comment):
 
-        return self.normalize_list(result)
-
-    # =========================
-    # VALIDATE ĐÁNH GIÁ
-    # =========================
-
-    def validate_review(
-        self,
-        service_id,
-        rating,
-        comment
-    ):
-
-        if service_id is None:
+        if service_id in (None, ""):
             return {
                 "success": False,
                 "message": "Vui lòng chọn dịch vụ."
             }
 
-        if not comment or not comment.strip():
+        try:
+            rating = int(rating)
+
+        except (TypeError, ValueError):
             return {
                 "success": False,
-                "message": "Vui lòng nhập nội dung đánh giá."
+                "message": "Mức đánh giá không hợp lệ."
             }
 
         if not 1 <= rating <= 5:
             return {
                 "success": False,
-                "message": "Mức đánh giá phải từ 1 đến 5 sao."
+                "message": "Đánh giá phải từ 1 đến 5 sao."
+            }
+
+        if not str(comment or "").strip():
+            return {
+                "success": False,
+                "message": "Vui lòng nhập nội dung đánh giá."
             }
 
         return {
             "success": True,
-            "message": ""
+            "data": {
+                "service": service_id,
+                "rating": rating,
+                "comment": str(comment).strip()
+            }
         }
-
-    # =========================
-    # TẠO ĐÁNH GIÁ
-    # =========================
 
     def create_review(
         self,
@@ -95,26 +100,18 @@ class ReviewController:
         comment
     ):
 
-        validation = self.validate_review(
+        checked = self.validate_review(
             service_id,
             rating,
             comment
         )
 
-        if not validation["success"]:
-            return validation
+        if not checked.get("success"):
+            return checked
 
-        data = {
-            "service": service_id,
-            "rating": rating,
-            "comment": comment.strip()
-        }
-
-        return self.review_model.create_review(data)
-
-    # =========================
-    # CẬP NHẬT ĐÁNH GIÁ
-    # =========================
+        return self.review_model.create_review(
+            checked["data"]
+        )
 
     def update_review(
         self,
@@ -124,42 +121,32 @@ class ReviewController:
         comment
     ):
 
-        if not review_id:
+        if review_id in (None, ""):
             return {
                 "success": False,
-                "message": "Không tìm thấy đánh giá."
+                "message": "Không xác định được đánh giá cần sửa."
             }
 
-        validation = self.validate_review(
+        checked = self.validate_review(
             service_id,
             rating,
             comment
         )
 
-        if not validation["success"]:
-            return validation
-
-        data = {
-            "service": service_id,
-            "rating": rating,
-            "comment": comment.strip()
-        }
+        if not checked.get("success"):
+            return checked
 
         return self.review_model.update_review(
             review_id,
-            data
+            checked["data"]
         )
-
-    # =========================
-    # XÓA ĐÁNH GIÁ
-    # =========================
 
     def delete_review(self, review_id):
 
-        if not review_id:
+        if review_id in (None, ""):
             return {
                 "success": False,
-                "message": "Không tìm thấy đánh giá."
+                "message": "Không xác định được đánh giá cần xóa."
             }
 
         return self.review_model.delete_review(

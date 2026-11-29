@@ -6,60 +6,39 @@ from PySide6.QtWidgets import (
     QPushButton,
     QFrame,
     QGridLayout,
-    QMessageBox,
 )
 
 from PySide6.QtCore import Qt, Signal
 
-from client.models.home_model import HomeModel
-from client.controllers.home_controller import HomeController
-
 
 class HomePage(QWidget):
-
     booking_requested = Signal()
+    navigation_requested = Signal(str)
 
-    def __init__(
-        self,
-        user_data=None,
-        api_service=None
-    ):
+    def __init__(self, user_data=None, home_controller=None):
         super().__init__()
 
         self.user_data = user_data or {}
-
-        self.api_service = api_service
-
-        self.home_model = None
-        self.home_controller = None
-
-        if api_service:
-
-            self.home_model = HomeModel(
-                api_service
-            )
-
-            self.home_controller = HomeController(
-                self.home_model
-            )
-
-        self.parent_window = None
+        self.home_controller = home_controller
 
         self.setup_ui()
-
-        self.load_statistics()
 
     # ==================================================
     # STYLE
     # ==================================================
 
     def setup_style(self):
+        self.setObjectName("homePage")
 
         self.setStyleSheet("""
-            QWidget {
+            QWidget#homePage {
                 background-color: #F4F7FB;
                 color: #172B4D;
                 font-family: Arial;
+            }
+
+            QLabel {
+                background-color: transparent;
             }
 
             QFrame#card {
@@ -69,26 +48,36 @@ class HomePage(QWidget):
             }
 
             QLabel#heading {
+                background-color: transparent;
                 font-size: 23px;
                 font-weight: bold;
                 color: #172B4D;
             }
 
             QLabel#subheading {
+                background-color: transparent;
                 font-size: 14px;
                 color: #718096;
             }
 
             QLabel#cardTitle {
+                background-color: transparent;
                 font-size: 15px;
                 font-weight: bold;
                 color: #52627A;
             }
 
             QLabel#cardValue {
+                background-color: transparent;
                 font-size: 25px;
                 font-weight: bold;
                 color: #278F8B;
+            }
+
+            QLabel#cardDescription {
+                background-color: transparent;
+                font-size: 12px;
+                color: #718096;
             }
 
             QPushButton#bookingButton {
@@ -133,6 +122,11 @@ class HomePage(QWidget):
                 background-color: #F0FAF9;
                 border: 1px solid #278F8B;
             }
+
+            QPushButton:disabled {
+                background-color: #E2E8F0;
+                color: #94A3B8;
+            }
         """)
 
     # ==================================================
@@ -140,21 +134,15 @@ class HomePage(QWidget):
     # ==================================================
 
     def setup_ui(self):
-
         self.setup_style()
 
         main_layout = QVBoxLayout(self)
 
         main_layout.setContentsMargins(
-            30,
-            25,
-            30,
-            25
+            30, 25, 30, 25
         )
 
-        main_layout.setSpacing(
-            22
-        )
+        main_layout.setSpacing(22)
 
         # ==================================================
         # HEADER
@@ -164,9 +152,7 @@ class HomePage(QWidget):
 
         welcome_info = QVBoxLayout()
 
-        welcome_info.setSpacing(
-            8
-        )
+        welcome_info.setSpacing(8)
 
         name = (
             self.user_data.get("full_name")
@@ -191,9 +177,7 @@ class HomePage(QWidget):
             "subheading"
         )
 
-        subtitle.setWordWrap(
-            True
-        )
+        subtitle.setWordWrap(True)
 
         welcome_info.addWidget(
             self.heading
@@ -208,6 +192,8 @@ class HomePage(QWidget):
         )
 
         welcome_layout.addStretch()
+
+        # Nút làm mới
 
         self.refresh_button = QPushButton(
             "⟳  Làm mới"
@@ -228,6 +214,8 @@ class HomePage(QWidget):
         welcome_layout.addWidget(
             self.refresh_button
         )
+
+        # Nút đặt lịch
 
         booking_button = QPushButton(
             "+ Đặt lịch khám"
@@ -259,9 +247,7 @@ class HomePage(QWidget):
 
         grid = QGridLayout()
 
-        grid.setSpacing(
-            18
-        )
+        grid.setSpacing(18)
 
         self.appointment_card = self.create_card(
             "Lịch hẹn sắp tới",
@@ -318,10 +304,7 @@ class HomePage(QWidget):
         )
 
         intro_layout.setContentsMargins(
-            22,
-            20,
-            22,
-            20
+            22, 20, 22, 20
         )
 
         intro_layout.setSpacing(
@@ -333,6 +316,7 @@ class HomePage(QWidget):
         )
 
         intro_title.setStyleSheet("""
+            background-color: transparent;
             font-size: 19px;
             font-weight: bold;
             color: #173B57;
@@ -349,6 +333,7 @@ class HomePage(QWidget):
         )
 
         intro_text.setStyleSheet("""
+            background-color: transparent;
             font-size: 14px;
             color: #718096;
         """)
@@ -374,6 +359,7 @@ class HomePage(QWidget):
         )
 
         quick_title.setStyleSheet("""
+            background-color: transparent;
             font-size: 19px;
             font-weight: bold;
             color: #173B57;
@@ -411,8 +397,7 @@ class HomePage(QWidget):
             )
 
             button.clicked.connect(
-                lambda checked=False,
-                p=page_id:
+                lambda checked=False, p=page_id:
                 self.open_page(p)
             )
 
@@ -448,15 +433,14 @@ class HomePage(QWidget):
         )
 
         layout.setContentsMargins(
-            20,
-            18,
-            20,
-            18
+            20, 18, 20, 18
         )
 
         layout.setSpacing(
             10
         )
+
+        # Card title
 
         title_label = QLabel(
             title
@@ -466,6 +450,8 @@ class HomePage(QWidget):
             "cardTitle"
         )
 
+        # Card value
+
         value_label = QLabel(
             value
         )
@@ -474,14 +460,15 @@ class HomePage(QWidget):
             "cardValue"
         )
 
+        # Card description
+
         description_label = QLabel(
             description
         )
 
-        description_label.setStyleSheet("""
-            font-size: 12px;
-            color: #718096;
-        """)
+        description_label.setObjectName(
+            "cardDescription"
+        )
 
         layout.addWidget(
             title_label
@@ -495,7 +482,8 @@ class HomePage(QWidget):
             description_label
         )
 
-        # Lưu QLabel để cập nhật số liệu
+        # Lưu label hiển thị số liệu
+
         card.value_label = value_label
 
         return card
@@ -507,6 +495,11 @@ class HomePage(QWidget):
     def load_statistics(self):
 
         if not self.home_controller:
+
+            self.show_statistics_error(
+                "Chưa khởi tạo HomeController."
+            )
+
             return
 
         self.refresh_button.setEnabled(
@@ -517,17 +510,33 @@ class HomePage(QWidget):
             "Đang tải..."
         )
 
-        result = (
-            self.home_controller
-            .get_dashboard_statistics()
-        )
+        try:
 
-        if result.get("success"):
-
-            data = result.get(
-                "data",
-                {}
+            result = (
+                self.home_controller
+                .get_dashboard_statistics()
             )
+
+            if not result or not result.get("success"):
+
+                message = (
+                    result.get(
+                        "message",
+                        "Không thể tải dữ liệu trang chủ."
+                    )
+                    if result
+                    else "Không nhận được dữ liệu từ Controller."
+                )
+
+                self.show_statistics_error(
+                    message
+                )
+
+                return
+
+            data = result.get("data") or {}
+
+            # Lịch hẹn sắp tới
 
             self.appointment_card.value_label.setText(
                 str(
@@ -538,6 +547,8 @@ class HomePage(QWidget):
                 )
             )
 
+            # Lịch sử khám
+
             self.records_card.value_label.setText(
                 str(
                     data.get(
@@ -546,6 +557,8 @@ class HomePage(QWidget):
                     )
                 )
             )
+
+            # Dịch vụ
 
             self.services_card.value_label.setText(
                 str(
@@ -556,12 +569,53 @@ class HomePage(QWidget):
                 )
             )
 
-        self.refresh_button.setEnabled(
-            True
-        )
+            message = result.get(
+                "message",
+                ""
+            )
 
-        self.refresh_button.setText(
-            "⟳  Làm mới"
+            if (
+                message
+                and message != "Tải dữ liệu thành công."
+            ):
+
+                self.heading.setToolTip(
+                    message
+                )
+
+            else:
+
+                self.heading.setToolTip(
+                    ""
+                )
+
+        except Exception as exc:
+
+            self.show_statistics_error(
+                f"Đã xảy ra lỗi khi tải thống kê: {exc}"
+            )
+
+        finally:
+
+            self.refresh_button.setEnabled(
+                True
+            )
+
+            self.refresh_button.setText(
+                "⟳  Làm mới"
+            )
+
+    # ==================================================
+    # SHOW ERROR
+    # ==================================================
+
+    def show_statistics_error(
+        self,
+        message
+    ):
+
+        self.heading.setToolTip(
+            message
         )
 
     # ==================================================
@@ -573,21 +627,9 @@ class HomePage(QWidget):
         page_id
     ):
 
-        if self.parent_window:
+        # View chỉ phát tín hiệu yêu cầu điều hướng.
+        # MainWindow nhận tín hiệu và thực hiện điều hướng.
 
-            self.parent_window.navigate_to(
-                page_id
-            )
-
-        else:
-
-            parent = self.window()
-
-            if hasattr(
-                parent,
-                "navigate_to"
-            ):
-
-                parent.navigate_to(
-                    page_id
-                )
+        self.navigation_requested.emit(
+            page_id
+        )

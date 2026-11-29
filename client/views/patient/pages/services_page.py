@@ -1,39 +1,49 @@
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QLineEdit, QPushButton,
-    QFrame, QGridLayout, QScrollArea
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QFrame,
+    QGridLayout,
+    QScrollArea
 )
 from PySide6.QtCore import Qt
-
-from client.models.service_model import ServiceModel
-from client.controllers.service_controller import ServiceController
 
 
 class ServicesPage(QWidget):
     """
     VIEW:
     Hiển thị danh sách dịch vụ nha khoa.
-    Giao tiếp với Controller, không gọi API trực tiếp.
+    Nhận Controller được inject từ bên ngoài.
+    Không tự khởi tạo Model hoặc Controller.
     """
 
-    def __init__(self, api_service=None):
+    def __init__(self, service_controller=None):
         super().__init__()
 
-        self.api_service = api_service
-
-        # MVC: Khởi tạo Model và Controller
-        self.service_model = ServiceModel(api_service)
-        self.service_controller = ServiceController(
-            self.service_model
-        )
-
+        self.service_controller = service_controller
         self.services = []
+
+        self.setup_ui()
+        self.load_services()
+
+    # ==================================================
+    # SETUP STYLE
+    # ==================================================
+
+    def setup_style(self):
 
         self.setStyleSheet("""
             QWidget {
                 background-color: #F4F7FB;
                 color: #172B4D;
                 font-family: Arial;
+            }
+
+            QLabel {
+                background-color: transparent;
             }
 
             QLineEdit {
@@ -86,14 +96,13 @@ class ServicesPage(QWidget):
             }
         """)
 
-        self.setup_ui()
-        self.load_services()
-
     # ==================================================
-    # VIEW: XÂY DỰNG GIAO DIỆN
+    # SETUP UI
     # ==================================================
 
     def setup_ui(self):
+
+        self.setup_style()
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(30, 25, 30, 25)
@@ -109,6 +118,7 @@ class ServicesPage(QWidget):
             "Khám phá các dịch vụ chăm sóc răng miệng "
             "tại Dental Care."
         )
+
         subtitle.setStyleSheet(
             "font-size: 13px; color: #718096;"
         )
@@ -123,17 +133,18 @@ class ServicesPage(QWidget):
         self.search_input.setPlaceholderText(
             "Nhập tên dịch vụ cần tìm..."
         )
+
         self.search_input.textChanged.connect(
             self.filter_services
         )
 
-        refresh_button = QPushButton("Làm mới")
-        refresh_button.clicked.connect(
+        self.refresh_button = QPushButton("Làm mới")
+        self.refresh_button.clicked.connect(
             self.load_services
         )
 
         search_layout.addWidget(self.search_input)
-        search_layout.addWidget(refresh_button)
+        search_layout.addWidget(self.refresh_button)
 
         main_layout.addLayout(search_layout)
 
@@ -147,6 +158,7 @@ class ServicesPage(QWidget):
         self.grid_layout = QGridLayout(
             self.content_widget
         )
+
         self.grid_layout.setSpacing(18)
         self.grid_layout.setContentsMargins(
             5, 5, 5, 5
@@ -167,72 +179,87 @@ class ServicesPage(QWidget):
         main_layout.addWidget(self.status_label)
 
     # ==================================================
-    # VIEW -> CONTROLLER: TẢI DỮ LIỆU
+    # VIEW -> CONTROLLER: LOAD SERVICES
     # ==================================================
 
     def load_services(self):
 
-        if not self.api_service:
+        if not self.service_controller:
+
             self.status_label.setText(
-                "Chưa kết nối dịch vụ API."
+                "Chưa khởi tạo ServiceController."
             )
+
             return
 
-        # Xóa từ khóa tìm kiếm
-        self.search_input.clear()
+        self.refresh_button.setEnabled(False)
 
         self.status_label.setText(
             "Đang tải danh sách dịch vụ..."
         )
 
-        # Gọi Controller
-        result = self.service_controller.get_services()
+        try:
 
-        if not result.get("success"):
-            self.status_label.setText(
-                result.get(
-                    "message",
-                    "Không thể tải dịch vụ."
+            result = self.service_controller.get_services()
+
+            if not result.get("success"):
+
+                self.status_label.setText(
+                    result.get(
+                        "message",
+                        "Không thể tải dịch vụ."
+                    )
                 )
+
+                return
+
+            self.services = result.get("data", [])
+
+            self.search_input.clear()
+
+            self.display_services(
+                self.services
             )
-            return
 
-        self.services = result.get("data", [])
+        except Exception as exc:
 
-        # Hiển thị lại toàn bộ danh sách
-        self.display_services(self.services)
+            self.status_label.setText(
+                f"Lỗi tải dịch vụ: {exc}"
+            )
+
+        finally:
+
+            self.refresh_button.setEnabled(True)
 
     # ==================================================
-    # VIEW: TÌM KIẾM DỊCH VỤ
+    # VIEW -> CONTROLLER: SEARCH
     # ==================================================
 
     def filter_services(self):
 
-        keyword = (
-            self.search_input.text()
-            .strip()
-            .lower()
-        )
+        keyword = self.search_input.text().strip()
 
-        filtered_services = [
-            service
-            for service in self.services
-            if keyword in str(
-                service.get("name", "")
-            ).lower()
-        ]
+        if not self.service_controller:
+            return
+
+        filtered_services = (
+            self.service_controller.filter_services(
+                self.services,
+                keyword
+            )
+        )
 
         self.display_services(
             filtered_services
         )
 
     # ==================================================
-    # VIEW: HIỂN THỊ DANH SÁCH
+    # VIEW: DISPLAY SERVICES
     # ==================================================
 
     def display_services(self, services):
 
-        # Xóa các thẻ cũ
+        # Xóa các card cũ
         while self.grid_layout.count():
 
             item = self.grid_layout.takeAt(0)
@@ -270,7 +297,7 @@ class ServicesPage(QWidget):
 
             return
 
-        # Tạo các thẻ dịch vụ
+        # Tạo card
         for index, service in enumerate(services):
 
             card = self.create_service_card(
@@ -291,7 +318,7 @@ class ServicesPage(QWidget):
         )
 
     # ==================================================
-    # VIEW: TẠO CARD DỊCH VỤ
+    # VIEW: CREATE SERVICE CARD
     # ==================================================
 
     def create_service_card(self, service):
@@ -356,11 +383,13 @@ class ServicesPage(QWidget):
         )
 
         try:
+
             price_text = (
                 f"{float(price):,.0f} VNĐ"
             )
 
         except (ValueError, TypeError):
+
             price_text = f"{price} VNĐ"
 
         price_label = QLabel(
@@ -378,15 +407,14 @@ class ServicesPage(QWidget):
         )
 
         duration_label = QLabel(
-            f"Thời gian thực hiện: "
-            f"{duration} phút"
+            f"Thời gian thực hiện: {duration} phút"
         )
 
         duration_label.setObjectName(
             "serviceInfo"
         )
 
-        # Thêm widget vào card
+        # Thêm vào card
         layout.addWidget(name)
         layout.addWidget(category)
         layout.addWidget(description)

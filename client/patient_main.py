@@ -1,4 +1,3 @@
-
 import sys
 
 from PySide6.QtWidgets import (
@@ -7,9 +6,10 @@ from PySide6.QtWidgets import (
 )
 
 from client.services.api_service import APIService
-
-from client.ui.patient.pages.login_page import LoginPage
-from client.ui.patient.patient_main_window import PatientMainWindow
+from client.controllers.auth_controller import AuthController
+from client.models.auth_model import AuthModel
+from client.views.auth.login_page import LoginPage
+from client.views.patient.main_window import PatientMainWindow
 
 
 class PatientLoginWindow(QMainWindow):
@@ -23,7 +23,15 @@ class PatientLoginWindow(QMainWindow):
         # Dùng chung APIService cho toàn bộ ứng dụng
         self.api_service = APIService()
 
-        self.login_page = LoginPage(self.api_service)
+        self.auth_model = AuthModel(self.api_service)
+
+        self.auth_controller = AuthController(
+            self.auth_model
+        )
+
+        self.login_page = LoginPage(
+            self.auth_controller
+        )
 
         self.setCentralWidget(self.login_page)
 

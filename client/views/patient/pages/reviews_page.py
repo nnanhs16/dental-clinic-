@@ -17,9 +17,6 @@ from PySide6.QtWidgets import (
 
 from PySide6.QtCore import Qt
 
-from client.models.review_model import ReviewModel
-from client.controllers.review_controller import ReviewController
-
 
 class ReviewsPage(QWidget):
     """
@@ -30,22 +27,17 @@ class ReviewsPage(QWidget):
     View -> Controller -> Model -> APIService
     """
 
-    def __init__(self, api_service):
+    def __init__(self, review_controller=None):
         super().__init__()
 
-        self.review_model = ReviewModel(api_service)
-
-        self.review_controller = ReviewController(
-            self.review_model
-        )
+        # Controller được truyền từ MainWindow
+        self.review_controller = review_controller
 
         self.services = []
         self.reviews = []
         self.editing_review_id = None
 
         self.setup_ui()
-        self.load_services()
-        self.load_reviews()
 
     # ==================================================
     # STYLE
@@ -664,7 +656,7 @@ class ReviewsPage(QWidget):
         )
 
         self.refresh_button.clicked.connect(
-            self.load_reviews
+            self.refresh_reviews
         )
 
         reviews_header.addWidget(
@@ -720,15 +712,29 @@ class ReviewsPage(QWidget):
 
         self.content_layout.addStretch()
 
+        # Force all labels in this page to have transparent backgrounds.
+        self.make_labels_transparent()
+
+    # ==================================================
+    # LABEL STYLE FIX
+    # ==================================================
+
+    def make_labels_transparent(self, root=None):
+        widgets = (root or self).findChildren(QLabel)
+        for label in widgets:
+            current = label.styleSheet() or ""
+            if "background-color: transparent" not in current.lower() and \
+                    "background: transparent" not in current.lower():
+                label.setStyleSheet(current + "\nbackground-color: transparent;\n")
+            label.setAttribute(Qt.WA_StyledBackground, False)
+
     # ==================================================
     # LOAD SERVICES
     # ==================================================
 
     def load_services(self):
 
-        result = (
-            self.review_controller.get_services()
-        )
+        result = self.review_controller.get_services()
 
         if not result.get("success"):
 
@@ -775,39 +781,40 @@ class ReviewsPage(QWidget):
     # LOAD REVIEWS
     # ==================================================
 
+    def refresh_reviews(self):
+        """Refresh the review list with visible loading feedback."""
+        self.refresh_button.setEnabled(False)
+        self.refresh_button.setText("⟳  Đang tải...")
+        try:
+            self.load_reviews()
+        finally:
+            self.refresh_button.setEnabled(True)
+            self.refresh_button.setText("⟳  Làm mới danh sách")
+
     def load_reviews(self):
-
-        result = (
-            self.review_controller.get_reviews()
-        )
-
-        if not result.get("success"):
-
-            self.show_error(
-                "Không thể tải đánh giá",
-                result
-            )
-
+        try:
+            result = self.review_controller.get_reviews()
+        except Exception as exc:
+            self.show_error("Không thể tải đánh giá", {"message": str(exc)})
             return
 
-        self.reviews = result.get(
-            "data",
-            []
-        )
+        if not isinstance(result, dict) or not result.get("success"):
+            self.show_error("Không thể tải đánh giá", result)
+            return
 
+        self.reviews = result.get("data", []) or []
         self.review_list.clear()
 
         if not self.reviews:
-
             self.show_empty_reviews()
-
+            self.make_labels_transparent()
             return
 
         for review in self.reviews:
+            self.add_review_card(review)
 
-            self.add_review_card(
-                review
-            )
+        # Also apply to labels created dynamically inside review cards.
+        self.make_labels_transparent()
 
     # ==================================================
     # EMPTY STATE
@@ -1019,408 +1026,260 @@ class ReviewsPage(QWidget):
         # =====================================
 
         comment_label = QLabel(
-            comment if comment else
-            "Không có nội dung nhận xét."
+            comment if comment else "Người dùng chưa để lại nội dung."
         )
 
-        comment_label.setWordWrap(
-            True
-        )
-
+        comment_label.setWordWrap(True)
         comment_label.setStyleSheet("""
             font-size: 13px;
-            color: #64748B;
+            color: #4A5568;
             border: none;
         """)
 
-        card_layout.addWidget(
-            comment_label
-        )
+        card_layout.addWidget(comment_label)
 
         # =====================================
-        # DATE
+        # DATE + ACTIONS
         # =====================================
 
-        if date_text:
+        footer_layout = QHBoxLayout()
+        footer_layout.setSpacing(8)
 
-            date_label = QLabel(
-                f"Ngày đánh giá: {date_text}"
-            )
+        date_label = QLabel(str(date_text) if date_text else "")
+        date_label.setStyleSheet("""
+            font-size: 11px;
+            color: #A0AEC0;
+            border: none;
+        """)
 
-            date_label.setStyleSheet("""
-                font-size: 11px;
-                color: #94A3B8;
-                border: none;
-            """)
+        footer_layout.addWidget(date_label)
+        footer_layout.addStretch()
 
-            card_layout.addWidget(
-                date_label
-            )
-
-        # =====================================
-        # BUTTONS
-        # =====================================
-
-        buttons_layout = QHBoxLayout()
-
-        buttons_layout.setSpacing(
-            10
-        )
-
-        buttons_layout.addStretch()
-
-        edit_button = QPushButton(
-            "✎  Chỉnh sửa"
-        )
-
-        edit_button.setCursor(
-            Qt.PointingHandCursor
-        )
-
-        edit_button.setMinimumHeight(
-            36
-        )
-
-        edit_button.setMinimumWidth(
-            115
-        )
-
+        edit_button = QPushButton("Chỉnh sửa")
+        edit_button.setCursor(Qt.PointingHandCursor)
         edit_button.setStyleSheet(
-            self.get_button_style(
-                "#E6F4F3",
-                "#218B87",
-                "#26938E"
-            )
+            self.get_button_style("#E6F4F3", "#207D79", "#D5EFED")
         )
-
-        delete_button = QPushButton(
-            "✕  Xóa"
-        )
-
-        delete_button.setCursor(
-            Qt.PointingHandCursor
-        )
-
-        delete_button.setMinimumHeight(
-            36
-        )
-
-        delete_button.setMinimumWidth(
-            85
-        )
-
-        delete_button.setStyleSheet(
-            self.get_button_style(
-                "#FDECEC",
-                "#DC4C4C",
-                "#DC4C4C"
-            )
-        )
-
         edit_button.clicked.connect(
-            lambda checked=False,
-            r=review:
-            self.edit_review(r)
+            lambda checked=False, data=review: self.edit_review(data)
         )
 
+        delete_button = QPushButton("Xóa")
+        delete_button.setCursor(Qt.PointingHandCursor)
+        delete_button.setStyleSheet(
+            self.get_button_style("#FFF1F2", "#C53030", "#FFE4E6")
+        )
         delete_button.clicked.connect(
-            lambda checked=False,
-            rid=review_id:
-            self.delete_review(rid)
+            lambda checked=False, rid=review_id: self.delete_review(rid)
         )
 
-        buttons_layout.addWidget(
-            edit_button
-        )
-
-        buttons_layout.addWidget(
-            delete_button
-        )
-
-        card_layout.addLayout(
-            buttons_layout
-        )
-
-        # =====================================
-        # LIST ITEM
-        # =====================================
+        footer_layout.addWidget(edit_button)
+        footer_layout.addWidget(delete_button)
+        card_layout.addLayout(footer_layout)
 
         item = QListWidgetItem()
-
-        item.setSizeHint(
-            card.sizeHint()
-        )
-
-        self.review_list.addItem(
-            item
-        )
-
-        self.review_list.setItemWidget(
-            item,
-            card
-        )
+        item.setSizeHint(card.sizeHint())
+        self.review_list.addItem(item)
+        self.review_list.setItemWidget(item, card)
 
     # ==================================================
-    # SUBMIT REVIEW
+    # FORM HELPERS
+    # ==================================================
+
+    def reset_form(self):
+        self.editing_review_id = None
+        self.rating_input.setValue(5)
+        self.comment_input.clear()
+        if self.service_combo.count() > 0:
+            self.service_combo.setCurrentIndex(0)
+
+        self.editing_label.setVisible(False)
+        self.submit_button.setText("★  Gửi đánh giá")
+
+    def edit_review(self, review):
+        self.editing_review_id = review.get("id")
+        service_id = review.get("service_id", review.get("service"))
+
+        if service_id is not None:
+            index = self.service_combo.findData(service_id)
+            if index >= 0:
+                self.service_combo.setCurrentIndex(index)
+
+        self.rating_input.setValue(
+            max(1, min(5, int(review.get("rating", 5) or 5)))
+        )
+        self.comment_input.setPlainText(review.get("comment", "") or "")
+        self.editing_label.setVisible(True)
+        self.submit_button.setText("Lưu chỉnh sửa")
+
+        self.scroll_area.verticalScrollBar().setValue(0)
+        self.service_combo.setFocus()
+
+    # ==================================================
+    # SUBMIT / UPDATE REVIEW
     # ==================================================
 
     def submit_review(self):
+        if not self.review_controller:
+            self.show_error("Không thể gửi đánh giá", {
+                "message": "ReviewController chưa được khởi tạo."
+            })
+            return
 
-        service_id = (
-            self.service_combo.currentData()
-        )
+        service_id = self.service_combo.currentData()
+        comment = self.comment_input.toPlainText().strip()
+        rating = self.rating_input.value()
 
-        rating = (
-            self.rating_input.value()
-        )
+        if service_id is None:
+            QMessageBox.warning(self, "Thiếu thông tin", "Vui lòng chọn dịch vụ.")
+            return
 
-        comment = (
-            self.comment_input
-            .toPlainText()
-            .strip()
-        )
+        if not comment:
+            QMessageBox.warning(
+                self, "Thiếu nội dung", "Vui lòng nhập nội dung đánh giá."
+            )
+            self.comment_input.setFocus()
+            return
 
-        if self.editing_review_id is None:
+        payload = {
+            "service_id": service_id,
+            "rating": rating,
+            "comment": comment,
+        }
 
-            result = (
-                self.review_controller.create_review(
-                    service_id,
-                    rating,
-                    comment
+        try:
+            if self.editing_review_id is not None:
+                method = self._find_controller_method(
+                    "update_review", "edit_review"
                 )
-            )
+                if method is None:
+                    self.show_error("Không thể cập nhật đánh giá", {
+                        "message": "ReviewController chưa có hàm update_review()."
+                    })
+                    return
 
-            success_message = (
-                "Đánh giá của bạn đã được gửi thành công."
-            )
-
-        else:
-
-            result = (
-                self.review_controller.update_review(
-                    self.editing_review_id,
-                    service_id,
-                    rating,
-                    comment
+                result = self._call_update_method(
+                    method, self.editing_review_id, payload
                 )
-            )
-
-            success_message = (
-                "Đánh giá đã được cập nhật thành công."
-            )
-
-        if result.get("success"):
-
-            QMessageBox.information(
-                self,
-                "Thành công",
-                success_message
-            )
-
-            self.reset_form()
-
-            self.load_reviews()
-
-        else:
-
-            self.show_error(
-                "Không thể gửi đánh giá",
-                result
-            )
-
-    # ==================================================
-    # EDIT REVIEW
-    # ==================================================
-
-    def edit_review(
-        self,
-        review
-    ):
-
-        self.editing_review_id = (
-            review.get("id")
-        )
-
-        service_id = review.get(
-            "service"
-        )
-
-        index = self.service_combo.findData(
-            service_id
-        )
-
-        if index >= 0:
-
-            self.service_combo.setCurrentIndex(
-                index
-            )
-
-        self.rating_input.setValue(
-            int(
-                review.get(
-                    "rating",
-                    5
+                success_title = "Cập nhật đánh giá"
+                success_message = "Đánh giá đã được cập nhật."
+            else:
+                method = self._find_controller_method(
+                    "create_review", "add_review", "submit_review"
                 )
-            )
-        )
+                if method is None:
+                    self.show_error("Không thể gửi đánh giá", {
+                        "message": "ReviewController chưa có hàm tạo đánh giá."
+                    })
+                    return
 
-        self.comment_input.setPlainText(
-            review.get(
-                "comment",
-                ""
-            )
-        )
+                result = self._call_create_method(method, payload)
+                success_title = "Gửi đánh giá"
+                success_message = "Đánh giá của bạn đã được gửi."
 
-        self.submit_button.setText(
-            "✓  Cập nhật đánh giá"
-        )
+            if self._is_success(result):
+                QMessageBox.information(self, success_title, success_message)
+                self.reset_form()
+                self.load_reviews()
+            else:
+                self.show_error(success_title, result)
 
-        self.editing_label.setVisible(
-            True
-        )
-
-        self.form_card.setStyleSheet("""
-            QFrame#formCard {
-                background-color: white;
-                border: 1px solid #E8C76A;
-                border-radius: 14px;
-            }
-        """)
-
-        self.form_card.setFocus()
-
-        self.scroll_area.verticalScrollBar().setValue(
-            0
-        )
+        except Exception as exc:
+            self.show_error("Có lỗi khi xử lý đánh giá", {
+                "message": str(exc)
+            })
 
     # ==================================================
     # DELETE REVIEW
     # ==================================================
 
-    def delete_review(
-        self,
-        review_id
-    ):
-
-        answer = QMessageBox.question(
-            self,
-            "Xác nhận xóa",
-            "Bạn có chắc chắn muốn xóa đánh giá này không?",
-            QMessageBox.Yes |
-            QMessageBox.No,
-            QMessageBox.No
-        )
-
-        if answer != QMessageBox.Yes:
+    def delete_review(self, review_id):
+        if review_id is None:
             return
 
-        result = (
-            self.review_controller.delete_review(
-                review_id
-            )
-        )
-
-        if result.get("success"):
-
-            QMessageBox.information(
-                self,
-                "Thành công",
-                "Đã xóa đánh giá."
-            )
-
-            self.load_reviews()
-
-            if self.editing_review_id == review_id:
-
-                self.reset_form()
-
-        else:
-
-            self.show_error(
-                "Không thể xóa đánh giá",
-                result
-            )
-
-    # ==================================================
-    # RESET FORM
-    # ==================================================
-
-    def reset_form(self):
-
-        self.editing_review_id = None
-
-        self.rating_input.setValue(
-            5
-        )
-
-        self.comment_input.clear()
-
-        self.submit_button.setText(
-            "★  Gửi đánh giá"
-        )
-
-        self.editing_label.setVisible(
-            False
-        )
-
-        self.form_card.setStyleSheet("""
-            QFrame#formCard {
-                background-color: white;
-                border: 1px solid #E2E8F0;
-                border-radius: 14px;
-            }
-        """)
-
-    # ==================================================
-    # SHOW ERROR
-    # ==================================================
-
-    def show_error(
-        self,
-        title,
-        result
-    ):
-
-        error_data = result.get(
-            "data"
-        )
-
-        message = ""
-
-        if isinstance(error_data, dict):
-
-            messages = []
-
-            for key, value in error_data.items():
-
-                if isinstance(value, list):
-
-                    value = ", ".join(
-                        str(item)
-                        for item in value
-                    )
-
-                messages.append(
-                    f"{key}: {value}"
-                )
-
-            message = "\n".join(
-                messages
-            )
-
-        elif isinstance(error_data, str):
-
-            message = error_data
-
-        if not message:
-
-            message = result.get(
-                "message",
-                "Đã xảy ra lỗi."
-            )
-
-        QMessageBox.warning(
+        confirm = QMessageBox.question(
             self,
-            title,
-            message
+            "Xác nhận xóa",
+            "Bạn có chắc chắn muốn xóa đánh giá này?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
         )
+
+        if confirm != QMessageBox.Yes:
+            return
+
+        method = self._find_controller_method("delete_review", "remove_review")
+        if method is None:
+            self.show_error("Không thể xóa đánh giá", {
+                "message": "ReviewController chưa có hàm delete_review()."
+            })
+            return
+
+        try:
+            result = method(review_id)
+            if self._is_success(result):
+                QMessageBox.information(
+                    self, "Xóa đánh giá", "Đánh giá đã được xóa."
+                )
+                self.load_reviews()
+            else:
+                self.show_error("Không thể xóa đánh giá", result)
+        except Exception as exc:
+            self.show_error("Có lỗi khi xóa đánh giá", {
+                "message": str(exc)
+            })
+
+    # ==================================================
+    # CONTROLLER CALL HELPERS
+    # ==================================================
+
+    def _find_controller_method(self, *names):
+        if not self.review_controller:
+            return None
+        for name in names:
+            method = getattr(self.review_controller, name, None)
+            if callable(method):
+                return method
+        return None
+
+    @staticmethod
+    def _call_create_method(method, payload):
+        # Support controllers that accept a payload dictionary or keyword args.
+        try:
+            return method(payload)
+        except TypeError:
+            return method(**payload)
+
+    @staticmethod
+    def _call_update_method(method, review_id, payload):
+        # Support (id, payload), (payload, id), and keyword-style controllers.
+        try:
+            return method(review_id, payload)
+        except TypeError:
+            try:
+                return method(payload, review_id)
+            except TypeError:
+                return method(review_id=review_id, **payload)
+
+    @staticmethod
+    def _is_success(result):
+        if isinstance(result, dict):
+            return bool(result.get("success", result.get("status") in (200, 201, 204)))
+        return bool(result)
+
+    # ==================================================
+    # ERROR DISPLAY
+    # ==================================================
+
+    def show_error(self, title, result=None):
+        if isinstance(result, dict):
+            message = (
+                result.get("message")
+                or result.get("error")
+                or result.get("detail")
+                or str(result)
+            )
+        else:
+            message = str(result) if result is not None else "Vui lòng thử lại."
+
+        QMessageBox.warning(self, title, message)
