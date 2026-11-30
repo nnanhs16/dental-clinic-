@@ -1,4 +1,3 @@
-
 from PySide6.QtWidgets import (
     QFrame, QVBoxLayout, QLabel, QPushButton
 )
@@ -7,6 +6,7 @@ from PySide6.QtCore import Signal
 
 class PatientSidebar(QFrame):
     page_changed = Signal(str)
+    logout_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -58,6 +58,22 @@ class PatientSidebar(QFrame):
                 color: white;
                 font-weight: bold;
             }
+
+            QPushButton#logout_button {
+                color: #FFB4B4;
+                background-color: transparent;
+                border: 1px solid #425675;
+                border-radius: 6px;
+                text-align: left;
+                padding: 12px;
+                font-size: 13px;
+            }
+
+            QPushButton#logout_button:hover {
+                background-color: #8B3030;
+                color: white;
+                border: 1px solid #8B3030;
+            }
         """)
 
         self.layout_main = QVBoxLayout(self)
@@ -68,7 +84,9 @@ class PatientSidebar(QFrame):
         self.create_menu()
 
         self.layout_main.addStretch()
+
         self.create_user_info()
+        self.create_logout_button()
 
     def create_brand(self):
         brand = QLabel("DENTAL CARE")
@@ -84,6 +102,7 @@ class PatientSidebar(QFrame):
     def create_menu(self):
         section = QLabel("DỊCH VỤ BỆNH NHÂN")
         section.setObjectName("section")
+
         self.layout_main.addWidget(section)
 
         menus = [
@@ -120,7 +139,8 @@ class PatientSidebar(QFrame):
         self.page_changed.emit(page_id)
 
     def create_user_info(self):
-        user = QLabel("TÀI KHOẢN BỆNH NHÂN")
+        user = QLabel("♙  TÀI KHOẢN BỆNH NHÂN")
+
         user.setStyleSheet("""
             color: white;
             font-weight: bold;
@@ -128,3 +148,13 @@ class PatientSidebar(QFrame):
         """)
 
         self.layout_main.addWidget(user)
+
+    def create_logout_button(self):
+        self.logout_button = QPushButton("↪    Đăng xuất")
+        self.logout_button.setObjectName("logout_button")
+
+        self.logout_button.clicked.connect(
+            self.logout_requested.emit
+        )
+
+        self.layout_main.addWidget(self.logout_button)

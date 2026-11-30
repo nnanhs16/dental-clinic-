@@ -6,6 +6,9 @@ from PySide6.QtWidgets import (
     QStackedWidget,
 )
 
+from PySide6.QtCore import Signal
+
+
 # ==========================================================
 # COMPONENTS
 # ==========================================================
@@ -31,56 +34,56 @@ from client.views.patient.pages.reviews_page import ReviewsPage
 # HOME MVC
 # ==========================================================
 
-from client.models.home_model import HomeModel
-from client.controllers.home_controller import HomeController
+from client.models.patient.home_model import HomeModel
+from client.controllers.patient.home_controller import HomeController
 
 
 # ==========================================================
 # SERVICES MVC
 # ==========================================================
 
-from client.models.service_model import ServiceModel
-from client.controllers.service_controller import ServiceController
+from client.models.patient.service_model import ServiceModel
+from client.controllers.patient.service_controller import ServiceController
 
 
 # ==========================================================
 # DOCTORS MVC
 # ==========================================================
 
-from client.models.doctor_model import DoctorModel
-from client.controllers.doctor_controller import DoctorController
+from client.models.patient.doctor_model import DoctorModel
+from client.controllers.patient.doctor_controller import DoctorController
 
 
 # ==========================================================
 # APPOINTMENT MVC
 # ==========================================================
 
-from client.models.appointment_model import AppointmentModel
-from client.controllers.appointment_controller import AppointmentController
+from client.models.patient.appointment_model import AppointmentModel
+from client.controllers.patient.appointment_controller import AppointmentController
 
 
 # ==========================================================
 # HISTORY MVC
 # ==========================================================
 
-from client.models.history_model import HistoryModel
-from client.controllers.history_controller import HistoryController
+from client.models.patient.history_model import HistoryModel
+from client.controllers.patient.history_controller import HistoryController
 
 
 # ==========================================================
 # ACCOUNT MVC
 # ==========================================================
 
-from client.models.patient_model import PatientModel
-from client.controllers.patient_controller import PatientController
+from client.models.patient.patient_model import PatientModel
+from client.controllers.patient.patient_controller import PatientController
 
 
 # ==========================================================
 # REVIEWS MVC
 # ==========================================================
 
-from client.models.review_model import ReviewModel
-from client.controllers.review_controller import ReviewController
+from client.models.patient.review_model import ReviewModel
+from client.controllers.patient.review_controller import ReviewController
 
 
 # ==========================================================
@@ -88,6 +91,9 @@ from client.controllers.review_controller import ReviewController
 # ==========================================================
 
 class PatientMainWindow(QMainWindow):
+
+    # Signal báo đăng xuất về PatientLoginWindow
+    logout_requested = Signal()
 
     def __init__(
         self,
@@ -120,9 +126,9 @@ class PatientMainWindow(QMainWindow):
 
         self.setup_ui()
 
-    # ==================================================
+    # ======================================================
     # KHỞI TẠO GIAO DIỆN
-    # ==================================================
+    # ======================================================
 
     def setup_ui(self):
 
@@ -390,6 +396,11 @@ class PatientMainWindow(QMainWindow):
             self.navigate_to
         )
 
+        # Kết nối nút đăng xuất
+        self.sidebar.logout_requested.connect(
+            self.logout
+        )
+
         # ==================================================
         # 14. TRANG MẶC ĐỊNH
         # ==================================================
@@ -398,9 +409,9 @@ class PatientMainWindow(QMainWindow):
             "home"
         )
 
-    # ==================================================
+    # ======================================================
     # ĐĂNG KÝ TRANG
-    # ==================================================
+    # ======================================================
 
     def register_page(
         self,
@@ -418,9 +429,9 @@ class PatientMainWindow(QMainWindow):
             page
         )
 
-    # ==================================================
+    # ======================================================
     # CHUYỂN TRANG
-    # ==================================================
+    # ======================================================
 
     def navigate_to(
         self,
@@ -474,9 +485,9 @@ class PatientMainWindow(QMainWindow):
             self.reviews_page.load_services()
             self.reviews_page.load_reviews()
 
-    # ==================================================
+    # ======================================================
     # CHỌN BÁC SĨ ĐỂ ĐẶT LỊCH
-    # ==================================================
+    # ======================================================
 
     def select_doctor_for_booking(
         self,
@@ -492,3 +503,12 @@ class PatientMainWindow(QMainWindow):
         self.navigate_to(
             "booking"
         )
+
+    # ======================================================
+    # ĐĂNG XUẤT
+    # ======================================================
+
+    def logout(self):
+
+        # Gửi signal về PatientLoginWindow
+        self.logout_requested.emit()
