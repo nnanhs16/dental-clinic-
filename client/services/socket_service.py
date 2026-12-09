@@ -119,35 +119,59 @@ class SocketService:
 
     # ==================== TÀI KHOẢN ====================
 
+    
     def login(self, username, password):
-        """Đăng nhập không cần session token trước đó."""
+        """Đăng nhập và lưu thông tin phiên người dùng."""
+
         result = self._call(
             "login",
-            {"username": username, "password": password},
+            {
+                "username": username,
+                "password": password,
+            },
             authenticated=False,
         )
 
-        if result.get("success"):
-            user = result.get("data") or {}
-            if isinstance(user.get("user"), dict):
-                user = user["user"]
+        if not result.get("success"):
+            return result
 
-            self.user_id = user.get("id") or user.get("user_id")
-            self.username = (
-                user.get("username")
-                or user.get("user_name")
-                or user.get("email")
-                or username
-            )
-            self.role = (
-                user.get("role")
-                or user.get("role_name")
-                or user.get("user_role")
-                or "Bệnh nhân"
-            )
-            self.session_token = user.get("session_token")
+        data = result.get("data") or {}
+
+        # Lấy token trước khi tách thông tin user
+        session_token = (
+            data.get("session_token")
+            or data.get("token")
+            or result.get("session_token")
+            or result.get("token")
+        )
+
+        # Lấy thông tin tài khoản
+        user = data.get("user") if isinstance(data.get("user"), dict) else data
+
+        self.user_id = user.get("id") or user.get("user_id")
+
+        self.username = (
+            user.get("username")
+            or user.get("user_name")
+            or user.get("email")
+            or username
+        )
+
+        self.role = (
+            user.get("role")
+            or user.get("role_name")
+            or user.get("user_role")
+            or "Bệnh nhân"
+        )
+
+        self.session_token = session_token
+
+        print("[LOGIN DEBUG] user_id:", self.user_id)
+        print("[LOGIN DEBUG] role:", self.role)
+        print("[LOGIN DEBUG] token exists:", bool(self.session_token))
 
         return result
+
 
     def register(self, data):
         return self._call("register", data, authenticated=False)
@@ -223,6 +247,26 @@ class SocketService:
     def get_appointments(self):
         return self._call("appointments")
 
+    # ==================== CHỨC NĂNG BÁC SĨ ====================
+
+    def get_doctor_appointments(self):
+        return self._call("doctor_appointments")
+
+    def update_doctor_appointment_status(self, appointment_id, status):
+        return self._call(
+            "doctor_update_appointment_status",
+            {
+                "appointment_id": appointment_id,
+                "status": status
+            }
+        )
+
+    def get_doctor_medical_records(self):
+        return self._call("doctor_medical_records")
+
+    def create_doctor_medical_record(self, data):
+        return self._call("doctor_create_medical_record", data)
+
     def update_appointment(self, appointment_id, data):
         payload = dict(data or {})
         payload["appointment_id"] = appointment_id
@@ -232,6 +276,39 @@ class SocketService:
         return self._call(
             "cancel_appointment",
             {"appointment_id": appointment_id},
+        )
+# ==================== CHỨC NĂNG PHỤ TÁ ====================
+    def get_assistant_preparation_tasks(self):
+        return self._call("assistant_preparation_tasks")
+
+
+    def update_assistant_preparation_status(self, task_id, status):
+        return self._call(
+            "assistant_update_preparation_status",
+            {
+                "task_id": task_id,
+                "status": status
+            }
+        )
+
+
+    def get_assistant_appointments(self):
+        return self._call("assistant_appointments")
+
+    
+    def create_assistant_support_log(
+        self,
+        appointment_id,
+        support_type,
+        content
+    ):
+        return self._call(
+            "assistant_create_support_log",
+            {
+                "appointment_id": appointment_id,
+                "support_type": support_type,
+                "content": content
+            }
         )
 
     # ==================== HỒ SƠ KHÁM ====================
@@ -260,3 +337,5 @@ class SocketService:
 
     def delete_review(self, review_id):
         return self._call("delete_review", {"review_id": review_id})
+
+    

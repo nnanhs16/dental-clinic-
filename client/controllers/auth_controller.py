@@ -16,7 +16,6 @@ class AuthController:
                 "message": "Vui lòng nhập tên đăng nhập và mật khẩu."
             }
 
-        # Gọi Socket đăng nhập
         result = self.auth_model.login(username, password)
 
         if not result.get("success"):
@@ -28,7 +27,6 @@ class AuthController:
                 )
             }
 
-        # Lấy thông tin tài khoản hiện tại
         user_result = self.auth_model.get_current_user()
 
         if not user_result.get("success"):
@@ -41,25 +39,17 @@ class AuthController:
 
         user_data = user_result.get("data") or {}
 
-        # Kiểm tra tài khoản có phải bệnh nhân không
         role = user_data.get("role")
 
-        if role != "PATIENT":
-            self.auth_model.logout()
+        # Chỉ lấy hồ sơ bệnh nhân nếu đăng nhập là PATIENT
+        if role == "PATIENT":
+            profile_result = self.auth_model.get_patient_profile()
 
-            return {
-                "success": False,
-                "message": "Tài khoản không có quyền truy cập dành cho bệnh nhân."
-            }
+            if profile_result.get("success"):
+                profile_data = profile_result.get("data") or {}
 
-        # Lấy hồ sơ bệnh nhân
-        profile_result = self.auth_model.get_patient_profile()
-
-        if profile_result.get("success"):
-            profile_data = profile_result.get("data") or {}
-
-            if isinstance(profile_data, dict):
-                user_data.update(profile_data)
+                if isinstance(profile_data, dict):
+                    user_data.update(profile_data)
 
         return {
             "success": True,
