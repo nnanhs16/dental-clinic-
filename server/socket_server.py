@@ -105,6 +105,10 @@ class DentalSocketServer:
         self.sessions = {}
         self.sessions_lock = threading.Lock()
 
+        # Theo dõi các kết nối TCP đang mở.
+        self.connected_clients = {}
+        self.connected_clients_lock = threading.Lock()
+
         # Dùng để in log đồng bộ giữa các Client.
         self.log_lock = threading.Lock()
 
@@ -112,6 +116,18 @@ class DentalSocketServer:
         """In log an toàn khi nhiều Client cùng kết nối."""
         with self.log_lock:
             print(message, flush=True)
+
+    @staticmethod
+    def client_key(address):
+        return f"{address[0]}:{address[1]}"
+
+    def emit_client_event(self, event_name, address, **details):
+        """Ghi sự kiện Client dạng JSON để Server Monitor cập nhật bảng."""
+        payload = {"ip": address[0], "port": address[1], **details}
+        self.log(
+            f"[{event_name}] "
+            f"{json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}"
+        )
 
     def start(self):
         """Khởi động TCP Socket Server."""
@@ -345,6 +361,22 @@ class DentalSocketServer:
         username = user.get("username", "Chưa xác định")
         role = user.get("role", "Chưa xác định")
 
+        # Gắn tài khoản/vai trò vào đúng kết nối TCP của Client.
+        client_key = self.client_key(address)
+        with self.connected_clients_lock:
+            client_info = self.connected_clients.get(client_key)
+            if client_info is not None:
+                client_info["username"] = username
+                client_info["role"] = role
+
+        self.emit_client_event(
+            "CLIENT_INFO",
+            address,
+            username=username,
+            role=role,
+            authenticated=bool(token and username not in ("Khách", "Chưa xác định"))
+        )
+
         action_name = self.get_action_name(action)
 
         success = response.get("success", False)
@@ -388,98 +420,108 @@ class DentalSocketServer:
         if action == "logout":
             self.log(f"[LOGOUT] Đã ghi nhận đăng xuất tài khoản: {username}")
 
+            # Thông báo riêng cho Server Monitor để xóa phiên đăng nhập,
+            # không phụ thuộc TCP socket có được tái sử dụng hay không.
+            self.emit_client_event(
+                "CLIENT_LOGOUT",
+                address,
+                username=username,
+                role=role,
+            )
+
             if token:
                 with self.sessions_lock:
                     self.sessions.pop(token, None)
 
     def handle_client(self, client, address):
         """Nhận packet, xử lý yêu cầu và gửi phản hồi."""
-        with client:
-            client.settimeout(30)
+        client_key = self.client_key(address)
 
-            try:
-                while True:
-                    header = recv_exact(client, 4)
+        with self.connected_clients_lock:
+            self.connected_clients[client_key] = {
+                "ip": address[0],
+                "port": address[1],
+                "username": "Chưa đăng nhập",
+                "role": "Chưa đăng nhập",
+                "status": "ĐANG KẾT NỐI",
+            }
 
-                    if not header:
-                        break
+        self.emit_client_event(
+            "CLIENT_CONNECTED",
+            address,
+            username="Chưa đăng nhập",
+            role="Chưa đăng nhập",
+            status="ĐANG KẾT NỐI",
+        )
 
-                    packet_size = struct.unpack("!I", header)[0]
-
-                    if (
-                        packet_size <= 0
-                        or packet_size > MAX_PACKET_SIZE
-                    ):
-                        send_frame(
-                            client,
-                            {
-                                "success": False,
-                                "data": None,
-                                "message": (
-                                    "Kích thước gói tin "
-                                    "không hợp lệ."
-                                )
-                            }
-                        )
-                        break
-
-                    raw = recv_exact(client, packet_size)
-
-                    if raw is None:
-                        break
-
-                    packet = json.loads(raw.decode("utf-8"))
-
-                    if not isinstance(packet, dict):
-                        send_frame(
-                            client,
-                            {
-                                "success": False,
-                                "data": None,
-                                "message": "Packet không hợp lệ."
-                            }
-                        )
-                        continue
-
-                    # Server xử lý nghiệp vụ.
-                    response = self.handler.handle(packet)
-
-                    # Ghi tài khoản, vai trò và thao tác.
-                    self.log_user_activity(
-                        packet, response, address, packet_size
-                    )
-
-                    # Gửi kết quả về Client.
-                    send_frame(client, response)
-
-            except (
-                ConnectionError,
-                OSError,
-                socket.timeout
-            ) as exc:
-                self.log(
-                    f"[CLIENT ERROR] "
-                    f"{address[0]}:{address[1]}: {exc}"
-                )
-
-            except Exception as exc:
-                self.log(
-                    f"[PACKET ERROR] "
-                    f"{address[0]}:{address[1]}: {exc}"
-                )
+        try:
+            with client:
+                client.settimeout(30)
 
                 try:
-                    send_frame(
-                        client,
-                        {
-                            "success": False,
-                            "data": None,
-                            "message": "Gói tin không hợp lệ."
-                        }
-                    )
+                    while self.running:
+                        header = recv_exact(client, 4)
+                        if not header:
+                            break
 
-                except OSError:
-                    pass
+                        packet_size = struct.unpack("!I", header)[0]
+                        if packet_size <= 0 or packet_size > MAX_PACKET_SIZE:
+                            send_frame(
+                                client,
+                                {
+                                    "success": False,
+                                    "data": None,
+                                    "message": "Kích thước gói tin không hợp lệ."
+                                }
+                            )
+                            break
+
+                        raw = recv_exact(client, packet_size)
+                        if raw is None:
+                            break
+
+                        packet = json.loads(raw.decode("utf-8"))
+                        if not isinstance(packet, dict):
+                            send_frame(
+                                client,
+                                {
+                                    "success": False,
+                                    "data": None,
+                                    "message": "Packet không hợp lệ."
+                                }
+                            )
+                            continue
+
+                        response = self.handler.handle(packet)
+                        self.log_user_activity(packet, response, address, packet_size)
+                        send_frame(client, response)
+
+                except (ConnectionError, OSError, socket.timeout) as exc:
+                    self.log(f"[CLIENT ERROR] {address[0]}:{address[1]}: {exc}")
+
+                except Exception as exc:
+                    self.log(f"[PACKET ERROR] {address[0]}:{address[1]}: {exc}")
+                    try:
+                        send_frame(
+                            client,
+                            {
+                                "success": False,
+                                "data": None,
+                                "message": "Gói tin không hợp lệ."
+                            }
+                        )
+                    except OSError:
+                        pass
+
+        finally:
+            with self.connected_clients_lock:
+                self.connected_clients.pop(client_key, None)
+
+            self.emit_client_event(
+                "CLIENT_DISCONNECTED",
+                address,
+                status="ĐÃ NGẮT KẾT NỐI",
+            )
 
     def stop(self):
         """Dừng Server."""

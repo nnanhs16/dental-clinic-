@@ -187,18 +187,109 @@ class SocketRequestHandler:
         if action == "register":
             return self._register(cursor, connection, data)
         if action == "doctors":
+            # Tra ve thong tin bac si kem danh sach dich vu duoc gan.
+            # Moi dich vu co ca id va name de Client loc va gui len khi dat lich.
             cursor.execute(
-                "SELECT id, username, first_name, last_name, email, phone_number "
-                "FROM users WHERE role='DOCTOR' AND is_active=1 ORDER BY id"
+                """
+                SELECT
+                    u.id,
+                    u.username,
+                    u.first_name,
+                    u.last_name,
+                    u.email,
+                    u.phone_number,
+                    dp.specialty,
+                    dp.qualification,
+                    dp.experience_years,
+                    dp.bio,
+                    GROUP_CONCAT(
+                        DISTINCT CONCAT(s.id, ':::', s.name)
+                        ORDER BY s.id
+                        SEPARATOR '~~~'
+                    ) AS service_pairs
+                FROM users AS u
+                LEFT JOIN doctor_profiles AS dp
+                    ON dp.doctor_id = u.id
+                LEFT JOIN doctor_services AS ds
+                    ON ds.doctor_id = u.id
+                LEFT JOIN services AS s
+                    ON s.id = ds.service_id
+                    AND s.is_active = 1
+                WHERE u.role = 'DOCTOR'
+                    AND u.is_active = 1
+                GROUP BY
+                    u.id,
+                    u.username,
+                    u.first_name,
+                    u.last_name,
+                    u.email,
+                    u.phone_number,
+                    dp.specialty,
+                    dp.qualification,
+                    dp.experience_years,
+                    dp.bio
+                ORDER BY u.id
+                """
             )
+
             rows = cursor.fetchall()
             doctors = []
+
             for row in rows:
-                name = " ".join(p for p in [row.get("last_name"), row.get("first_name")] if p).strip()
-                doctors.append({"id": row["id"], "username": row["username"],
-                               "full_name": name or row["username"], "email": row["email"],
-                               "phone_number": row["phone_number"]})
-            return _ok(doctors, "Đã tải danh sách bác sĩ.")
+                full_name = " ".join(
+                    part for part in (
+                        row.get("last_name"),
+                        row.get("first_name")
+                    ) if part
+                ).strip()
+
+                services = []
+                raw_pairs = row.get("service_pairs") or ""
+                for item in raw_pairs.split("~~~"):
+                    if not item or ":::" not in item:
+                        continue
+                    service_id, service_name = item.split(":::", 1)
+                    try:
+                        service_id = int(service_id)
+                    except (TypeError, ValueError):
+                        continue
+                    services.append({
+                        "id": service_id,
+                        "service_id": service_id,
+                        "name": service_name.strip(),
+                        "service_name": service_name.strip(),
+                    })
+
+                specialty = row.get("specialty") or ""
+                service_names = [item["name"] for item in services]
+                service_ids = [item["id"] for item in services]
+
+                doctors.append({
+                    "id": row["id"],
+                    "user_id": row["id"],
+                    "doctor_id": row["id"],
+                    "username": row.get("username"),
+                    "full_name": full_name or row.get("username", ""),
+                    "email": row.get("email"),
+                    "phone_number": row.get("phone_number"),
+                    "specialty": specialty,
+                    "specialization": specialty,
+                    "speciality": specialty,
+                    "qualification": row.get("qualification"),
+                    "experience_years": row.get("experience_years"),
+                    "bio": row.get("bio"),
+                    "services": services,
+                    "service_list": services,
+                    "service_names": service_names,
+                    "service_ids": service_ids,
+                    "services_text": ", ".join(service_names),
+                })
+
+            return _ok(
+                doctors,
+                "Đã tải danh sách bác sĩ kèm chuyên môn và dịch vụ."
+            )
+
         if action == "services":
             sql = "SELECT id,name,category,description,price,duration,is_active FROM services WHERE is_active=1"
             params = []
@@ -515,21 +606,113 @@ class SocketRequestHandler:
             return _ok(cursor.fetchall(), "Đã tải lịch hẹn.")
         if action == "create_appointment":
             patient = _require_patient(cursor, user_id)
-            doctor_id = data.get("doctor") or data.get("doctor_id")
+
+            doctor_id = data.get("doctor_id") or data.get("doctor")
+            service_id = data.get("service_id") or data.get("service")
             service_name = str(data.get("service_name", "")).strip()
             reason = str(data.get("reason", "")).strip()
-            appointment_datetime = _as_mysql_datetime(data.get("appointment_datetime"))
-            if not doctor_id or not service_name or not reason:
-                return _fail("Vui lòng chọn bác sĩ, dịch vụ và nhập lý do khám.")
-            cursor.execute("SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1", (doctor_id,))
+            appointment_datetime = _as_mysql_datetime(
+                data.get("appointment_datetime")
+            )
+
+            if not doctor_id or (not service_id and not service_name) or not reason:
+                return _fail(
+                    "Vui lòng chọn bác sĩ, dịch vụ và nhập lý do khám."
+                )
+
+            try:
+                doctor_id = int(doctor_id)
+            except (TypeError, ValueError):
+                return _fail("Mã bác sĩ không hợp lệ.")
+
+            cursor.execute(
+                """
+                SELECT id
+                FROM users
+                WHERE id = %s
+                  AND role = 'DOCTOR'
+                  AND is_active = 1
+                """,
+                (doctor_id,)
+            )
             if not cursor.fetchone():
                 return _fail("Bác sĩ không tồn tại hoặc không hoạt động.")
+
+            # Bat buoc dich vu phai duoc gan cho bac si trong doctor_services.
+            if service_id:
+                try:
+                    service_id = int(service_id)
+                except (TypeError, ValueError):
+                    return _fail("Mã dịch vụ không hợp lệ.")
+
+                cursor.execute(
+                    """
+                    SELECT s.id, s.name
+                    FROM doctor_services ds
+                    JOIN services s ON s.id = ds.service_id
+                    WHERE ds.doctor_id = %s
+                      AND s.id = %s
+                      AND s.is_active = 1
+                    LIMIT 1
+                    """,
+                    (doctor_id, service_id)
+                )
+            else:
+                cursor.execute(
+                    """
+                    SELECT s.id, s.name
+                    FROM doctor_services ds
+                    JOIN services s ON s.id = ds.service_id
+                    WHERE ds.doctor_id = %s
+                      AND s.name = %s
+                      AND s.is_active = 1
+                    LIMIT 1
+                    """,
+                    (doctor_id, service_name)
+                )
+
+            assigned_service = cursor.fetchone()
+            if not assigned_service:
+                return _fail(
+                    "Dịch vụ đã chọn không thuộc phạm vi thực hiện "
+                    "của bác sĩ này. Vui lòng chọn lại bác sĩ hoặc dịch vụ."
+                )
+
+            # Dung ten dich vu lay tu database, khong tin ten tu Client gui len.
+            service_name = assigned_service["name"]
+
             cursor.execute(
-                "INSERT INTO appointments(service_name,appointment_datetime,reason,status,created_at,updated_at,doctor_id,patient_id) "
-                "VALUES(%s,%s,%s,'PENDING',NOW(6),NOW(6),%s,%s)",
-                (service_name, appointment_datetime, reason, doctor_id, patient["id"]),
+                """
+                INSERT INTO appointments(
+                    service_name,
+                    appointment_datetime,
+                    reason,
+                    status,
+                    created_at,
+                    updated_at,
+                    doctor_id,
+                    patient_id
+                )
+                VALUES(%s, %s, %s, 'PENDING', NOW(6), NOW(6), %s, %s)
+                """,
+                (
+                    service_name,
+                    appointment_datetime,
+                    reason,
+                    doctor_id,
+                    patient["id"]
+                )
             )
-            return _ok({"id": cursor.lastrowid}, "Đặt lịch khám thành công.")
+            return _ok(
+                {
+                    "id": cursor.lastrowid,
+                    "doctor_id": doctor_id,
+                    "service_id": assigned_service["id"],
+                    "service_name": service_name,
+                },
+                "Đặt lịch khám thành công."
+            )
+
         if action in ("update_appointment", "cancel_appointment"):
             patient = _require_patient(cursor, user_id)
             appointment_id = data.get("appointment_id")

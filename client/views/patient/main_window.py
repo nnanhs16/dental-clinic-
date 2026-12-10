@@ -110,6 +110,8 @@ class PatientMainWindow(QMainWindow):
         self.user_data = user_data or {}
 
         self.selected_doctor = None
+        # Đánh dấu điều hướng đặt lịch xuất phát từ nút Đặt lịch ở trang bác sĩ/dịch vụ.
+        self._booking_navigation_context = False
 
         # ==================================================
         # CẤU HÌNH WINDOW
@@ -253,6 +255,11 @@ class PatientMainWindow(QMainWindow):
 
         self.services_page = ServicesPage(
             service_controller=self.service_controller
+        )
+
+        # Chọn dịch vụ -> mở form đặt lịch với dịch vụ đã chọn.
+        self.services_page.booking_requested.connect(
+            self.select_service_for_booking
         )
 
         self.register_page(
@@ -470,6 +477,11 @@ class PatientMainWindow(QMainWindow):
 
         elif page_id == "booking":
 
+            # Nếu người dùng mở trực tiếp từ menu/sidebar/home, bỏ lựa chọn bị khóa
+            # của lần đặt lịch trước. Nếu đi từ trang bác sĩ/dịch vụ thì giữ ngữ cảnh.
+            if not self._booking_navigation_context:
+                self.booking_page.clear_selection_context()
+            self._booking_navigation_context = False
             self.booking_page.load_data()
 
         elif page_id == "history":
@@ -486,6 +498,15 @@ class PatientMainWindow(QMainWindow):
             self.reviews_page.load_reviews()
 
     # ======================================================
+    # CHỌN DỊCH VỤ TỪ TRANG DỊCH VỤ ĐỂ ĐẶT LỊCH
+    # ======================================================
+
+    def select_service_for_booking(self, service):
+        self.booking_page.set_selected_service(service)
+        self._booking_navigation_context = True
+        self.navigate_to("booking")
+
+    # ======================================================
     # CHỌN BÁC SĨ ĐỂ ĐẶT LỊCH
     # ======================================================
 
@@ -500,6 +521,7 @@ class PatientMainWindow(QMainWindow):
             doctor
         )
 
+        self._booking_navigation_context = True
         self.navigate_to(
             "booking"
         )

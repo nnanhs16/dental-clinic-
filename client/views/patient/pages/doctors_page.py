@@ -364,7 +364,7 @@ class DoctorsPage(QWidget):
         )
 
         card.setMinimumHeight(
-            210
+            290
         )
 
         layout = QVBoxLayout(
@@ -385,6 +385,7 @@ class DoctorsPage(QWidget):
 
         name = QLabel(
             doctor.get("full_name")
+            or doctor.get("doctor_name")
             or doctor.get("username")
             or "Bác sĩ"
         )
@@ -412,6 +413,57 @@ class DoctorsPage(QWidget):
         # =====================================
         # EMAIL
         # =====================================
+
+        specialty_value = (
+            doctor.get("specialty")
+            or doctor.get("specialization")
+            or doctor.get("speciality")
+            or doctor.get("expertise")
+            or doctor.get("professional_title")
+        )
+        if isinstance(specialty_value, list):
+            specialty_text = ", ".join(
+                str(item.get("name") or item.get("service_name") or item)
+                if isinstance(item, dict) else str(item)
+                for item in specialty_value
+            )
+        else:
+            specialty_text = str(specialty_value).strip() if specialty_value else ""
+
+        specialty = QLabel(
+            f"Chuyên môn: {specialty_text or 'Chưa cập nhật'}"
+        )
+        specialty.setObjectName("doctorInfo")
+        specialty.setWordWrap(True)
+
+        doctor_services = (
+            doctor.get("services")
+            or doctor.get("service_names")
+            or doctor.get("supported_services")
+            or doctor.get("doctor_services")
+            or []
+        )
+        if isinstance(doctor_services, str):
+            services_text = doctor_services
+        elif isinstance(doctor_services, list):
+            service_names = []
+            for item in doctor_services:
+                if isinstance(item, dict):
+                    service_names.append(
+                        str(item.get("name") or item.get("service_name")
+                            or item.get("title") or item.get("id") or "")
+                    )
+                else:
+                    service_names.append(str(item))
+            services_text = ", ".join(name for name in service_names if name)
+        else:
+            services_text = ""
+
+        services_label = QLabel(
+            f"Dịch vụ thực hiện: {services_text or 'Chưa cập nhật'}"
+        )
+        services_label.setObjectName("doctorInfo")
+        services_label.setWordWrap(True)
 
         email = QLabel(
             f"Email: {doctor.get('email') or 'Chưa cập nhật'}"
@@ -465,6 +517,20 @@ class DoctorsPage(QWidget):
         layout.addWidget(
             role
         )
+        layout.addWidget(specialty)
+        layout.addWidget(services_label)
+
+        qualification_value = doctor.get("qualification")
+        experience_value = doctor.get("experience_years")
+        if qualification_value:
+            qualification_label = QLabel(f"Bằng cấp: {qualification_value}")
+            qualification_label.setObjectName("doctorInfo")
+            qualification_label.setWordWrap(True)
+            layout.addWidget(qualification_label)
+        if experience_value is not None:
+            experience_label = QLabel(f"Kinh nghiệm: {experience_value} năm")
+            experience_label.setObjectName("doctorInfo")
+            layout.addWidget(experience_label)
 
         layout.addWidget(
             email

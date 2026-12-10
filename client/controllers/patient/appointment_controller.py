@@ -29,6 +29,35 @@ class AppointmentController:
         if not isinstance(data, list):
             data = []
 
+        # Nếu Server trả kết quả JOIN doctor_profiles + doctor_services
+        # (mỗi dịch vụ là một dòng), gom lại thành một bác sĩ có services[].
+        grouped = {}
+        for row in data:
+            if not isinstance(row, dict):
+                continue
+
+            doctor_id = row.get("id") or row.get("doctor_id")
+            if doctor_id is None:
+                grouped[id(row)] = dict(row)
+                continue
+
+            key = str(doctor_id)
+            if key not in grouped:
+                grouped[key] = dict(row)
+                grouped[key]["services"] = []
+
+            service_id = row.get("service_id")
+            service_name = row.get("service_name")
+            if service_id is not None or service_name:
+                service_item = {
+                    "id": service_id,
+                    "name": service_name
+                }
+                if service_item not in grouped[key]["services"]:
+                    grouped[key]["services"].append(service_item)
+
+        data = list(grouped.values())
+
         return {
             "success": True,
             "data": data,
@@ -58,6 +87,53 @@ class AppointmentController:
             "data": data,
             "message": result.get("message", "")
         }
+
+    @staticmethod
+    def get_doctor_service_ids(doctor):
+        """Chuẩn hóa ID/tên dịch vụ mà bác sĩ đảm nhiệm từ dữ liệu Server."""
+        values = set()
+        if not isinstance(doctor, dict):
+            return values
+        for key in ("services", "doctor_services", "service_ids", "services_ids",
+                    "service_names", "supported_services"):
+            raw = doctor.get(key)
+            if isinstance(raw, dict):
+                raw = [raw]
+            if isinstance(raw, str):
+                values.add(raw.strip().casefold())
+            elif isinstance(raw, list):
+                for item in raw:
+                    if isinstance(item, dict):
+                        for field in ("id", "service_id", "name", "service_name", "title"):
+                            value = item.get(field)
+                            if value is not None:
+                                values.add(str(value).strip().casefold())
+                    elif item is not None:
+                        values.add(str(item).strip().casefold())
+        for key in ("service_id", "service_name"):
+            value = doctor.get(key)
+            if value is not None:
+                values.add(str(value).strip().casefold())
+        return {value for value in values if value}
+
+    @classmethod
+    def filter_services_for_doctor(cls, doctor, services):
+        """Chỉ trả dịch vụ có liên kết với bác sĩ; không fallback toàn bộ."""
+        doctor_values = cls.get_doctor_service_ids(doctor)
+        if not doctor_values:
+            return []
+        matched = []
+        for service in services or []:
+            if not isinstance(service, dict):
+                continue
+            service_values = {
+                str(service.get(key)).strip().casefold()
+                for key in ("id", "service_id", "name", "service_name", "title")
+                if service.get(key) is not None
+            }
+            if doctor_values.intersection(service_values):
+                matched.append(service)
+        return matched
 
     # =====================================================
     # KIỂM TRA DỮ LIỆU ĐẶT LỊCH

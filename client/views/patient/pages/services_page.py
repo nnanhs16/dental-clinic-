@@ -9,10 +9,12 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QScrollArea
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 
 
 class ServicesPage(QWidget):
+    booking_requested = Signal(dict)
+
     """
     VIEW:
     Hiển thị danh sách dịch vụ nha khoa.
@@ -64,6 +66,18 @@ class ServicesPage(QWidget):
             }
 
             QPushButton:hover {
+                background-color: #207A77;
+            }
+
+            QPushButton#bookingButton {
+                background-color: #278F8B;
+                color: white;
+                border: none;
+                border-radius: 7px;
+                padding: 9px 14px;
+                font-weight: bold;
+            }
+            QPushButton#bookingButton:hover {
                 background-color: #207A77;
             }
 
@@ -421,5 +435,14 @@ class ServicesPage(QWidget):
         layout.addStretch()
         layout.addWidget(price_label)
         layout.addWidget(duration_label)
+
+        # Bệnh nhân chọn dịch vụ trước, sau đó mới chọn bác sĩ.
+        booking_button = QPushButton("ĐẶT LỊCH NGAY")
+        booking_button.setObjectName("bookingButton")
+        booking_button.clicked.connect(
+            lambda checked=False, selected=dict(service):
+            self.booking_requested.emit(selected)
+        )
+        layout.addWidget(booking_button)
 
         return card

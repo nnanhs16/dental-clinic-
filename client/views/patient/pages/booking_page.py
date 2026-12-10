@@ -23,7 +23,8 @@ class BookingPage(QWidget):
 
     def __init__(
         self,
-        appointment_controller=None
+        appointment_controller=None,
+        selected_service=None
     ):
         super().__init__()
 
@@ -37,6 +38,13 @@ class BookingPage(QWidget):
         self.services = []
 
         self.selected_doctor = None
+        self.selected_service = selected_service
+        self.all_doctors = []
+        self.all_services = []
+        self._doctor_is_locked = False
+        self._service_is_locked = False
+        self._selection_source = "direct"
+        self._updating_combos = False
 
         # ==========================================
         # STYLE
@@ -118,6 +126,8 @@ class BookingPage(QWidget):
         """)
 
         self.setup_ui()
+        self.doctor_combo.currentIndexChanged.connect(self._on_doctor_changed)
+        self.service_combo.currentIndexChanged.connect(self._on_service_changed)
 
     # =====================================================
     # VIEW - GIAO DIỆN
@@ -373,71 +383,201 @@ class BookingPage(QWidget):
         main_layout.addStretch()
 
     # =====================================================
-    # VIEW - HIỂN THỊ BÁC SĨ
-    # =====================================================
+    @staticmethod
+    def _normalise_value(value):
+        return str(value).strip().casefold() if value is not None else None
 
-    def display_doctors(
-        self,
-        doctors
-    ):
+    @classmethod
+    def _doctor_service_values(cls, doctor):
+        """Tập mã/tên dịch vụ được gán cho bác sĩ từ doctor_services."""
+        values = set()
+        if not isinstance(doctor, dict):
+            return values
+        for key in ("services", "service_names", "supported_services", "doctor_services", "service_list"):
+            raw = doctor.get(key)
+            if isinstance(raw, dict):
+                raw = [raw]
+            if isinstance(raw, str):
+                value = cls._normalise_value(raw)
+                if value:
+                    values.add(value)
+            elif isinstance(raw, list):
+                for item in raw:
+                    if isinstance(item, dict):
+                        for field in ("id", "service_id", "name", "service_name", "title"):
+                            value = cls._normalise_value(item.get(field))
+                            if value:
+                                values.add(value)
+                    elif item is not None:
+                        value = cls._normalise_value(item)
+                        if value:
+                            values.add(value)
+        for key in ("service_ids", "services_ids"):
+            raw = doctor.get(key)
+            if isinstance(raw, list):
+                values.update(v for v in (cls._normalise_value(x) for x in raw) if v)
+            elif raw is not None:
+                value = cls._normalise_value(raw)
+                if value:
+                    values.add(value)
+        return values
 
-        self.doctor_combo.clear()
+    @classmethod
+    def _service_values(cls, service):
+        if not isinstance(service, dict):
+            return set()
+        return {
+            value for value in
+            (cls._normalise_value(service.get(key))
+             for key in ("id", "service_id", "name", "service_name", "title"))
+            if value
+        }
 
-        for doctor in doctors:
+    @staticmethod
+    def _doctor_id(doctor):
+        if not isinstance(doctor, dict):
+            return None
+        return doctor.get("id") or doctor.get("doctor_id") or doctor.get("user_id")
 
-            name = (
-                doctor.get("full_name")
-                or doctor.get("username")
-                or f"Bác sĩ {doctor.get('id')}"
+    @staticmethod
+    def _service_id(service):
+        if not isinstance(service, dict):
+            return None
+        return service.get("id") or service.get("service_id")
+
+    def _find_doctor(self, doctor_id):
+        wanted = self._normalise_value(doctor_id)
+        for doctor in self.all_doctors:
+            if self._normalise_value(self._doctor_id(doctor)) == wanted:
+                return doctor
+        return None
+
+    def _find_service(self, service_id):
+        wanted = self._normalise_value(service_id)
+        for service in self.all_services:
+            if self._normalise_value(self._service_id(service)) == wanted:
+                return service
+        return None
+
+    def _on_doctor_changed(self, index):
+        if self._updating_combos or index < 0 or self._doctor_is_locked:
+            return
+        doctor = self._find_doctor(self.doctor_combo.currentData())
+        self.selected_doctor = doctor
+        if doctor:
+            allowed = self._doctor_service_values(doctor)
+            matched = [s for s in self.all_services if allowed.intersection(self._service_values(s))]
+            current_service_id = self.service_combo.currentData()
+            current_service = self._find_service(current_service_id)
+            if current_service and not allowed.intersection(self._service_values(current_service)):
+                self.selected_service = None
+            self.display_services(matched, preserve_selection=True)
+            self.status_label.setText(f"Bác sĩ này có {len(matched)} dịch vụ phù hợp.")
+        else:
+            self.selected_service = None
+            self.display_services(self.all_services)
+
+    def _on_service_changed(self, index):
+        if self._updating_combos or index < 0 or self._service_is_locked:
+            return
+        service = self._find_service(self.service_combo.currentData())
+        self.selected_service = service
+        if service:
+            service_values = self._service_values(service)
+            matched = [d for d in self.all_doctors if self._doctor_service_values(d).intersection(service_values)]
+            current_doctor_id = self.doctor_combo.currentData()
+            current_doctor = self._find_doctor(current_doctor_id)
+            if current_doctor and current_doctor not in matched:
+                self.selected_doctor = None
+            self.display_doctors(matched, preserve_selection=True)
+            self.status_label.setText(f"Có {len(matched)} bác sĩ thực hiện dịch vụ này.")
+        else:
+            self.selected_doctor = None
+            self.display_doctors(self.all_doctors)
+
+    def _filter_doctors_for_selected_service(self):
+        if not self.selected_service:
+            self.display_doctors(self.all_doctors)
+            return
+        selected_values = self._service_values(self.selected_service)
+        matched = [d for d in self.all_doctors if self._doctor_service_values(d).intersection(selected_values)]
+        self.display_doctors(matched)
+
+    def _filter_services_for_selected_doctor(self):
+        if not self.selected_doctor:
+            self.display_services(self.all_services)
+            return
+        doctor_values = self._doctor_service_values(self.selected_doctor)
+        matched = [s for s in self.all_services if doctor_values.intersection(self._service_values(s))]
+        self.display_services(matched, preserve_selection=True)
+        if not doctor_values:
+            self.status_label.setText(
+                "Server chưa trả về dịch vụ được phân công cho bác sĩ. Kiểm tra dữ liệu doctor_services."
             )
+        elif not matched:
+            self.status_label.setText("Không tìm thấy dịch vụ được phân công cho bác sĩ này.")
 
-            self.doctor_combo.addItem(
-                name,
-                doctor.get("id")
-            )
+    def display_doctors(self, doctors, preserve_selection=False):
+        current_id = self.doctor_combo.currentData() if preserve_selection else None
+        self._updating_combos = True
+        try:
+            self.doctor_combo.clear()
+            for doctor in doctors:
+                doctor_id = self._doctor_id(doctor)
+                name = (doctor.get("full_name") or doctor.get("doctor_name")
+                        or doctor.get("username") or f"Bác sĩ {doctor_id}")
+                self.doctor_combo.addItem(name, doctor_id)
+            if current_id is not None:
+                index = self.doctor_combo.findData(current_id)
+                if index >= 0:
+                    self.doctor_combo.setCurrentIndex(index)
+            if self._doctor_is_locked:
+                self.doctor_combo.setEnabled(False)
+            else:
+                self.doctor_combo.setEnabled(bool(doctors))
+        finally:
+            self._updating_combos = False
 
-    # =====================================================
-    # VIEW - HIỂN THỊ DỊCH VỤ
-    # =====================================================
+    def display_services(self, services, preserve_selection=False):
+        current_id = self.service_combo.currentData() if preserve_selection else None
+        if current_id is None and self.selected_service:
+            current_id = self._service_id(self.selected_service)
+        self._updating_combos = True
+        try:
+            self.service_combo.clear()
+            for service in services:
+                service_id = self._service_id(service)
+                name = service.get("name") or service.get("service_name") or "Dịch vụ"
+                price = service.get("price", 0)
+                try:
+                    price_text = f"{float(price):,.0f} VNĐ"
+                except (ValueError, TypeError):
+                    price_text = str(price or "Liên hệ")
+                self.service_combo.addItem(f"{name} - {price_text}", service_id)
+            if current_id is not None:
+                index = self.service_combo.findData(current_id)
+                if index >= 0:
+                    self.service_combo.setCurrentIndex(index)
+            if self._service_is_locked:
+                self.service_combo.setEnabled(False)
+            else:
+                self.service_combo.setEnabled(bool(services))
+        finally:
+            self._updating_combos = False
 
-    def display_services(
-        self,
-        services
-    ):
-
-        self.service_combo.clear()
-
-        for service in services:
-
-            name = service.get(
-                "name",
-                "Dịch vụ"
-            )
-
-            price = service.get(
-                "price",
-                0
-            )
-
-            try:
-
-                price_text = (
-                    f"{float(price):,.0f} VNĐ"
-                )
-
-            except (
-                ValueError,
-                TypeError
-            ):
-
-                price_text = str(
-                    price
-                )
-
-            self.service_combo.addItem(
-                f"{name} - {price_text}",
-                name
-            )
+    def clear_selection_context(self):
+        """Đưa form về chế độ đặt lịch trực tiếp, bỏ mọi lựa chọn/khóa cũ."""
+        self.selected_doctor = None
+        self.selected_service = None
+        self._doctor_is_locked = False
+        self._service_is_locked = False
+        self._selection_source = "direct"
+        self.doctor_combo.setEnabled(True)
+        self.service_combo.setEnabled(True)
+        if self.all_doctors or self.all_services:
+            self.display_doctors(self.all_doctors)
+            self.display_services(self.all_services)
+        self.status_label.setText("Chọn bác sĩ hoặc dịch vụ để lọc danh sách phù hợp.")
 
     # =====================================================
     # VIEW -> CONTROLLER
@@ -485,10 +625,8 @@ class BookingPage(QWidget):
 
                 return
 
-            self.doctors = doctor_result.get(
-                "data",
-                []
-            )
+            self.all_doctors = doctor_result.get("data", []) or []
+            self.doctors = self.all_doctors
 
             # =====================================
             # LẤY DỊCH VỤ
@@ -511,32 +649,31 @@ class BookingPage(QWidget):
 
                 return
 
-            self.services = service_result.get(
-                "data",
-                []
-            )
+            self.all_services = service_result.get("data", []) or []
+            self.services = self.all_services
 
             # =====================================
             # HIỂN THỊ DỮ LIỆU
             # =====================================
 
-            self.display_doctors(
-                self.doctors
-            )
-
-            self.display_services(
-                self.services
-            )
-
-            # =====================================
-            # CHỌN LẠI BÁC SĨ
-            # =====================================
-
-            if self.selected_doctor:
-
-                self.set_selected_doctor(
-                    self.selected_doctor
-                )
+            # Áp dụng lại ngữ cảnh được chọn từ trang bác sĩ/dịch vụ.
+            if self._selection_source == "doctor" and self.selected_doctor:
+                doctor = self._find_doctor(self._doctor_id(self.selected_doctor)) or self.selected_doctor
+                self.selected_doctor = doctor
+                self._doctor_is_locked = True
+                self.display_doctors([doctor])
+                self._filter_services_for_selected_doctor()
+            elif self._selection_source == "service" and self.selected_service:
+                service = self._find_service(self._service_id(self.selected_service)) or self.selected_service
+                self.selected_service = service
+                self._service_is_locked = True
+                self._filter_doctors_for_selected_service()
+                self.display_services([service])
+            else:
+                self._doctor_is_locked = False
+                self._service_is_locked = False
+                self.display_doctors(self.all_doctors)
+                self.display_services(self.all_services)
 
             # =====================================
             # THÔNG BÁO
@@ -550,10 +687,14 @@ class BookingPage(QWidget):
 
             else:
 
-                self.status_label.setText(
-                    f"Đã tải {len(self.doctors)} bác sĩ và "
-                    f"{len(self.services)} dịch vụ."
-                )
+                if self.selected_doctor:
+                    self.status_label.setText(
+                        f"Đã tải bác sĩ và {self.service_combo.count()} dịch vụ phù hợp."
+                    )
+                else:
+                    self.status_label.setText(
+                        f"Đã tải {len(self.doctors)} bác sĩ và {len(self.services)} dịch vụ."
+                    )
 
         except Exception as error:
 
@@ -568,38 +709,38 @@ class BookingPage(QWidget):
             )
 
     # =====================================================
-    # NHẬN BÁC SĨ ĐƯỢC CHỌN TỪ TRANG BÁC SĨ
+    # NHẬN NGỮ CẢNH TỪ TRANG DỊCH VỤ / BÁC SĨ
     # =====================================================
 
-    def set_selected_doctor(
-        self,
-        doctor
-    ):
+    def set_selected_service(self, service):
+        if not isinstance(service, dict):
+            return
+        self.selected_doctor = None
+        self.selected_service = service
+        self._doctor_is_locked = False
+        self._service_is_locked = True
+        self._selection_source = "service"
+        if self.all_doctors:
+            self._filter_doctors_for_selected_service()
+        self.display_services([service])
+        self.service_combo.setEnabled(False)
 
+    def set_selected_doctor(self, doctor):
+        if not isinstance(doctor, dict):
+            return
+        self.selected_service = None
         self.selected_doctor = doctor
-
-        doctor_id = doctor.get(
-            "id"
-        )
-
-        for index in range(
-            self.doctor_combo.count()
-        ):
-
-            if self.doctor_combo.itemData(
-                index
-            ) == doctor_id:
-
-                self.doctor_combo.setCurrentIndex(
-                    index
-                )
-
-                break
-
-    # =====================================================
-    # VIEW -> CONTROLLER
-    # ĐẶT LỊCH
-    # =====================================================
+        self._doctor_is_locked = True
+        self._service_is_locked = False
+        self._selection_source = "doctor"
+        loaded = self._find_doctor(self._doctor_id(doctor))
+        if loaded:
+            self.selected_doctor = loaded
+            doctor = loaded
+        self.display_doctors([doctor])
+        self.doctor_combo.setEnabled(False)
+        if self.all_services:
+            self._filter_services_for_selected_doctor()
 
     def submit_booking(self):
 
@@ -607,9 +748,24 @@ class BookingPage(QWidget):
         # LẤY DỮ LIỆU TỪ GIAO DIỆN
         # =====================================
 
-        doctor_id = self.doctor_combo.currentData()
+        doctor_id = (
+            self._doctor_id(self.selected_doctor)
+            if self._doctor_is_locked and self.selected_doctor
+            else self.doctor_combo.currentData()
+        )
+        service_id = self.service_combo.currentData()
+        selected_service = self._find_service(service_id) if service_id is not None else None
+        service_name = (selected_service or {}).get("name") or (selected_service or {}).get("service_name")
 
-        service_name = self.service_combo.currentData()
+        if not doctor_id:
+            QMessageBox.warning(self, "Thiếu thông tin", "Vui lòng chọn bác sĩ.")
+            return
+        if not service_name:
+            QMessageBox.warning(
+                self, "Thiếu thông tin",
+                "Bác sĩ chưa có dịch vụ phù hợp hoặc bạn chưa chọn dịch vụ."
+            )
+            return
 
         reason = self.reason_input.toPlainText().strip()
 
@@ -637,7 +793,10 @@ class BookingPage(QWidget):
         # =====================================
 
         booking_data = {
+            # Giữ alias "doctor" để tương thích AppointmentController hiện tại.
             "doctor": doctor_id,
+            "doctor_id": doctor_id,
+            "service_id": service_id,
             "service_name": service_name,
             "appointment_datetime": appointment_date.isoformat(),
             "reason": reason

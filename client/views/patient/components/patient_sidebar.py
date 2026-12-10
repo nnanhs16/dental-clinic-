@@ -15,65 +15,15 @@ class PatientSidebar(QFrame):
         self.setObjectName("patientSidebar")
 
         self.setStyleSheet("""
-            QFrame#patientSidebar {
-                background-color: #172B4D;
-                border: none;
-            }
-
-            QLabel#brand {
-                color: white;
-                font-size: 21px;
-                font-weight: bold;
-            }
-
-            QLabel#subtitle {
-                color: #AFC0D5;
-                font-size: 11px;
-            }
-
-            QLabel#section {
-                color: #8296B2;
-                font-size: 10px;
-                font-weight: bold;
-                padding-left: 10px;
-            }
-
-            QPushButton {
-                color: #D4DDE9;
-                background-color: transparent;
-                border: none;
-                border-radius: 6px;
-                text-align: left;
-                padding: 12px;
-                font-size: 13px;
-            }
-
-            QPushButton:hover {
-                background-color: #29466B;
-                color: white;
-            }
-
-            QPushButton:checked {
-                background-color: #278F8B;
-                color: white;
-                font-weight: bold;
-            }
-
-            QPushButton#logout_button {
-                color: #FFB4B4;
-                background-color: transparent;
-                border: 1px solid #425675;
-                border-radius: 6px;
-                text-align: left;
-                padding: 12px;
-                font-size: 13px;
-            }
-
-            QPushButton#logout_button:hover {
-                background-color: #8B3030;
-                color: white;
-                border: 1px solid #8B3030;
-            }
+            QFrame#patientSidebar { background-color: #172B4D; border: none; }
+            QLabel#brand { color: white; font-size: 21px; font-weight: bold; }
+            QLabel#subtitle { color: #AFC0D5; font-size: 11px; }
+            QLabel#section { color: #8296B2; font-size: 10px; font-weight: bold; padding-left: 10px; }
+            QPushButton { color: #D4DDE9; background-color: transparent; border: none; border-radius: 6px; text-align: left; padding: 12px; font-size: 13px; }
+            QPushButton:hover { background-color: #29466B; color: white; }
+            QPushButton:checked { background-color: #278F8B; color: white; font-weight: bold; }
+            QPushButton#logout_button { color: #FFB4B4; background-color: transparent; border: 1px solid #425675; border-radius: 6px; text-align: left; padding: 12px; font-size: 13px; }
+            QPushButton#logout_button:hover { background-color: #8B3030; color: white; border: 1px solid #8B3030; }
         """)
 
         self.layout_main = QVBoxLayout(self)
@@ -82,19 +32,15 @@ class PatientSidebar(QFrame):
 
         self.create_brand()
         self.create_menu()
-
         self.layout_main.addStretch()
-
         self.create_user_info()
         self.create_logout_button()
 
     def create_brand(self):
         brand = QLabel("DENTAL CARE")
         brand.setObjectName("brand")
-
         subtitle = QLabel("PATIENT PORTAL")
         subtitle.setObjectName("subtitle")
-
         self.layout_main.addWidget(brand)
         self.layout_main.addWidget(subtitle)
         self.layout_main.addSpacing(30)
@@ -102,30 +48,24 @@ class PatientSidebar(QFrame):
     def create_menu(self):
         section = QLabel("DỊCH VỤ BỆNH NHÂN")
         section.setObjectName("section")
-
         self.layout_main.addWidget(section)
 
         menus = [
             ("⌂", "Trang chủ", "home"),
             ("✚", "Dịch vụ nha khoa", "services"),
             ("♙", "Đội ngũ bác sĩ", "doctors"),
-            ("▦", "Đặt lịch khám", "booking"),
             ("▤", "Lịch sử khám", "history"),
             ("♧", "Tài khoản cá nhân", "account"),
             ("☆", "Đánh giá dịch vụ", "reviews"),
         ]
 
         self.buttons = {}
-
         for icon, title, page_id in menus:
             button = QPushButton(f"{icon}    {title}")
             button.setCheckable(True)
-
             button.clicked.connect(
-                lambda checked=False, p=page_id:
-                self.change_page(p)
+                lambda checked=False, p=page_id: self.change_page(p)
             )
-
             self.layout_main.addWidget(button)
             self.buttons[page_id] = button
 
@@ -134,27 +74,17 @@ class PatientSidebar(QFrame):
     def change_page(self, page_id):
         for button in self.buttons.values():
             button.setChecked(False)
-
-        self.buttons[page_id].setChecked(True)
+        if page_id in self.buttons:
+            self.buttons[page_id].setChecked(True)
         self.page_changed.emit(page_id)
 
     def create_user_info(self):
         user = QLabel("♙  TÀI KHOẢN BỆNH NHÂN")
-
-        user.setStyleSheet("""
-            color: white;
-            font-weight: bold;
-            padding: 10px;
-        """)
-
+        user.setStyleSheet("color: white; font-weight: bold; padding: 10px;")
         self.layout_main.addWidget(user)
 
     def create_logout_button(self):
         self.logout_button = QPushButton("↪    Đăng xuất")
         self.logout_button.setObjectName("logout_button")
-
-        self.logout_button.clicked.connect(
-            self.logout_requested.emit
-        )
-
+        self.logout_button.clicked.connect(self.logout_requested.emit)
         self.layout_main.addWidget(self.logout_button)

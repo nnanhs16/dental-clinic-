@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
 )
 from PySide6.QtCore import Qt, QDateTime
+from PySide6.QtGui import QColor
 
 
 # ==========================================================
@@ -132,72 +133,142 @@ class HistoryPage(QWidget):
 
         self.setStyleSheet("""
             QWidget {
-                background-color: #F4F7FB;
+                background-color: #F5F7FB;
                 color: #172B4D;
-                font-family: Arial;
+                font-family: "Segoe UI", Arial;
+                font-size: 13px;
             }
-
-            QLabel {
-                background-color: transparent;
+            QLabel { background: transparent; }
+            QLabel#pageTitle {
+                color: #142B4E;
+                font-size: 25px;
+                font-weight: 700;
             }
-
-            QTabWidget::pane {
-                border: 1px solid #E4EAF1;
-                background: white;
-                border-radius: 8px;
+            QLabel#pageSubtitle {
+                color: #718096;
+                font-size: 13px;
             }
-
-            QTabBar::tab {
-                background: #E8EDF3;
-                color: #52627A;
-                padding: 12px 22px;
-                margin-right: 4px;
-                border-radius: 6px;
-            }
-
-            QTabBar::tab:selected {
-                background: #278F8B;
-                color: white;
-                font-weight: bold;
-            }
-
-            QTableWidget {
-                background-color: white;
-                border: none;
-                gridline-color: #E8EDF3;
+            QLabel#statusLabel {
+                color: #64748B;
                 font-size: 12px;
-                selection-background-color: #E0F2F1;
-                selection-color: #172B4D;
+                padding: 5px 2px;
             }
-
+            QTabWidget::pane {
+                background: #FFFFFF;
+                border: 1px solid #E5EAF1;
+                border-radius: 12px;
+                top: -1px;
+            }
+            QTabBar {
+                background: transparent;
+            }
+            QTabBar::tab {
+                background: #E9EEF5;
+                color: #607089;
+                padding: 11px 23px;
+                min-width: 105px;
+                margin-right: 6px;
+                border: 1px solid #E5EAF1;
+                border-bottom: none;
+                border-top-left-radius: 9px;
+                border-top-right-radius: 9px;
+                font-weight: 600;
+            }
+            QTabBar::tab:selected {
+                background: #FFFFFF;
+                color: #168A86;
+                border-color: #E5EAF1;
+            }
+            QTabBar::tab:hover:!selected {
+                background: #F1F5F9;
+                color: #1B7775;
+            }
+            QTableWidget {
+                background: #FFFFFF;
+                alternate-background-color: #F8FAFC;
+                border: none;
+                gridline-color: transparent;
+                color: #243B5A;
+                font-size: 13px;
+                selection-background-color: #E3F4F2;
+                selection-color: #163C50;
+                outline: 0;
+            }
+            QTableWidget::item {
+                padding: 8px 7px;
+                border-bottom: 1px solid #EDF1F5;
+            }
+            QTableWidget::item:selected {
+                background: #E3F4F2;
+                color: #163C50;
+            }
             QHeaderView::section {
-                background-color: #EAF0F6;
-                color: #52627A;
-                padding: 10px;
+                background: #F1F5F9;
+                color: #52647D;
+                padding: 13px 8px;
                 border: none;
-                font-weight: bold;
+                border-bottom: 1px solid #E5EAF1;
+                font-size: 12px;
+                font-weight: 700;
             }
-
+            QScrollBar:vertical {
+                background: #F1F5F9;
+                width: 9px;
+                margin: 3px;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical {
+                background: #CBD5E1;
+                min-height: 28px;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical:hover { background: #94A3B8; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                height: 0;
+            }
             QPushButton {
-                background-color: #278F8B;
-                color: white;
+                background: #218F8B;
+                color: #FFFFFF;
                 border: none;
-                border-radius: 6px;
-                padding: 8px 14px;
-                font-weight: bold;
+                border-radius: 8px;
+                padding: 9px 16px;
+                min-height: 18px;
+                font-weight: 650;
             }
-
-            QPushButton:hover {
-                background-color: #207A77;
+            QPushButton:hover { background: #197C78; }
+            QPushButton:pressed { background: #146B68; }
+            QPushButton:disabled {
+                background: #B8C8D0;
+                color: #F8FAFC;
             }
-
+            QPushButton#refreshButton {
+                background: #E5F3F2;
+                color: #167C78;
+                border: 1px solid #D1EAE8;
+                padding: 9px 16px;
+            }
+            QPushButton#refreshButton:hover {
+                background: #D7EEEC;
+            }
             QPushButton#cancelButton {
-                background-color: #D9534F;
+                background: #FCE8E7;
+                color: #C2413B;
+                border: 1px solid #F7D3D0;
             }
-
             QPushButton#cancelButton:hover {
-                background-color: #B9403C;
+                background: #F8D8D5;
             }
+            QDialog {
+                background: #FFFFFF;
+            }
+            QDateTimeEdit {
+                background: #FFFFFF;
+                border: 1px solid #DCE4ED;
+                border-radius: 7px;
+                padding: 9px;
+                min-height: 22px;
+            }
+            QDateTimeEdit:focus { border: 1px solid #218F8B; }
         """)
 
         self.setup_ui()
@@ -210,20 +281,15 @@ class HistoryPage(QWidget):
 
         main_layout = QVBoxLayout(self)
 
-        main_layout.setContentsMargins(
-            25, 22, 25, 22
-        )
-
-        main_layout.setSpacing(15)
+        main_layout.setContentsMargins(30, 25, 30, 22)
+        main_layout.setSpacing(12)
 
         # Tiêu đề
         title = QLabel(
             "Lịch hẹn và lịch sử khám"
         )
 
-        title.setStyleSheet(
-            "font-size: 23px; font-weight: bold;"
-        )
+        title.setObjectName("pageTitle")
 
         # Mô tả
         subtitle = QLabel(
@@ -231,9 +297,7 @@ class HistoryPage(QWidget):
             "và lịch tái khám của bạn."
         )
 
-        subtitle.setStyleSheet(
-            "font-size: 13px; color: #718096;"
-        )
+        subtitle.setObjectName("pageSubtitle")
 
         # Tiêu đề + nút làm mới
         top_layout = QHBoxLayout()
@@ -242,8 +306,10 @@ class HistoryPage(QWidget):
         top_layout.addStretch()
 
         self.refresh_button = QPushButton(
-            "↻ Làm mới"
+            "↻  Làm mới dữ liệu"
         )
+        self.refresh_button.setObjectName("refreshButton")
+        self.refresh_button.setCursor(Qt.PointingHandCursor)
 
         self.refresh_button.clicked.connect(
             self.load_all_data
@@ -342,9 +408,7 @@ class HistoryPage(QWidget):
 
         self.status_label = QLabel("")
 
-        self.status_label.setStyleSheet(
-            "color: #718096; font-size: 12px;"
-        )
+        self.status_label.setObjectName("statusLabel")
 
         main_layout.addWidget(
             self.status_label
@@ -357,6 +421,10 @@ class HistoryPage(QWidget):
     def configure_table(self, table):
 
         table.setAlternatingRowColors(True)
+        table.setShowGrid(False)
+        table.setWordWrap(False)
+        table.setFocusPolicy(Qt.NoFocus)
+        table.verticalHeader().setDefaultSectionSize(48)
 
         table.setSelectionBehavior(
             QTableWidget.SelectRows
@@ -374,7 +442,10 @@ class HistoryPage(QWidget):
             QHeaderView.Stretch
         )
 
-        table.setMinimumHeight(350)
+        table.setMinimumHeight(420)
+        table.setSortingEnabled(False)
+        table.horizontalHeader().setMinimumSectionSize(90)
+        table.setColumnWidth(0, 105)
 
     # ==================================================
     # VIEW -> CONTROLLER: TẢI DỮ LIỆU
@@ -460,7 +531,7 @@ class HistoryPage(QWidget):
             )
         finally:
             self.refresh_button.setEnabled(True)
-            self.refresh_button.setText("↻ Làm mới")
+            self.refresh_button.setText("↻  Làm mới dữ liệu")
 
     # ==================================================
     # FORMAT NGÀY GIỜ
@@ -539,6 +610,21 @@ class HistoryPage(QWidget):
                     item
                 )
 
+                if column == 4:
+                    status_colors = {
+                        "PENDING": ("#FFF4D6", "#946200"),
+                        "CONFIRMED": ("#E3F4F2", "#167C78"),
+                        "COMPLETED": ("#E8EEF8", "#365B91"),
+                        "CANCELLED": ("#FCE8E7", "#C2413B"),
+                        "NO_SHOW": ("#F1EAFE", "#7650A8"),
+                    }
+                    bg, fg = status_colors.get(str(value).upper(), ("#F1F5F9", "#52647D"))
+                    item.setBackground(QColor(bg))
+                    item.setForeground(QColor(fg))
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+
             # ==================================================
             # CỘT THAO TÁC
             # ==================================================
@@ -566,9 +652,9 @@ class HistoryPage(QWidget):
             ):
 
                 # Nút đổi lịch
-                change_button = QPushButton(
-                    "Đổi"
-                )
+                change_button = QPushButton("Đổi lịch")
+                change_button.setCursor(Qt.PointingHandCursor)
+                change_button.setMinimumWidth(76)
 
                 change_button.clicked.connect(
                     lambda checked=False, a=appointment:
@@ -576,9 +662,9 @@ class HistoryPage(QWidget):
                 )
 
                 # Nút hủy lịch
-                cancel_button = QPushButton(
-                    "Hủy"
-                )
+                cancel_button = QPushButton("Hủy")
+                cancel_button.setCursor(Qt.PointingHandCursor)
+                cancel_button.setMinimumWidth(64)
 
                 cancel_button.setObjectName(
                     "cancelButton"
