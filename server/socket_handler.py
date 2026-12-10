@@ -142,7 +142,144 @@ class SocketRequestHandler:
             print(f"[SERVER ERROR] action={action}: {exc}")
             return _fail("Server không xử lý được yêu cầu. Kiểm tra dữ liệu hoặc kết nối database.")
 
+    def _staff_role(self, cursor, user_id, allowed):
+        cursor.execute("SELECT role,is_active FROM users WHERE id=%s", (user_id,))
+        row = cursor.fetchone()
+        if not row or not row.get("is_active"):
+            raise PermissionError("Tài khoản không hoạt động.")
+        role = str(row.get("role") or "").upper().replace(" ", "_")
+        if role not in allowed:
+            raise PermissionError("Bạn không có quyền sử dụng chức năng này.")
+        return role
+
+    def _reception_dispatch(self, cursor, connection, action, data, user_id):
+        reception_roles = {"RECEPTIONIST", "RECEPTION", "LE_TAN", "ADMIN", "ADMINISTRATOR"}
+        nurse_roles = {"NURSE", "Y_TA", "ADMIN", "ADMINISTRATOR"}
+        if action.startswith("nurse_"):
+            self._staff_role(cursor, user_id, nurse_roles)
+        elif action == "reception_dashboard":
+            self._staff_role(cursor, user_id, reception_roles | nurse_roles)
+        else:
+            self._staff_role(cursor, user_id, reception_roles)
+
+        if action == "reception_dashboard":
+            cursor.execute("SELECT COUNT(*) AS total FROM appointments WHERE DATE(appointment_datetime)=CURDATE() AND status NOT IN ('CANCELLED','NO_SHOW')")
+            total = cursor.fetchone()["total"]
+            cursor.execute("SELECT COUNT(*) AS total FROM appointments WHERE DATE(appointment_datetime)=CURDATE() AND status IN ('PENDING','CONFIRMED')")
+            pending = cursor.fetchone()["total"]
+            cursor.execute("SELECT COUNT(*) AS total FROM appointments WHERE DATE(appointment_datetime)=CURDATE() AND status IN ('WAITING','CHECKED_IN')")
+            checked = cursor.fetchone()["total"]
+            cursor.execute("SELECT COUNT(*) AS total FROM appointments a LEFT JOIN reception_intake ri ON ri.appointment_id=a.id WHERE DATE(a.appointment_datetime)=CURDATE() AND a.status IN ('WAITING','CHECKED_IN','IN_PROGRESS') AND (ri.id IS NULL OR ri.preparation_status<>'READY')")
+            nurse_pending = cursor.fetchone()["total"]
+            cursor.execute("SELECT a.id AS appointment_id,CONCAT('CA-',LPAD(a.id,5,'0')) AS appointment_code,p.full_name AS patient_name,a.service_name,a.appointment_datetime,CONCAT_WS(' ',d.last_name,d.first_name) AS doctor_name,a.status FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN users d ON d.id=a.doctor_id WHERE a.appointment_datetime>=NOW() AND a.status NOT IN ('CANCELLED','COMPLETED','NO_SHOW') ORDER BY a.appointment_datetime LIMIT 12")
+            return _ok({"metrics":[total,pending,checked,nurse_pending],"upcoming":cursor.fetchall()},"Đã tải tổng quan tiếp nhận.")
+
+        if action == "reception_patients":
+            term = str(data.get("search") or "").strip()
+            sql = "SELECT p.id,p.patient_code,p.full_name,p.date_of_birth,p.gender,p.address,p.occupation,u.phone_number,u.email FROM patients p JOIN users u ON u.id=p.user_id"
+            params=[]
+            if term:
+                like=f"%{term}%"
+                sql += " WHERE p.patient_code LIKE %s OR p.full_name LIKE %s OR u.phone_number LIKE %s OR u.email LIKE %s"
+                params=[like,like,like,like]
+            sql += " ORDER BY p.full_name LIMIT 300"
+            cursor.execute(sql,params)
+            return _ok(cursor.fetchall(),"Đã tải danh sách bệnh nhân.")
+
+        if action == "reception_create_patient":
+            full_name=str(data.get("full_name") or "").strip();phone=str(data.get("phone_number") or "").strip();email=str(data.get("email") or "").strip();address=str(data.get("address") or "").strip();occupation=str(data.get("occupation") or "").strip();dob=data.get("date_of_birth") or None;gender=str(data.get("gender") or "OTHER").upper()
+            if not full_name:return _fail("Họ tên bệnh nhân là bắt buộc.")
+            if phone:
+                cursor.execute("SELECT id FROM users WHERE phone_number=%s",(phone,))
+                if cursor.fetchone():return _fail("Số điện thoại đã có tài khoản/hồ sơ.")
+            actor_id=user_id;username="bn_"+secrets.token_hex(5).upper();temporary_password=secrets.token_urlsafe(9)
+            email=email or f"{username.lower()}@patient.local"
+            now=datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+            cursor.execute("INSERT INTO users(password,last_login,is_superuser,username,first_name,last_name,email,is_staff,is_active,date_joined,role,phone_number,created_at,updated_at) VALUES(%s,NULL,0,%s,'','',%s,0,1,%s,'PATIENT',%s,%s,%s)",(_hash_password(temporary_password),username,email,now,phone or None,now,now))
+            patient_user_id=cursor.lastrowid;patient_code="BN"+secrets.token_hex(5).upper()
+            cursor.execute("INSERT INTO patients(patient_code,full_name,date_of_birth,gender,address,occupation,created_at,updated_at,user_id) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)",(patient_code,full_name,dob,gender,address,occupation,now,now,patient_user_id))
+            patient_id=cursor.lastrowid
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details) VALUES(%s,NULL,'PATIENT_CREATE',%s)",(actor_id,f"patient_id={patient_id}; patient_code={patient_code}"))
+            return _ok({"id":patient_id,"patient_code":patient_code,"username":username,"temporary_password":temporary_password},"Đã tạo hồ sơ bệnh nhân. Hãy cấp thông tin đăng nhập tạm thời cho bệnh nhân.")
+
+        if action == "reception_update_patient":
+            patient_id=data.get("patient_id")
+            full_name=str(data.get("full_name") or "").strip()
+            if not patient_id or not full_name: return _fail("Mã bệnh nhân và họ tên là bắt buộc.")
+            cursor.execute("SELECT user_id FROM patients WHERE id=%s",(patient_id,));patient=cursor.fetchone()
+            if not patient:return _fail("Không tìm thấy hồ sơ bệnh nhân.")
+            cursor.execute("UPDATE patients SET full_name=%s,address=%s,occupation=%s,updated_at=NOW(6) WHERE id=%s",(full_name,str(data.get("address") or ""),str(data.get("occupation") or ""),patient_id))
+            cursor.execute("UPDATE users SET phone_number=%s,email=%s,updated_at=NOW(6) WHERE id=%s",(str(data.get("phone_number") or "") or None,str(data.get("email") or ""),patient["user_id"]))
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details) VALUES(%s,NULL,'PATIENT_ADMIN_UPDATE',%s)",(user_id,f"patient_id={patient_id}"))
+            return _ok(None,"Đã cập nhật thông tin hành chính.")
+
+        if action == "reception_appointments":
+            sql="SELECT a.id,CONCAT('CA-',LPAD(a.id,5,'0')) AS appointment_code,p.id AS patient_id,p.patient_code,p.full_name AS patient_name,u.phone_number,a.service_name,a.appointment_datetime,a.reason,a.status,a.doctor_id,CONCAT_WS(' ',d.last_name,d.first_name) AS doctor_name FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN users u ON u.id=p.user_id JOIN users d ON d.id=a.doctor_id WHERE 1=1"
+            params=[]
+            if data.get("date_from"):sql+=" AND a.appointment_datetime >= %s";params.append(str(data["date_from"]) + " 00:00:00")
+            if data.get("date_to"):sql+=" AND a.appointment_datetime < %s";params.append(str(data["date_to"]) + " 00:00:00")
+            if data.get("status"):sql+=" AND a.status=%s";params.append(data["status"])
+            if data.get("doctor_id"):sql+=" AND a.doctor_id=%s";params.append(data["doctor_id"])
+            sql+=" ORDER BY a.appointment_datetime DESC LIMIT 500"
+            cursor.execute(sql,params)
+            return _ok(cursor.fetchall(),"Đã tải lịch hẹn.")
+
+        if action == "reception_create_appointment":
+            patient_id=data.get("patient_id");doctor_id=data.get("doctor_id");service=str(data.get("service_name") or "").strip();reason=str(data.get("reason") or "").strip();when=_as_mysql_datetime(data.get("appointment_datetime"))
+            if not patient_id or not doctor_id or not service:return _fail("Bệnh nhân, bác sĩ và dịch vụ là bắt buộc.")
+            cursor.execute("SELECT id FROM patients WHERE id=%s",(patient_id,));
+            if not cursor.fetchone():return _fail("Hồ sơ bệnh nhân không tồn tại.")
+            cursor.execute("SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1",(doctor_id,));
+            if not cursor.fetchone():return _fail("Bác sĩ không tồn tại hoặc không hoạt động.")
+            cursor.execute("SELECT id FROM appointments WHERE doctor_id=%s AND appointment_datetime=%s AND status NOT IN ('CANCELLED','NO_SHOW')",(doctor_id,when))
+            if cursor.fetchone():return _fail("Bác sĩ đã có lịch ở thời điểm này. Vui lòng chọn giờ khác.")
+            cursor.execute("INSERT INTO appointments(service_name,appointment_datetime,reason,status,created_at,updated_at,doctor_id,patient_id) VALUES(%s,%s,%s,'CONFIRMED',NOW(6),NOW(6),%s,%s)",(service,when,reason,doctor_id,patient_id));appointment_id=cursor.lastrowid
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details) VALUES(%s,%s,'APPOINTMENT_CREATE',%s)",(user_id,appointment_id,service))
+            return _ok({"id":appointment_id},"Đã tạo và xác nhận lịch hẹn.")
+
+        if action in ("reception_update_appointment","reception_checkin"):
+            appointment_id=data.get("appointment_id");status=str(data.get("status") or "").upper()
+            cursor.execute("SELECT id,status,doctor_id,appointment_datetime FROM appointments WHERE id=%s",(appointment_id,));appt=cursor.fetchone()
+            if not appointment_id or not appt:return _fail("Không tìm thấy lịch hẹn.")
+            if action == "reception_update_appointment" and not status:
+                if appt["status"] in ("CANCELLED","COMPLETED","NO_SHOW"):return _fail("Không thể điều chỉnh lịch đã kết thúc.")
+                new_when=_as_mysql_datetime(data.get("appointment_datetime") or appt["appointment_datetime"])
+                doctor_id=data.get("doctor_id") or appt["doctor_id"]
+                service=str(data.get("service_name") or "").strip()
+                reason=str(data.get("reason") or "").strip()
+                cursor.execute("SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1",(doctor_id,))
+                if not cursor.fetchone():return _fail("Bác sĩ không hợp lệ.")
+                cursor.execute("SELECT id FROM appointments WHERE doctor_id=%s AND appointment_datetime=%s AND id<>%s AND status NOT IN ('CANCELLED','NO_SHOW')",(doctor_id,new_when,appointment_id))
+                if cursor.fetchone():return _fail("Bác sĩ đã có lịch ở thời điểm này.")
+                cursor.execute("UPDATE appointments SET appointment_datetime=%s,doctor_id=%s,service_name=IF(%s='',service_name,%s),reason=%s,updated_at=NOW(6) WHERE id=%s",(new_when,doctor_id,service,service,reason,appointment_id))
+                cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details) VALUES(%s,%s,'APPOINTMENT_RESCHEDULE',%s)",(user_id,appointment_id,new_when))
+                return _ok(None,"Đã điều chỉnh lịch hẹn.")
+            allowed_status={"PENDING","CONFIRMED","WAITING","CHECKED_IN","IN_PROGRESS","COMPLETED","CANCELLED","NO_SHOW"}
+            if status not in allowed_status:return _fail("Trạng thái lịch hẹn không hợp lệ.")
+            if appt["status"] in ("CANCELLED","COMPLETED") and status not in (appt["status"],):return _fail("Không thể thay đổi lịch đã hủy hoặc hoàn thành.")
+            cursor.execute("UPDATE appointments SET status=%s,updated_at=NOW(6) WHERE id=%s",(status,appointment_id))
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details) VALUES(%s,%s,'APPOINTMENT_STATUS',%s)",(user_id,appointment_id,status))
+            return _ok(None,"Đã cập nhật trạng thái tiếp đón.")
+
+        if action == "nurse_queue":
+            cursor.execute("SELECT a.id AS appointment_id,CONCAT('CA-',LPAD(a.id,5,'0')) AS appointment_code,p.full_name AS patient_name,p.patient_code,a.service_name,a.appointment_datetime,CONCAT_WS(' ',d.last_name,d.first_name) AS doctor_name,a.status,COALESCE(ri.preparation_status,'NOT_STARTED') AS preparation_status,COALESCE(ri.initial_note,'') AS initial_note,ri.temperature,ri.blood_pressure FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN users d ON d.id=a.doctor_id LEFT JOIN reception_intake ri ON ri.appointment_id=a.id WHERE a.status IN ('WAITING','CHECKED_IN','IN_PROGRESS') ORDER BY a.appointment_datetime")
+            return _ok(cursor.fetchall(),"Đã tải hàng đợi y tá.")
+
+        if action == "nurse_save_intake":
+            appointment_id=data.get("appointment_id");status=str(data.get("preparation_status") or "NOT_STARTED").upper();note=str(data.get("initial_note") or "").strip()
+            if not appointment_id or status not in {"NOT_STARTED","PREPARING","READY"} or not note:return _fail("Ca khám, trạng thái chuẩn bị và thông tin ban đầu là bắt buộc.")
+            cursor.execute("SELECT id,status FROM appointments WHERE id=%s",(appointment_id,));appt=cursor.fetchone()
+            if not appt:return _fail("Không tìm thấy ca khám.")
+            if appt["status"] not in ("WAITING","CHECKED_IN","IN_PROGRESS"):return _fail("Y tá chỉ ghi nhận ca đã được tiếp đón.")
+            cursor.execute("INSERT INTO reception_intake(appointment_id,preparation_status,temperature,blood_pressure,initial_note,recorded_by) VALUES(%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE preparation_status=VALUES(preparation_status),temperature=VALUES(temperature),blood_pressure=VALUES(blood_pressure),initial_note=VALUES(initial_note),recorded_by=VALUES(recorded_by),updated_at=NOW(6)",(appointment_id,status,str(data.get("temperature") or "") or None,str(data.get("blood_pressure") or "") or None,note,user_id))
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details) VALUES(%s,%s,'NURSE_INTAKE',%s)",(user_id,appointment_id,status))
+            if status=="READY":cursor.execute("UPDATE appointments SET status='IN_PROGRESS',updated_at=NOW(6) WHERE id=%s AND status IN ('WAITING','CHECKED_IN')",(appointment_id,))
+            return _ok(None,"Đã lưu thông tin ban đầu và trạng thái chuẩn bị khám.")
+        return _fail("Chức năng MOD-02/MOD-04 chưa được hỗ trợ.")
+
     def _dispatch(self, cursor, connection, action, data, user_id):
+        if action.startswith("reception_") or action.startswith("nurse_"):
+            return self._reception_dispatch(cursor, connection, action, data, user_id)
         if action == "login":
             return self._login(cursor, data)
         if action == "logout":

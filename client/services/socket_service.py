@@ -260,3 +260,24 @@ class SocketService:
 
     def delete_review(self, review_id):
         return self._call("delete_review", {"review_id": review_id})
+
+    # ==================== LỄ TÂN / Y TÁ (MOD-02, MOD-04) ====================
+
+    def reception_dashboard(self): return self._call("reception_dashboard")
+    def reception_patients(self, search=""): return self._call("reception_patients", {"search": search})
+    def reception_create_patient(self, data): return self._call("reception_create_patient", data)
+    def reception_update_patient(self, patient_id, data):
+        payload=dict(data or {}); payload["patient_id"]=patient_id
+        return self._call("reception_update_patient", payload)
+    def reception_appointments(self, date_from="", date_to="", status="", doctor_id=""):
+        return self._call("reception_appointments", {"date_from":date_from,"date_to":date_to,"status":status,"doctor_id":doctor_id})
+    def reception_create_appointment(self, data): return self._call("reception_create_appointment", data)
+    def reception_update_appointment(self, appointment_id, data):
+        payload=dict(data or {}); payload["appointment_id"]=appointment_id
+        return self._call("reception_update_appointment", payload)
+    def reception_checkin(self, appointment_id, status):
+        return self._call("reception_checkin", {"appointment_id":appointment_id,"status":status})
+    def nurse_queue(self): return self._call("nurse_queue")
+    def nurse_save_intake(self, appointment_id, data):
+        payload=dict(data or {}); payload["appointment_id"]=appointment_id
+        return self._call("nurse_save_intake", payload)
