@@ -227,6 +227,12 @@ class DentalSocketServer:
             "cancel_appointment": "Hủy lịch khám",
             "appointments": "Xem lịch khám",
 
+            # Chức năng bác sĩ
+            "doctor_appointments": "Bác sĩ xem lịch hẹn",
+            "doctor_update_appointment_status": "Bác sĩ cập nhật trạng thái lịch hẹn",
+            "doctor_medical_records": "Bác sĩ xem hồ sơ bệnh án",
+            "doctor_create_medical_record": "Bác sĩ tạo hồ sơ bệnh án",
+
             "medical_records": "Xem hồ sơ khám bệnh",
             "medical_record_detail": "Xem chi tiết hồ sơ khám bệnh",
 

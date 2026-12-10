@@ -51,7 +51,6 @@ class AuthController:
                 )
             }
 
-        # Lấy thông tin tài khoản hiện tại
         user_result = self.auth_model.get_current_user()
 
         if not isinstance(user_result, dict) or not user_result.get("success"):
