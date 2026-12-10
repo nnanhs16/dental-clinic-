@@ -85,3 +85,13 @@ python -m client.patient_main
 - Khi đăng ký mới, Socket Server tạo hash PBKDF2 và thêm `users` + `patients`.
 - `client/main.py` là cửa sổ quản trị placeholder hiện có; luồng đăng nhập bệnh nhân đang chạy bằng `client.patient_main`.
 - Bản này chỉ chuyển phần Client bệnh nhân sang TCP Socket; không bao gồm phân hệ lễ tân, quản trị hoặc các phân hệ của thành viên khác.
+
+
+## MOD-02 / MOD-04 - Lễ tân và Y tá
+
+1. Với database đang có, mở phpMyAdmin, chọn `dental_clinic` và import `database/mod02_mod04_migration.sql` **một lần** để tạo bảng ghi nhận chuẩn bị khám và nhật ký tiếp đón. Nếu tạo database mới và import `database/dental_clinic.sql`, các bảng bổ sung đã nằm cuối file.
+2. Tạo tài khoản nhân viên trong database/Django admin với role `RECEPTIONIST` (lễ tân), `NURSE` (y tá) hoặc `ADMIN`. Role `PATIENT` không được phép vào màn hình nhân viên.
+3. Chạy Socket Server như phần trên.
+4. Chạy client nhân viên bằng `python -m client.receptionist_main` hoặc `run_reception_client.bat`.
+
+Các action MOD-02/MOD-04 đi qua TCP Socket; Server kiểm tra role từ session đã đăng nhập trước khi truy vấn/cập nhật MySQL. Lễ tân cập nhật dữ liệu hành chính, không sửa hồ sơ chuyên môn. Y tá chỉ ghi nhận thông tin hỗ trợ và trạng thái chuẩn bị khám.

@@ -49,7 +49,8 @@ class PatientLoginWindow(QMainWindow):
         )
 
         self.auth_controller = AuthController(
-            self.auth_model
+            self.auth_model,
+            allowed_roles={"PATIENT"}
         )
 
         # ==============================================
