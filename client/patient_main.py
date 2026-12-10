@@ -1,0 +1,235 @@
+
+import sys
+
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QMessageBox
+)
+
+from client.services.socket_service import SocketService
+from client.controllers.auth_controller import AuthController
+from client.models.auth_model import AuthModel
+from client.views.auth.login_page import LoginPage
+
+# Patient
+from client.views.patient.main_window import PatientMainWindow
+
+# Doctor
+from client.models.doctor.doctor_model import DoctorModel
+from client.controllers.doctor.doctor_controller import DoctorController
+from client.views.doctor.doctor_main_window import DoctorMainWindow
+
+# Assistant / Dental Assistant
+from client.models.assistant.assistant_model import AssistantModel
+from client.controllers.assistant.assistant_controller import AssistantController
+from client.views.assistant.assistant_main_window import AssistantMainWindow
+
+# Management (MOD-07, MOD-08, MOD-09)
+from client.models.management.management_model import ManagementModel
+from client.controllers.management.management_controller import ManagementController
+from client.views.management.management_main_window import ManagementMainWindow
+
+
+class PatientLoginWindow(QMainWindow):
+
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("Dental Care - Đăng nhập")
+        self.setFixedSize(1000, 700)
+
+        # ==============================================
+        # TCP SOCKET SERVICE
+        # ==============================================
+
+        self.socket_service = SocketService()
+
+        # ==============================================
+        # AUTH MVC
+        # ==============================================
+
+        self.auth_model = AuthModel(
+            self.socket_service
+        )
+
+        self.auth_controller = AuthController(
+            self.auth_model
+        )
+
+        # ==============================================
+        # LOGIN PAGE
+        # ==============================================
+
+        self.login_page = LoginPage(
+            self.auth_controller
+        )
+
+        self.setCentralWidget(
+            self.login_page
+        )
+
+        self.login_page.login_success.connect(
+            self.open_role_window
+        )
+
+        self.active_window = None
+
+    # ==============================================
+    # OPEN WINDOW BY ROLE
+    # ==============================================
+
+    def open_role_window(self, user_data):
+
+        print("USER DATA:", user_data)
+
+        role = str(
+            user_data.get("role", "")
+        ).strip().upper()
+
+        print("USER ROLE:", role)
+
+        # ==========================================
+        # PATIENT - GIỮ NGUYÊN PHẦN BỆNH NHÂN
+        # ==========================================
+
+        if role == "PATIENT":
+
+            window = PatientMainWindow(
+                socket_service=self.socket_service,
+                user_data=user_data
+            )
+
+        # ==========================================
+        # DOCTOR - PHẦN BÁC SĨ
+        # ==========================================
+
+        elif role == "DOCTOR":
+
+            doctor_model = DoctorModel(
+                self.socket_service
+            )
+
+            doctor_controller = DoctorController(
+                doctor_model
+            )
+
+            window = DoctorMainWindow(
+                doctor_controller
+            )
+
+                # ==========================================
+        # DENTAL ASSISTANT - PHẦN PHỤ TÁ
+        # ==========================================
+
+        elif role == "DENTAL_ASSISTANT":
+
+            assistant_model = AssistantModel(
+                self.socket_service
+            )
+
+            assistant_controller = AssistantController(
+                assistant_model
+            )
+
+            window = AssistantMainWindow(
+                assistant_controller,
+                user=user_data
+            )
+
+        # ==========================================
+        # CHỦ PHÒNG KHÁM / QUẢN LÝ / HÀNH CHÍNH - NHÂN SỰ (MOD-07, MOD-08, MOD-09)
+        # ==========================================
+
+        elif role in {"CLINIC_OWNER", "CLINIC_MANAGER", "HR_ADMIN", "SYSTEM_ADMIN"}:
+
+            management_model = ManagementModel(
+                self.socket_service
+            )
+
+            management_controller = ManagementController(
+                management_model,
+                user_data=user_data
+            )
+
+            window = ManagementMainWindow(
+                management_controller,
+                user_data=user_data
+            )
+
+        # ==========================================
+        # UNSUPPORTED ROLE
+        # ==========================================
+
+        else:
+
+            QMessageBox.warning(
+                self,
+                "Không có quyền truy cập",
+                f"Role '{role}' chưa được hỗ trợ."
+            )
+
+            self.auth_controller.logout()
+            return
+
+        # ==========================================
+        # CONNECT LOGOUT
+        # ==========================================
+
+        if hasattr(window, "logout_requested"):
+
+            window.logout_requested.connect(
+                self.handle_logout
+            )
+
+        self.active_window = window
+
+        window.show()
+
+        self.hide()
+
+    # ==============================================
+    # LOGOUT
+    # ==============================================
+
+    def handle_logout(self):
+
+        result = self.auth_controller.logout()
+
+        if not result.get("success"):
+
+            print(
+                f"Lỗi đăng xuất: {result.get('message')}"
+            )
+
+        if self.active_window is not None:
+
+            self.active_window.close()
+            self.active_window = None
+
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+
+# ==============================================
+# MAIN
+# ==============================================
+
+def main():
+
+    app = QApplication(sys.argv)
+
+    app.setStyle("Fusion")
+
+    window = PatientLoginWindow()
+
+    window.show()
+
+    sys.exit(
+        app.exec()
+    )
+
+
+if __name__ == "__main__":
+    main()

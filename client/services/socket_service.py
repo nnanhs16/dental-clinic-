@@ -1,0 +1,460 @@
+"""Dịch vụ TCP Socket cho Client Dental Clinic.
+Giao tiếp trực tiếp bằng TCP Socket, không dùng HTTP/HTTPS.
+"""
+
+import json
+import socket
+import struct
+from typing import Any
+
+
+class SocketService:
+    """Client TCP: gửi JSON length-prefix và nhận phản hồi JSON."""
+
+    def __init__(self):
+        # Import cấu hình tại thời điểm tạo service để tránh import vòng.
+        from client.config.settings import (
+            SOCKET_HOST,
+            SOCKET_PORT,
+            SOCKET_TIMEOUT,
+            MAX_PACKET_SIZE,
+        )
+
+        self.host = SOCKET_HOST
+        self.port = SOCKET_PORT
+        self.timeout = SOCKET_TIMEOUT
+        self.max_packet_size = MAX_PACKET_SIZE
+
+        self.user_id = None
+        self.username = None
+        self.role = None
+        self.session_token = None
+
+    @staticmethod
+    def _recv_exact(sock: socket.socket, size: int) -> bytes:
+        """Nhận đủ số byte yêu cầu từ socket."""
+        chunks = bytearray()
+
+        while len(chunks) < size:
+            chunk = sock.recv(size - len(chunks))
+            if not chunk:
+                raise ConnectionError(
+                    "Server đóng kết nối trước khi nhận đủ gói tin."
+                )
+            chunks.extend(chunk)
+
+        return bytes(chunks)
+
+    def _exchange(self, packet: dict[str, Any]) -> dict[str, Any]:
+        """Gửi một gói JSON và nhận phản hồi từ TCP Server."""
+        try:
+            payload = json.dumps(
+                packet,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+
+            if len(payload) > self.max_packet_size:
+                return {
+                    "success": False,
+                    "data": None,
+                    "message": "Gói tin vượt quá giới hạn cho phép.",
+                }
+
+            with socket.create_connection(
+                (self.host, self.port),
+                timeout=self.timeout,
+            ) as sock:
+                sock.settimeout(self.timeout)
+                sock.sendall(struct.pack("!I", len(payload)) + payload)
+
+                header = self._recv_exact(sock, 4)
+                response_size = struct.unpack("!I", header)[0]
+
+                if response_size > self.max_packet_size:
+                    raise ValueError("Gói phản hồi từ Server quá lớn.")
+
+                response_bytes = self._recv_exact(sock, response_size)
+
+            response = json.loads(response_bytes.decode("utf-8"))
+            if not isinstance(response, dict):
+                raise ValueError(
+                    "Phản hồi Server không đúng định dạng JSON object."
+                )
+
+            return response
+
+        except (
+            OSError,
+            ConnectionError,
+            TimeoutError,
+            ValueError,
+            json.JSONDecodeError,
+            struct.error,
+        ) as exc:
+            return {
+                "success": False,
+                "data": None,
+                "message": (
+                    f"Không kết nối được Socket Server "
+                    f"{self.host}:{self.port}. {exc}"
+                ),
+            }
+
+    def _call(
+        self,
+        action: str,
+        data: dict | None = None,
+        authenticated: bool = True,
+    ) -> dict[str, Any]:
+        """Gửi yêu cầu, tự đính kèm session token nếu có."""
+        packet = {
+            "action": action,
+            "data": data or {},
+            "session_token": (
+                self.session_token if authenticated else None
+            ),
+        }
+        return self._exchange(packet)
+
+    # ==================== TÀI KHOẢN ====================
+
+    
+    def login(self, username, password):
+        """Đăng nhập và lưu thông tin phiên người dùng."""
+
+        result = self._call(
+            "login",
+            {
+                "username": username,
+                "password": password,
+            },
+            authenticated=False,
+        )
+
+        if not result.get("success"):
+            return result
+
+        data = result.get("data") or {}
+
+        # Lấy token trước khi tách thông tin user
+        session_token = (
+            data.get("session_token")
+            or data.get("token")
+            or result.get("session_token")
+            or result.get("token")
+        )
+
+        # Lấy thông tin tài khoản
+        user = data.get("user") if isinstance(data.get("user"), dict) else data
+
+        self.user_id = user.get("id") or user.get("user_id")
+
+        self.username = (
+            user.get("username")
+            or user.get("user_name")
+            or user.get("email")
+            or username
+        )
+
+        self.role = (
+            user.get("role")
+            or user.get("role_name")
+            or user.get("user_role")
+            or "Bệnh nhân"
+        )
+
+        self.session_token = session_token
+
+        print("[LOGIN DEBUG] user_id:", self.user_id)
+        print("[LOGIN DEBUG] role:", self.role)
+        print("[LOGIN DEBUG] token exists:", bool(self.session_token))
+
+        return result
+
+
+    def register(self, data):
+        return self._call("register", data, authenticated=False)
+
+    def get_current_user(self):
+        result = self._call("current_user")
+
+        if result.get("success"):
+            user = result.get("data") or {}
+            if isinstance(user.get("user"), dict):
+                user = user["user"]
+
+            self.username = (
+                user.get("username")
+                or user.get("user_name")
+                or user.get("email")
+                or self.username
+            )
+            self.role = (
+                user.get("role")
+                or user.get("role_name")
+                or user.get("user_role")
+                or self.role
+            )
+
+        return result
+
+    def logout(self):
+        """Gửi action logout lên Server rồi xóa thông tin session ở Client."""
+        # Gửi username/role dự phòng để Server vẫn ghi được log nếu
+        # session map bị mất, nhưng token vẫn là thông tin session chính.
+        logout_data = {
+            "username": self.username,
+            "role": self.role or "Bệnh nhân",
+        }
+
+        result = self._call("logout", logout_data, authenticated=True)
+
+        # Chỉ xóa thông tin local sau khi đã gửi yêu cầu logout.
+        self.user_id = None
+        self.username = None
+        self.role = None
+        self.session_token = None
+
+        return result
+
+    # ==================== HỒ SƠ BỆNH NHÂN ====================
+
+    def get_patient_profile(self):
+        return self._call("patient_profile")
+
+    def update_patient_profile(self, data):
+        return self._call("update_patient_profile", data)
+
+    # ==================== DỊCH VỤ VÀ BÁC SĨ ====================
+
+    def get_doctors(self):
+        # Nếu đã đăng nhập, token được gửi kèm.
+        return self._call("doctors")
+
+    def get_services(self, search=None, category=None):
+        # Nếu đã đăng nhập, token được gửi kèm.
+        return self._call(
+            "services",
+            {"search": search, "category": category},
+        )
+
+    # ==================== LỊCH HẸN ====================
+
+    def create_appointment(self, data):
+        return self._call("create_appointment", data)
+
+    def get_appointments(self):
+        return self._call("appointments")
+
+    # ==================== CHỨC NĂNG BÁC SĨ ====================
+
+    def get_doctor_appointments(self):
+        return self._call("doctor_appointments")
+
+    def update_doctor_appointment_status(self, appointment_id, status):
+        return self._call(
+            "doctor_update_appointment_status",
+            {
+                "appointment_id": appointment_id,
+                "status": status
+            }
+        )
+
+    def get_doctor_medical_records(self):
+        return self._call("doctor_medical_records")
+
+    def create_doctor_medical_record(self, data):
+        return self._call("doctor_create_medical_record", data)
+
+    def update_appointment(self, appointment_id, data):
+        payload = dict(data or {})
+        payload["appointment_id"] = appointment_id
+        return self._call("update_appointment", payload)
+
+    def cancel_appointment(self, appointment_id):
+        return self._call(
+            "cancel_appointment",
+            {"appointment_id": appointment_id},
+        )
+# ==================== CHỨC NĂNG PHỤ TÁ ====================
+    def get_assistant_preparation_tasks(self):
+        return self._call("assistant_preparation_tasks")
+
+
+    def update_assistant_preparation_status(self, task_id, status):
+        return self._call(
+            "assistant_update_preparation_status",
+            {
+                "task_id": task_id,
+                "status": status
+            }
+        )
+
+
+    def get_assistant_appointments(self):
+        return self._call("assistant_appointments")
+
+    
+    def create_assistant_support_log(
+        self,
+        appointment_id,
+        support_type,
+        content
+    ):
+        return self._call(
+            "assistant_create_support_log",
+            {
+                "appointment_id": appointment_id,
+                "support_type": support_type,
+                "content": content
+            }
+        )
+
+    # ==================== HỒ SƠ KHÁM ====================
+
+    def get_medical_records(self):
+        return self._call("medical_records")
+
+    def get_medical_record_detail(self, record_id):
+        return self._call(
+            "medical_record_detail",
+            {"record_id": record_id},
+        )
+
+    # ==================== ĐÁNH GIÁ ====================
+
+    def get_reviews(self):
+        return self._call("reviews")
+
+    def create_review(self, data):
+        return self._call("create_review", data)
+
+    def update_review(self, review_id, data):
+        payload = dict(data or {})
+        payload["review_id"] = review_id
+        return self._call("update_review", payload)
+
+    def delete_review(self, review_id):
+        return self._call("delete_review", {"review_id": review_id})
+
+    # ==================== QUẢN TRỊ & ĐIỀU HÀNH (MOD-07, MOD-08, MOD-09) ====================
+
+    def get_mgmt_dashboard_overview(self):
+        return self._call("mgmt_dashboard_overview")
+
+    def get_mgmt_employees(self, filters=None):
+        return self._call("mgmt_employees", filters or {})
+
+    def create_mgmt_employee(self, data):
+        return self._call("mgmt_create_employee", data)
+
+    def update_mgmt_employee(self, data):
+        return self._call("mgmt_update_employee", data)
+
+    def delete_mgmt_employee(self, employee_id):
+        return self._call("mgmt_delete_employee", {"employee_id": employee_id})
+
+    def get_mgmt_work_schedules(self, filters=None):
+        return self._call("mgmt_work_schedules", filters or {})
+
+    def create_mgmt_work_schedule(self, data):
+        return self._call("mgmt_create_work_schedule", data)
+
+    def update_mgmt_work_schedule(self, data):
+        return self._call("mgmt_update_work_schedule", data)
+
+    def delete_mgmt_work_schedule(self, schedule_id):
+        return self._call("mgmt_delete_work_schedule", {"schedule_id": schedule_id})
+
+    def get_mgmt_services(self, filters=None):
+        return self._call("mgmt_services", filters or {})
+
+    def create_mgmt_service(self, data):
+        return self._call("mgmt_create_service", data)
+
+    def update_mgmt_service(self, data):
+        return self._call("mgmt_update_service", data)
+
+    def toggle_mgmt_service_status(self, service_id, is_active=None):
+        payload = {"service_id": service_id}
+        if is_active is not None:
+            payload["is_active"] = is_active
+        return self._call("mgmt_toggle_service_status", payload)
+
+    def get_mgmt_operations_overview(self):
+        return self._call("mgmt_operations_overview")
+
+    def get_mgmt_tasks(self, filters=None):
+        return self._call("mgmt_tasks", filters or {})
+
+    def create_mgmt_task(self, data):
+        return self._call("mgmt_create_task", data)
+
+    def update_mgmt_task(self, data):
+        return self._call("mgmt_update_task", data)
+
+    def delete_mgmt_task(self, task_id):
+        return self._call("mgmt_delete_task", {"task_id": task_id})
+
+    def get_mgmt_supplies(self, filters=None):
+        return self._call("mgmt_supplies", filters or {})
+
+    def create_mgmt_supply(self, data):
+        return self._call("mgmt_create_supply", data)
+
+    def update_mgmt_supply(self, data):
+        return self._call("mgmt_update_supply", data)
+
+    def adjust_mgmt_supply_stock(self, supply_id, delta, note=""):
+        return self._call(
+            "mgmt_adjust_supply_stock",
+            {"supply_id": supply_id, "delta": delta, "note": note},
+        )
+
+    def get_mgmt_purchase_requests(self, filters=None):
+        return self._call("mgmt_purchase_requests", filters or {})
+
+    def create_mgmt_purchase_request(self, data):
+        return self._call("mgmt_create_purchase_request", data)
+
+    def review_mgmt_purchase_request(self, request_id, status, review_note=""):
+        return self._call(
+            "mgmt_review_purchase_request",
+            {
+                "request_id": request_id,
+                "status": status,
+                "review_note": review_note,
+            },
+        )
+
+    def get_mgmt_hr_report(self):
+        return self._call("mgmt_hr_report")
+
+    def get_mgmt_executive_report(self):
+        return self._call("mgmt_executive_report")
+
+    def get_mgmt_admin_records(self, filters=None):
+        return self._call("mgmt_admin_records", filters or {})
+
+    def create_mgmt_admin_record(self, data):
+        return self._call("mgmt_create_admin_record", data)
+
+    def update_mgmt_admin_record(self, data):
+        return self._call("mgmt_update_admin_record", data)
+
+    def delete_mgmt_admin_record(self, record_id):
+        return self._call("mgmt_delete_admin_record", {"record_id": record_id})
+
+    def get_mgmt_announcements(self, filters=None):
+        return self._call("mgmt_announcements", filters or {})
+
+    def create_mgmt_announcement(self, data):
+        return self._call("mgmt_create_announcement", data)
+
+    def update_mgmt_announcement(self, data):
+        return self._call("mgmt_update_announcement", data)
+
+    def delete_mgmt_announcement(self, announcement_id):
+        return self._call("mgmt_delete_announcement", {"announcement_id": announcement_id})
+
