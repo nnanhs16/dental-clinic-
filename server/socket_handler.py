@@ -4,9 +4,10 @@ import hashlib
 import hmac
 import secrets
 import threading
-from datetime import datetime, date
+from datetime import datetime, date, timedelta, timezone
 from decimal import Decimal
 
+from server import admin_handler
 from server.database import get_connection
 
 
@@ -137,49 +138,103 @@ class SocketRequestHandler:
         self.sessions = {}
         self.sessions_lock = threading.Lock()
 
+    def _prune_sessions(self):
+        now = datetime.now(timezone.utc)
+        expired = [token for token, (_, until) in self.sessions.items() if until <= now]
+        for token in expired:
+            del self.sessions[token]
+
     def _resolve_session(self, token):
-        if not token:
+        if not isinstance(token, str) or not token:
             return None
         with self.sessions_lock:
-            return self.sessions.get(token)
+            self._prune_sessions()
+            return self.sessions.get(token, (None, None))[0]
+
+    def session_rows(self):
+        with self.sessions_lock:
+            self._prune_sessions()
+            return [{"user_id": user_id, "expires_at": until.isoformat()}
+                    for user_id, until in self.sessions.values()]
+
+    def revoke_sessions(self, user_id):
+        with self.sessions_lock:
+            tokens = [token for token, (uid, _) in self.sessions.items() if uid == user_id]
+            for token in tokens:
+                del self.sessions[token]
 
     def handle(self, packet):
         if not isinstance(packet, dict):
             return _fail("Gói tin không hợp lệ.")
         action = str(packet.get("action", "")).strip()
-        data = packet.get("data") or {}
-        # User ID không lấy trực tiếp từ gói tin để tránh Client giả mạo ID.
+        data = packet.get("data", {})
+        if not isinstance(data, dict):
+            return _fail("Trường data phải là JSON object.")
+
         public_actions = {"login", "register", "doctors", "services"}
         session_token = packet.get("session_token")
         user_id = None if action in public_actions else self._resolve_session(session_token)
         if action not in public_actions and not user_id:
+            if action.startswith("admin_"):
+                admin_handler.record_event(None, action, "DENIED")
             return _fail("Phiên Socket không hợp lệ hoặc đã hết hiệu lực. Vui lòng đăng nhập lại.")
-        if not isinstance(data, dict):
-            return _fail("Trường data phải là JSON object.")
+
+        logged_user = user_id
+        target = data.get("user_id", data.get("id"))
         try:
             with get_connection() as connection:
                 with connection.cursor() as cursor:
+                    if user_id and action != "logout":
+                        cursor.execute("SELECT is_active FROM users WHERE id=%s", (user_id,))
+                        account = cursor.fetchone()
+                        if not account or not account["is_active"]:
+                            self.revoke_sessions(user_id)
+                            raise PermissionError("Tài khoản không tồn tại hoặc đã bị khóa.")
                     result = self._dispatch(cursor, connection, action, data, user_id)
-                connection.commit()
-                if action == "login" and result.get("success"):
+                    if result.get("success"):
+                        if action == "login":
+                            duration = admin_handler.policy(cursor, "session_minutes")
+                            logged_user = result["data"]["id"]
+                        connection.commit()
+                    else:
+                        connection.rollback()
+            outcome = "OK" if result.get("success") else "DENIED"
+            if result.get("success"):
+                if action == "login":
                     token = secrets.token_urlsafe(32)
-                    result.setdefault("data", {})["session_token"] = token
+                    result["data"]["session_token"] = token
                     with self.sessions_lock:
-                        self.sessions[token] = result["data"].get("id")
-                if action == "logout" and session_token:
+                        self._prune_sessions()
+                        self.sessions[token] = (
+                            logged_user, datetime.now(timezone.utc) + timedelta(minutes=duration),
+                        )
+                elif action == "logout" and session_token:
                     with self.sessions_lock:
                         self.sessions.pop(session_token, None)
-                return result
-        except PermissionError as exc:
-            return _fail(str(exc))
-        except ValueError as exc:
-            return _fail(str(exc))
+                elif action in ("admin_save_account", "admin_revoke_sessions"):
+                    target = result["data"]["id"]
+                    self.revoke_sessions(target)
+        except (PermissionError, ValueError) as exc:
+            result, outcome = _fail(str(exc)), "DENIED"
         except Exception as exc:
-            # Lỗi chi tiết được in ở Socket Server; không gửi SQL/credential cho Client.
-            print(f"[SERVER ERROR] action={action}: {exc}")
-            return _fail("Server không xử lý được yêu cầu. Kiểm tra dữ liệu hoặc kết nối database.")
+            print(f"[SERVER ERROR] action={action[:80]}: {type(exc).__name__}")
+            result, outcome = _fail("Server không xử lý được yêu cầu. Kiểm tra máy chủ và cơ sở dữ liệu."), "ERROR"
+
+        if (action.startswith("admin_") and action != "admin_audit") or action in ("login", "logout") \
+                or outcome == "ERROR" or (logged_user and outcome == "OK" and action.startswith(
+                    ("create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",
+                     "assistant_update_", "assistant_create_"))):
+            admin_handler.record_event(logged_user, action, outcome, target)
+        return result
 
     def _dispatch(self, cursor, connection, action, data, user_id):
+        if action.startswith("admin_"):
+            return _ok(admin_handler.dispatch(cursor, self, action[6:], data, user_id, _hash_password))
+        if action == "shared_catalog":
+            category = admin_handler.string(data, "category", 40)
+            cursor.execute("SELECT id,label FROM admin_catalog WHERE category=%s AND is_active=1 "
+                           "ORDER BY label LIMIT %s", (category, admin_handler.policy(cursor, "catalog_page_size")))
+            return _ok(cursor.fetchall())
         if action == "login":
             return self._login(cursor, data)
         if action == "logout":
@@ -800,7 +855,7 @@ class SocketRequestHandler:
 
     def _login(self, cursor, data):
         username, password = str(data.get("username", "")).strip(), str(data.get("password", ""))
-        if not username or not password:
+        if not username or not password or len(username) > 150 or len(password) > 128:
             return _fail("Vui lòng nhập tên đăng nhập và mật khẩu.")
         cursor.execute("SELECT * FROM users WHERE username=%s AND is_active=1", (username,))
         user = cursor.fetchone()
@@ -814,7 +869,7 @@ class SocketRequestHandler:
         password = str(data.get("password", ""))
         email = str(data.get("email", "")).strip()
         phone = str(data.get("phone_number", "")).strip()
-        if len(username) < 4 or not full_name or len(password) < 8 or not email:
+        if len(username) < 4 or not full_name or not admin_handler.policy(cursor, "password_min_length") <= len(password) <= 128 or not email:
             return _fail("Thông tin đăng ký chưa hợp lệ.")
         cursor.execute("SELECT id FROM users WHERE username=%s OR email=%s OR phone_number=%s", (username, email, phone))
         if cursor.fetchone():

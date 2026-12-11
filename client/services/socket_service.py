@@ -45,7 +45,7 @@ class SocketService:
 
         return bytes(chunks)
 
-    def _exchange(self, packet: dict[str, Any]) -> dict[str, Any]:
+    def _exchange(self, packet: dict[str, Any], timeout=None) -> dict[str, Any]:
         """Gửi một gói JSON và nhận phản hồi từ TCP Server."""
         try:
             payload = json.dumps(
@@ -61,11 +61,12 @@ class SocketService:
                     "message": "Gói tin vượt quá giới hạn cho phép.",
                 }
 
+            timeout = self.timeout if timeout is None else timeout
             with socket.create_connection(
                 (self.host, self.port),
-                timeout=self.timeout,
+                timeout=timeout,
             ) as sock:
-                sock.settimeout(self.timeout)
+                sock.settimeout(timeout)
                 sock.sendall(struct.pack("!I", len(payload)) + payload)
 
                 header = self._recv_exact(sock, 4)
@@ -106,6 +107,7 @@ class SocketService:
         action: str,
         data: dict | None = None,
         authenticated: bool = True,
+        *, timeout=None,
     ) -> dict[str, Any]:
         """Gửi yêu cầu, tự đính kèm session token nếu có."""
         packet = {
@@ -115,7 +117,7 @@ class SocketService:
                 self.session_token if authenticated else None
             ),
         }
-        return self._exchange(packet)
+        return self._exchange(packet, timeout)
 
     # ==================== TÀI KHOẢN ====================
 
