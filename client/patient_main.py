@@ -11,6 +11,8 @@ from client.services.socket_service import SocketService
 from client.controllers.auth_controller import AuthController
 from client.models.auth_model import AuthModel
 from client.views.auth.login_page import LoginPage
+from client.models.system_admin import AdminModel
+from client.views.system_admin import AdminWindow
 
 # Patient
 from client.views.patient.main_window import PatientMainWindow
@@ -76,19 +78,18 @@ class PatientLoginWindow(QMainWindow):
 
     def open_role_window(self, user_data):
 
-        print("USER DATA:", user_data)
-
         role = str(
             user_data.get("role", "")
         ).strip().upper()
-
-        print("USER ROLE:", role)
 
         # ==========================================
         # PATIENT - GIỮ NGUYÊN PHẦN BỆNH NHÂN
         # ==========================================
 
-        if role == "PATIENT":
+        if role == "SYSTEM_ADMIN":
+            window = AdminWindow(AdminModel(self.socket_service))
+
+        elif role == "PATIENT":
 
             window = PatientMainWindow(
                 socket_service=self.socket_service,

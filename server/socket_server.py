@@ -277,10 +277,12 @@ class DentalSocketServer:
             data = {}
 
         token = packet.get("session_token")
+        if not isinstance(token, str):
+            token = None
         user = None
 
         # Tìm tài khoản từ session token.
-        if token:
+        if isinstance(token, str) and token:
             with self.sessions_lock:
                 user = self.sessions.get(token)
 
