@@ -176,6 +176,40 @@ class SocketService:
     def register(self, data):
         return self._call("register", data, authenticated=False)
 
+    def forgot_password_request(self, identity, channel):
+        return self._call(
+            "forgot_password_request",
+            {"identity": identity, "channel": channel},
+            authenticated=False,
+        )
+
+    def forgot_password_reset(self, identity, channel, otp, new_password):
+        return self._call(
+            "forgot_password_reset",
+            {
+                "identity": identity,
+                "channel": channel,
+                "otp": otp,
+                "new_password": new_password,
+            },
+            authenticated=False,
+        )
+
+    def send_patient_otp(self, channel):
+        return self._call("send_patient_otp", {"channel": channel})
+
+    def verify_patient_otp(self, channel, otp):
+        return self._call("verify_patient_otp", {"channel": channel, "otp": otp})
+
+    def get_patient_notifications(self):
+        return self._call("patient_notifications")
+
+    def mark_patient_notification_read(self, notification_id):
+        return self._call("mark_patient_notification_read", {"notification_id": notification_id})
+
+    def get_patient_loyalty(self):
+        return self._call("patient_loyalty")
+
     def get_current_user(self):
         result = self._call("current_user")
 
@@ -246,6 +280,13 @@ class SocketService:
 
     def get_appointments(self):
         return self._call("appointments")
+
+    def get_doctor_busy_slots(self, doctor_id, selected_date):
+        """Lấy các khoảng thời gian bác sĩ đã có lịch PENDING/CONFIRMED."""
+        return self._call(
+            "doctor_busy_slots",
+            {"doctor_id": doctor_id, "date": str(selected_date)},
+        )
 
     # ==================== CHỨC NĂNG BÁC SĨ ====================
 
@@ -337,5 +378,27 @@ class SocketService:
 
     def delete_review(self, review_id):
         return self._call("delete_review", {"review_id": review_id})
+
+    # ==================== ĐÁNH GIÁ BÁC SĨ ====================
+
+    def get_doctor_reviews(self, doctor_id):
+        """Lấy danh sách đánh giá của một bác sĩ."""
+        return self._call(
+            "doctor_reviews",
+            {"doctor_id": doctor_id},
+            authenticated=False,
+        )
+
+    def get_my_doctor_reviews(self):
+        """Lấy lịch sử đánh giá bác sĩ của bệnh nhân đang đăng nhập."""
+        return self._call("my_doctor_reviews")
+
+    def get_reviewable_appointments(self):
+        """Lấy các lịch hẹn đã hoàn thành đủ điều kiện đánh giá."""
+        return self._call("reviewable_doctor_appointments")
+
+    def create_doctor_review(self, data):
+        """Gửi đánh giá cho bác sĩ từ lịch hẹn hợp lệ."""
+        return self._call("create_doctor_review", data)
 
     

@@ -207,6 +207,14 @@ class AppointmentController:
     # TẠO LỊCH KHÁM
     # =====================================================
 
+    def get_doctor_busy_slots(self, doctor_id, selected_date):
+        if not doctor_id or not selected_date:
+            return {"success": False, "message": "Vui lòng chọn bác sĩ và ngày cần kiểm tra.", "data": []}
+        try:
+            return self.appointment_model.get_doctor_busy_slots(doctor_id, selected_date)
+        except Exception as exc:
+            return {"success": False, "message": str(exc), "data": []}
+
     def create_appointment(self, booking_data):
 
         validation_result = self.validate_booking(

@@ -187,3 +187,20 @@ class AuthController:
 
     def logout(self):
         return self.auth_model.logout()
+    def forgot_password_request(self, identity, channel):
+        identity = identity.strip()
+        channel = str(channel).upper()
+        if not identity:
+            return {"success": False, "message": "Vui lòng nhập tên đăng nhập, email hoặc số điện thoại."}
+        if channel not in ("EMAIL", "SMS"):
+            return {"success": False, "message": "Phương thức nhận OTP không hợp lệ."}
+        return self.auth_model.forgot_password_request(identity, channel)
+
+    def forgot_password_reset(self, identity, channel, otp, new_password):
+        if not str(otp).isdigit() or len(str(otp)) != 6:
+            return {"success": False, "message": "OTP phải gồm 6 chữ số."}
+        if len(new_password) < 8:
+            return {"success": False, "message": "Mật khẩu mới phải có ít nhất 8 ký tự."}
+        if channel not in ("EMAIL", "SMS"):
+            return {"success": False, "message": "Phương thức nhận OTP không hợp lệ."}
+        return self.auth_model.forgot_password_reset(identity.strip(), channel, otp.strip(), new_password)

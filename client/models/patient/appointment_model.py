@@ -14,5 +14,8 @@ class AppointmentModel:
     def get_services(self):
         return self.socket_service.get_services()
 
+    def get_doctor_busy_slots(self, doctor_id, selected_date):
+        return self.socket_service.get_doctor_busy_slots(doctor_id, selected_date)
+
     def create_appointment(self, booking_data):
         return self.socket_service.create_appointment(booking_data)

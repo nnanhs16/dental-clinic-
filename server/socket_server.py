@@ -252,10 +252,15 @@ class DentalSocketServer:
             "medical_records": "Xem hồ sơ khám bệnh",
             "medical_record_detail": "Xem chi tiết hồ sơ khám bệnh",
 
-            "reviews": "Xem đánh giá",
-            "create_review": "Gửi đánh giá",
-            "update_review": "Sửa đánh giá",
-            "delete_review": "Xóa đánh giá",
+            "reviews": "Xem đánh giá dịch vụ",
+            "create_review": "Gửi đánh giá dịch vụ",
+            "update_review": "Sửa đánh giá dịch vụ",
+            "delete_review": "Xóa đánh giá dịch vụ",
+
+            # Đánh giá bác sĩ
+            "doctor_reviews": "Xem đánh giá bác sĩ",
+            "reviewable_doctor_appointments": "Xem lịch khám đủ điều kiện đánh giá bác sĩ",
+            "create_doctor_review": "Gửi đánh giá bác sĩ",
         }
 
         return action_names.get(action, action)
@@ -399,6 +404,7 @@ class DentalSocketServer:
             "create_review",
             "update_review",
             "delete_review",
+            "create_doctor_review",
         ):
             self.log("[CHI TIẾT]")
 

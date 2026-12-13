@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QLineEdit,
-    QPushButton, QMessageBox, QFrame
+    QPushButton, QMessageBox, QFrame, QInputDialog
 )
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
@@ -224,6 +224,11 @@ class LoginPage(QWidget):
             self.submit_button
         )
 
+        self.forgot_button = QPushButton("Quên mật khẩu?")
+        self.forgot_button.setObjectName("backButton")
+        self.forgot_button.clicked.connect(self.handle_forgot_password)
+        self.layout.addWidget(self.forgot_button)
+
         # ==============================
         # NÚT CHUYỂN SANG ĐĂNG KÝ
         # ==============================
@@ -293,6 +298,7 @@ class LoginPage(QWidget):
         )
 
         self.register_button.hide()
+        self.forgot_button.hide()
         self.back_button.show()
 
         self.password_input.clear()
@@ -319,6 +325,7 @@ class LoginPage(QWidget):
         )
 
         self.register_button.show()
+        self.forgot_button.show()
         self.back_button.hide()
 
         self.password_input.clear()
@@ -539,3 +546,93 @@ class LoginPage(QWidget):
                 self.submit_button.setText(
                     "ĐĂNG NHẬP"
                 )
+    def handle_forgot_password(self):
+        identity, ok = QInputDialog.getText(
+            self,
+            "Quên mật khẩu",
+            "Nhập tên đăng nhập, email hoặc số điện thoại đã đăng ký:",
+        )
+        identity = identity.strip()
+        if not ok or not identity:
+            return
+
+        channel, ok = QInputDialog.getItem(
+            self,
+            "Phương thức nhận OTP",
+            "Bạn muốn nhận mã đặt lại mật khẩu qua:",
+            ["Email", "SMS"],
+            0,
+            False,
+        )
+        if not ok:
+            return
+        channel_code = "EMAIL" if channel == "Email" else "SMS"
+
+        request_result = self.auth_controller.forgot_password_request(
+            identity,
+            channel_code,
+        )
+        if not request_result.get("success"):
+            QMessageBox.warning(
+                self,
+                "Không gửi được OTP",
+                request_result.get("message", "Không thể gửi mã xác minh."),
+            )
+            return
+
+        QMessageBox.information(
+            self,
+            "Đã gửi OTP",
+            request_result.get(
+                "message",
+                "Nếu thông tin tài khoản hợp lệ, mã OTP sẽ được gửi đến phương thức đã chọn.",
+            ),
+        )
+
+        otp, ok = QInputDialog.getText(
+            self,
+            "Xác minh OTP",
+            "Nhập mã OTP 6 chữ số (có hiệu lực 5 phút):",
+        )
+        if not ok:
+            return
+
+        password, ok = QInputDialog.getText(
+            self,
+            "Mật khẩu mới",
+            "Nhập mật khẩu mới (ít nhất 8 ký tự):",
+            QLineEdit.EchoMode.Password,
+        )
+        if not ok:
+            return
+
+        confirm, ok = QInputDialog.getText(
+            self,
+            "Xác nhận mật khẩu",
+            "Nhập lại mật khẩu mới:",
+            QLineEdit.EchoMode.Password,
+        )
+        if not ok:
+            return
+        if password != confirm:
+            QMessageBox.warning(self, "Không khớp", "Hai mật khẩu không giống nhau.")
+            return
+
+        reset_result = self.auth_controller.forgot_password_reset(
+            identity,
+            channel_code,
+            otp,
+            password,
+        )
+        if reset_result.get("success"):
+            QMessageBox.information(
+                self,
+                "Thành công",
+                reset_result.get("message", "Đã đặt lại mật khẩu. Vui lòng đăng nhập lại."),
+            )
+        else:
+            QMessageBox.warning(
+                self,
+                "Thất bại",
+                reset_result.get("message", "Không thể đặt lại mật khẩu."),
+            )
