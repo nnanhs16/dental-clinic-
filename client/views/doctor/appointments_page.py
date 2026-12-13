@@ -543,7 +543,7 @@ class AppointmentsPage(BasePage):
             QMessageBox.information(
                 self,
                 "Lịch sử bệnh án",
-                "Bệnh nhân chưa có hồ sơ khám trước đó.",
+                "Lịch khám này chưa có hồ sơ bệnh án.",
             )
             return
 

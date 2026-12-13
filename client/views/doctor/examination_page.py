@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QSizePolicy,
     QLayout,
+    QDialog, QFormLayout
+
 )
 from PySide6.QtCore import QDate, Qt
 
@@ -309,6 +311,21 @@ class MedicalRecordsPage(BasePage):
         refresh_button.clicked.connect(self.load_data)
 
         bar.addWidget(refresh_button)
+
+        edit_button = QPushButton("✎  Chỉnh sửa")
+        edit_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        edit_button.setStyleSheet("""
+            QPushButton {
+                background-color: #258F8A;
+                color: white;
+            }
+            QPushButton:hover {
+                background-color: #1D7773;
+            }
+        """)
+        edit_button.clicked.connect(self.edit_selected_record)
+
+        bar.addWidget(edit_button)
         table_layout.addLayout(bar)
 
         self.table = QTableWidget(0, 4)
@@ -351,6 +368,9 @@ class MedicalRecordsPage(BasePage):
         self.table.verticalHeader().setDefaultSectionSize(42)
 
         table_layout.addWidget(self.table)
+        self.table.cellDoubleClicked.connect(
+            self.show_medical_record_detail
+        )
         self.add_content(table_group)
 
         # Khởi tạo dữ liệu
@@ -429,6 +449,7 @@ class MedicalRecordsPage(BasePage):
                 None,
             )
 
+    
     def load_medical_records(self):
         """Tải danh sách hồ sơ bệnh án."""
 
@@ -450,16 +471,13 @@ class MedicalRecordsPage(BasePage):
 
             values = [
                 record.get("id") or record.get("record_id"),
-
                 record.get("patient_name")
                 or record.get("patient")
                 or record.get("patient_id"),
-
                 record.get("visit_date")
                 or record.get("examination_date")
                 or record.get("created_at")
                 or record.get("date"),
-
                 record.get("diagnosis")
                 or record.get("diagnosis_text"),
             ]
@@ -468,11 +486,210 @@ class MedicalRecordsPage(BasePage):
                 item = QTableWidgetItem(text_value(value))
 
                 if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, record)
                     item.setTextAlignment(
                         Qt.AlignmentFlag.AlignCenter
                     )
 
                 self.table.setItem(row, column, item)
+
+
+    def show_medical_record_detail(self, row, column):
+        """Hiển thị chi tiết bệnh án khi nhấn đúp vào một dòng."""
+
+        first_item = self.table.item(row, 0)
+
+        if not first_item:
+            return
+
+        record = first_item.data(Qt.ItemDataRole.UserRole)
+
+        if not isinstance(record, dict):
+            return
+
+        details = [
+            f"Mã hồ sơ: {record.get('id', '')}",
+            f"Mã lịch hẹn: {record.get('appointment_id', '')}",
+            f"Bệnh nhân: {record.get('patient_name', '')}",
+            f"Mã bệnh nhân: {record.get('patient_code', '')}",
+            f"Ngày khám: {record.get('examination_date', '')}",
+            f"Dịch vụ: {record.get('service_name', '')}",
+            "",
+            "TRIỆU CHỨNG / KẾT QUẢ KHÁM",
+            str(record.get('result') or "Không có thông tin"),
+            "",
+            "CHẨN ĐOÁN",
+            str(record.get('diagnosis') or "Không có thông tin"),
+            "",
+            "PHƯƠNG PHÁP ĐIỀU TRỊ",
+            str(record.get('treatment') or "Không có thông tin"),
+            "",
+            f"Ngày tái khám: {record.get('follow_up_date') or 'Không có'}",
+        ]
+
+        QMessageBox.information(
+            self,
+            "Chi tiết hồ sơ bệnh án",
+            "\n".join(details)
+        )
+
+
+    def edit_selected_record(self):
+        """Mở hộp thoại chỉnh sửa bệnh án."""
+
+        row = self.table.currentRow()
+
+        if row < 0:
+            QMessageBox.warning(
+                self,
+                "Chỉnh sửa bệnh án",
+                "Vui lòng chọn hồ sơ cần chỉnh sửa."
+            )
+            return
+
+        item = self.table.item(row, 0)
+        record = item.data(Qt.ItemDataRole.UserRole) if item else None
+
+        if not isinstance(record, dict):
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Chỉnh sửa hồ sơ bệnh án")
+        dialog.setMinimumWidth(520)
+
+        layout = QVBoxLayout(dialog)
+        form = QFormLayout()
+
+        symptoms_input = QTextEdit()
+        symptoms_input.setPlainText(str(record.get("result") or ""))
+        symptoms_input.setFixedHeight(90)
+
+        diagnosis_input = QTextEdit()
+        diagnosis_input.setPlainText(str(record.get("diagnosis") or ""))
+        diagnosis_input.setFixedHeight(90)
+
+        treatment_input = QTextEdit()
+        treatment_input.setPlainText(str(record.get("treatment") or ""))
+        treatment_input.setFixedHeight(90)
+
+        follow_up_input = QDateEdit()
+        follow_up_input.setCalendarPopup(True)
+        follow_up_input.setDisplayFormat("dd/MM/yyyy")
+
+        no_follow_up = QComboBox()
+        no_follow_up.addItems([
+            "Có ngày tái khám",
+            "Không cần tái khám",
+        ])
+
+        follow_up = record.get("follow_up_date")
+
+        if follow_up:
+            try:
+                date_text = str(follow_up)[:10]
+                date = QDate.fromString(date_text, "yyyy-MM-dd")
+
+                if date.isValid():
+                    follow_up_input.setDate(date)
+            except (ValueError, TypeError):
+                pass
+        else:
+            no_follow_up.setCurrentIndex(1)
+
+        follow_up_input.setEnabled(no_follow_up.currentIndex() == 0)
+
+        no_follow_up.currentIndexChanged.connect(
+            lambda index: follow_up_input.setEnabled(index == 0)
+        )
+
+        form.addRow("Triệu chứng:", symptoms_input)
+        form.addRow("Chẩn đoán:", diagnosis_input)
+        form.addRow("Điều trị:", treatment_input)
+        form.addRow("Ngày tái khám:", follow_up_input)
+        form.addRow("Trạng thái tái khám:", no_follow_up)
+
+        layout.addLayout(form)
+
+        buttons = QHBoxLayout()
+
+        save_button = QPushButton("Lưu thay đổi")
+        cancel_button = QPushButton("Hủy")
+
+        save_button.setStyleSheet(
+            "background-color: #258F8A; color: white;"
+        )
+
+        cancel_button.setStyleSheet(
+            "background-color: #E2E8F0; color: #334155;"
+        )
+
+        buttons.addStretch()
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(save_button)
+
+        layout.addLayout(buttons)
+
+        cancel_button.clicked.connect(dialog.reject)
+
+        def save_changes():
+            diagnosis = diagnosis_input.toPlainText().strip()
+
+            if not diagnosis:
+                QMessageBox.warning(
+                    dialog,
+                    "Thông báo",
+                    "Vui lòng nhập chẩn đoán."
+                )
+                return
+
+            confirm = QMessageBox.question(
+                dialog,
+                "Xác nhận",
+                "Bạn có chắc muốn cập nhật hồ sơ bệnh án?",
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No
+            )
+
+            if confirm != QMessageBox.StandardButton.Yes:
+                return
+
+            data = {
+                "record_id": record.get("id") or record.get("record_id"),
+                "result": symptoms_input.toPlainText().strip(),
+                "diagnosis": diagnosis,
+                "treatment": treatment_input.toPlainText().strip(),
+                "follow_up_date": (
+                    follow_up_input.date().toString("yyyy-MM-dd")
+                    if no_follow_up.currentIndex() == 0
+                    else None
+                )
+            }
+
+            save_button.setEnabled(False)
+
+            try:
+                result = self.controller.update_medical_record(data)
+
+                if result["success"]:
+                    QMessageBox.information(
+                        dialog,
+                        "Thành công",
+                        "Cập nhật hồ sơ bệnh án thành công."
+                    )
+                    dialog.accept()
+                    self.load_medical_records()
+                else:
+                    QMessageBox.warning(
+                        dialog,
+                        "Không thể cập nhật",
+                        result["message"]
+                    )
+            finally:
+                save_button.setEnabled(True)
+
+        save_button.clicked.connect(save_changes)
+
+        dialog.exec()
 
     # ==================== TẠO BỆNH ÁN ====================
 

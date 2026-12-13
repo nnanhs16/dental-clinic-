@@ -196,6 +196,11 @@ class AssistantMainWindow(QMainWindow):
             self.assistant_controller
         )
 
+        # Đồng bộ lịch hẹn đang chọn giữa hai trang
+        self.dashboard_page.appointment_selected.connect(
+            self.preparation_page.set_selected_appointment
+        )
+
         self.support_page = SupportPage(
             self.assistant_controller
         )
@@ -286,18 +291,23 @@ class AssistantMainWindow(QMainWindow):
     def switch_page(self, index):
         self.stack.setCurrentIndex(index)
 
-        # Cập nhật trạng thái nút đang chọn
-        for i, button in enumerate(
-            self.nav_buttons
-        ):
+        for i, button in enumerate(self.nav_buttons):
             button.setChecked(i == index)
 
-        # Tải dữ liệu trang nếu có
         page = self.stack.widget(index)
 
-        if hasattr(page, "load_data"):
-            page.load_data()
+        if index == 1:
+            # Truyền lịch hẹn đang chọn sang trang chuẩn bị
+            appointment_id = (
+                self.dashboard_page.selected_appointment_id
+            )
 
+            self.preparation_page.set_selected_appointment(
+                appointment_id
+            )
+
+        elif hasattr(page, "load_data"):
+            page.load_data()
     # ==============================
     # LOGOUT
     # ==============================

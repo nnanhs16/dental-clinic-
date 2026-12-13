@@ -310,6 +310,9 @@ class SocketService:
     def create_doctor_medical_record(self, data):
         return self._call("doctor_create_medical_record", data)
 
+    def update_doctor_medical_record(self, data):
+        return self._call("doctor_update_medical_record", data)
+
     def get_doctor_support_logs(self, appointment_id):
         return self._call(
             "doctor_support_logs",
@@ -338,12 +341,18 @@ class SocketService:
         return self._call("assistant_preparation_tasks")
 
 
-    def update_assistant_preparation_status(self, task_id, status):
+    def update_assistant_preparation_status(
+        self,
+        task_id,
+        status,
+        note=None
+    ):
         return self._call(
             "assistant_update_preparation_status",
             {
                 "task_id": task_id,
-                "status": status
+                "status": status,
+                "note": note
             }
         )
 
@@ -416,4 +425,5 @@ class SocketService:
         """Gửi đánh giá cho bác sĩ từ lịch hẹn hợp lệ."""
         return self._call("create_doctor_review", data)
 
-    
+    def get_assistant_support_history(self):
+        return self._call("assistant_support_history")

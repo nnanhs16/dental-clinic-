@@ -8,6 +8,11 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QPushButton,
     QMessageBox,
+    QComboBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QHBoxLayout,
 )
 from PySide6.QtCore import Qt
 
@@ -19,15 +24,14 @@ class SupportPage(QWidget):
         self.assistant_controller = assistant_controller
 
         self.setup_ui()
+        self.apply_modern_style()
+        self.load_appointments()
+        self.load_support_history()
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(15)
-
-        # ==============================
-        # TITLE
-        # ==============================
+        main_layout.setSpacing(12)
 
         title = QLabel("Hỗ trợ bác sĩ")
         title.setStyleSheet("""
@@ -38,12 +42,10 @@ class SupportPage(QWidget):
                 background-color: transparent;
             }
         """)
-
         main_layout.addWidget(title)
 
         description = QLabel(
-            "Ghi nhận nội dung hỗ trợ trong phạm vi "
-            "nhiệm vụ được phân công."
+            "Ghi nhận nội dung hỗ trợ trong phạm vi nhiệm vụ được phân công."
         )
         description.setWordWrap(True)
         description.setStyleSheet("""
@@ -53,20 +55,13 @@ class SupportPage(QWidget):
                 background-color: transparent;
             }
         """)
-
         main_layout.addWidget(description)
 
-        # ==============================
-        # FORM
-        # ==============================
-
+        # FORM GHI NHẬN HỖ TRỢ
         form_layout = QFormLayout()
-        form_layout.setSpacing(15)
+        form_layout.setSpacing(10)
 
-        self.appointment_id_input = QLineEdit()
-        self.appointment_id_input.setPlaceholderText(
-            "Nhập mã lịch hẹn"
-        )
+        self.appointment_combo = QComboBox()
 
         self.support_type_input = QLineEdit()
         self.support_type_input.setPlaceholderText(
@@ -77,18 +72,17 @@ class SupportPage(QWidget):
         self.note_input.setPlaceholderText(
             "Nhập nội dung hỗ trợ..."
         )
-        self.note_input.setMinimumHeight(150)
+        self.note_input.setMinimumHeight(90)
+        self.note_input.setMaximumHeight(120)
 
         form_layout.addRow(
-            "Mã lịch hẹn:",
-            self.appointment_id_input
+            "Lịch hẹn được phân công:",
+            self.appointment_combo
         )
-
         form_layout.addRow(
             "Loại hỗ trợ:",
             self.support_type_input
         )
-
         form_layout.addRow(
             "Nội dung:",
             self.note_input
@@ -96,18 +90,21 @@ class SupportPage(QWidget):
 
         main_layout.addLayout(form_layout)
 
-        # ==============================
-        # SAVE BUTTON
-        # ==============================
+        # BUTTONS
+        button_layout = QHBoxLayout()
 
-        self.save_button = QPushButton(
-            "Ghi nhận hỗ trợ"
+        self.reload_appointments_button = QPushButton(
+            "Tải lại lịch hẹn"
         )
-        self.save_button.setMinimumHeight(42)
+        self.reload_appointments_button.clicked.connect(
+            self.load_appointments
+        )
+
+        self.save_button = QPushButton("Ghi nhận hỗ trợ")
+        self.save_button.setMinimumHeight(40)
         self.save_button.setCursor(
             Qt.CursorShape.PointingHandCursor
         )
-
         self.save_button.setStyleSheet("""
             QPushButton {
                 background-color: #2563EB;
@@ -115,122 +112,346 @@ class SupportPage(QWidget):
                 border: none;
                 border-radius: 6px;
                 font-weight: bold;
-                padding: 10px;
+                padding: 8px;
             }
-
             QPushButton:hover {
                 background-color: #1D4ED8;
             }
-
             QPushButton:disabled {
                 background-color: #93B4F5;
             }
         """)
+        self.save_button.clicked.connect(self.save_support_note)
 
-        self.save_button.clicked.connect(
-            self.save_support_note
+        button_layout.addWidget(self.reload_appointments_button)
+        button_layout.addWidget(self.save_button)
+
+        main_layout.addLayout(button_layout)
+
+        # LỊCH SỬ HỖ TRỢ
+        history_title = QLabel("Lịch sử hỗ trợ bác sĩ")
+        history_title.setStyleSheet("""
+            QLabel {
+                font-size: 17px;
+                font-weight: bold;
+                color: #1E293B;
+                margin-top: 8px;
+            }
+        """)
+        main_layout.addWidget(history_title)
+
+        history_button_layout = QHBoxLayout()
+
+        self.reload_history_button = QPushButton(
+            "Làm mới lịch sử"
+        )
+        self.reload_history_button.clicked.connect(
+            self.load_support_history
         )
 
-        main_layout.addWidget(self.save_button)
+        history_button_layout.addStretch()
+        history_button_layout.addWidget(
+            self.reload_history_button
+        )
+
+        main_layout.addLayout(history_button_layout)
+
+        self.history_table = QTableWidget()
+        self.history_table.setColumnCount(5)
+        self.history_table.setHorizontalHeaderLabels([
+            "Mã lịch hẹn",
+            "Bệnh nhân",
+            "Loại hỗ trợ",
+            "Nội dung",
+            "Thời gian",
+        ])
+
+        self.history_table.setEditTriggers(
+            QTableWidget.EditTrigger.NoEditTriggers
+        )
+        self.history_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows
+        )
+        self.history_table.setSelectionMode(
+            QTableWidget.SelectionMode.SingleSelection
+        )
+        self.history_table.verticalHeader().setVisible(False)
+
+        header = self.history_table.horizontalHeader()
+        header.setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(
+            3, QHeaderView.ResizeMode.Stretch
+        )
+
+        self.history_table.setMinimumHeight(180)
+        self.history_table.itemDoubleClicked.connect(
+            self.show_history_detail
+        )
+
+        main_layout.addWidget(self.history_table)
+
         main_layout.addStretch()
+
+    # ==============================
+    # LOAD ASSIGNED APPOINTMENTS
+    # ==============================
+
+
+    def apply_modern_style(self):
+        """Đồng bộ giao diện hiện đại cho trang Phụ tá."""
+        self.setStyleSheet("""
+            QWidget {
+                color: #243247;
+                font-family: "Segoe UI";
+                font-size: 13px;
+            }
+
+            QLabel {
+                background: transparent;
+            }
+
+            QPushButton {
+                background-color: #FFFFFF;
+                color: #334155;
+                border: 1px solid #D8E1EC;
+                border-radius: 7px;
+                padding: 9px 15px;
+                min-height: 18px;
+                font-weight: 600;
+            }
+            QPushButton:hover {
+                background-color: #F0F6FF;
+                border-color: #93B4E8;
+                color: #1D4ED8;
+            }
+            QPushButton:pressed {
+                background-color: #E3EEFF;
+            }
+            QPushButton:disabled {
+                background-color: #EEF1F5;
+                color: #9AA5B4;
+                border-color: #E2E8F0;
+            }
+
+            QLineEdit, QTextEdit, QComboBox {
+                background-color: #FFFFFF;
+                color: #243247;
+                border: 1px solid #D7E0EA;
+                border-radius: 7px;
+                padding: 8px 10px;
+                selection-background-color: #DCEBFF;
+            }
+            QLineEdit:focus, QTextEdit:focus, QComboBox:focus {
+                border: 1px solid #4F83D1;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 26px;
+            }
+
+            QTableWidget {
+                background-color: #FFFFFF;
+                alternate-background-color: #F7F9FC;
+                color: #334155;
+                border: 1px solid #DFE6EF;
+                border-radius: 9px;
+                gridline-color: #E9EEF5;
+                selection-background-color: #E5F0FF;
+                selection-color: #173B70;
+                outline: 0;
+            }
+            QTableWidget::item {
+                padding: 7px;
+                border: none;
+            }
+            QTableWidget::item:selected {
+                background-color: #E5F0FF;
+                color: #173B70;
+            }
+            QHeaderView::section {
+                background-color: #EDF2F8;
+                color: #34445B;
+                padding: 11px 8px;
+                border: none;
+                border-bottom: 1px solid #DCE4EE;
+                font-weight: 700;
+            }
+            QScrollBar:vertical {
+                background: #F4F6FA;
+                width: 10px;
+                margin: 2px;
+                border-radius: 5px;
+            }
+            QScrollBar::handle:vertical {
+                background: #C5D0DE;
+                min-height: 28px;
+                border-radius: 5px;
+            }
+            QScrollBar::handle:vertical:hover {
+                background: #9EADBF;
+            }
+        """)
+
+        for table in self.findChildren(QTableWidget):
+            table.setShowGrid(False)
+            table.setFrameShape(QTableWidget.Shape.NoFrame)
+            table.setAlternatingRowColors(True)
+            table.verticalHeader().setDefaultSectionSize(44)
+            table.setStyleSheet("""
+                QTableWidget {
+                    background: #FFFFFF;
+                    alternate-background-color: #F7F9FC;
+                    color: #334155;
+                    border: 1px solid #DFE6EF;
+                    border-radius: 9px;
+                    gridline-color: #E9EEF5;
+                    selection-background-color: #E5F0FF;
+                    selection-color: #173B70;
+                    outline: 0;
+                }
+                QTableWidget::item {
+                    padding: 8px;
+                    border: none;
+                    border-bottom: 1px solid #EEF2F6;
+                }
+                QTableWidget::item:selected {
+                    background: #E5F0FF;
+                    color: #173B70;
+                }
+                QHeaderView::section {
+                    background: #EDF2F8;
+                    color: #34445B;
+                    padding: 11px 8px;
+                    border: none;
+                    border-bottom: 1px solid #DCE4EE;
+                    font-weight: 700;
+                }
+            """)
+
+    def load_appointments(self):
+        self.appointment_combo.clear()
+        self.appointment_combo.addItem(
+            "Đang tải lịch hẹn...",
+            None
+        )
+
+        try:
+            result = (
+                self.assistant_controller.get_assigned_appointments()
+            )
+
+            if not result.get("success"):
+                self.appointment_combo.clear()
+                self.appointment_combo.addItem(
+                    "Không tải được lịch hẹn",
+                    None
+                )
+                QMessageBox.warning(
+                    self,
+                    "Lỗi tải dữ liệu",
+                    result.get("message", "Không thể tải lịch hẹn.")
+                )
+                return
+
+            appointments = result.get("data", [])
+            self.appointment_combo.clear()
+
+            if not appointments:
+                self.appointment_combo.addItem(
+                    "Chưa có lịch hẹn được phân công",
+                    None
+                )
+                return
+
+            for appointment in appointments:
+                appointment_id = appointment.get("id")
+
+                if appointment_id is None:
+                    continue
+
+                patient_name = appointment.get(
+                    "patient_name", "Chưa có tên bệnh nhân"
+                )
+                service_name = appointment.get(
+                    "service_name", "Chưa có dịch vụ"
+                )
+                doctor_name = appointment.get(
+                    "doctor_name", "Chưa có bác sĩ"
+                )
+                appointment_datetime = appointment.get(
+                    "appointment_datetime", ""
+                )
+
+                display_text = (
+                    f"#{appointment_id} - {patient_name} - "
+                    f"{service_name} - {appointment_datetime} "
+                    f"- BS. {doctor_name}"
+                )
+
+                self.appointment_combo.addItem(
+                    display_text,
+                    appointment_id
+                )
+
+        except Exception as error:
+            self.appointment_combo.clear()
+            self.appointment_combo.addItem(
+                "Lỗi tải danh sách lịch hẹn",
+                None
+            )
+            QMessageBox.critical(
+                self,
+                "Lỗi kết nối",
+                f"Không thể tải lịch hẹn.\n{error}"
+            )
 
     # ==============================
     # SAVE SUPPORT NOTE
     # ==============================
 
     def save_support_note(self):
-        appointment_text = (
-            self.appointment_id_input.text().strip()
-        )
+        appointment_id = self.appointment_combo.currentData()
+        support_type = self.support_type_input.text().strip()
+        note = self.note_input.toPlainText().strip()
 
-        support_type = (
-            self.support_type_input.text().strip()
-        )
-
-        note = (
-            self.note_input.toPlainText().strip()
-        )
-
-        # Validate appointment ID
-        if not appointment_text:
+        if appointment_id is None:
             QMessageBox.warning(
                 self,
-                "Thiếu thông tin",
-                "M hãy nhập mã lịch hẹn."
+                "Thiếu lịch hẹn",
+                "Vui lòng chọn lịch hẹn được phân công."
             )
-            self.appointment_id_input.setFocus()
+            self.appointment_combo.setFocus()
             return
 
-        try:
-            appointment_id = int(appointment_text)
-
-            if appointment_id <= 0:
-                raise ValueError
-
-        except ValueError:
-            QMessageBox.warning(
-                self,
-                "Mã lịch hẹn không hợp lệ",
-                "Mã lịch hẹn phải là số nguyên dương."
-            )
-            self.appointment_id_input.setFocus()
-            return
-
-        # Validate support type
         if not support_type:
             QMessageBox.warning(
                 self,
                 "Thiếu thông tin",
-                "M hãy nhập loại hỗ trợ."
+                "Vui lòng nhập loại hỗ trợ."
             )
             self.support_type_input.setFocus()
             return
 
-        # Validate note
         if not note:
             QMessageBox.warning(
                 self,
                 "Thiếu thông tin",
-                "M hãy nhập nội dung hỗ trợ."
+                "Vui lòng nhập nội dung hỗ trợ."
             )
             self.note_input.setFocus()
             return
 
-        # Check controller method
-        if not hasattr(
-            self.assistant_controller,
-            "create_support_log"
-        ):
-            QMessageBox.critical(
-                self,
-                "Chưa kết nối chức năng",
-                "Controller chưa có hàm create_support_log()."
-            )
-            return
-
-        # ==============================
-        # CALL CONTROLLER
-        # ==============================
-
         self.save_button.setEnabled(False)
-        self.save_button.setText("Đang ghi nhận...")
+        self.save_button.setText("Đang lưu...")
 
         try:
-            result = (
-                self.assistant_controller.create_support_log(
-                    appointment_id,
-                    support_type,
-                    note
-                )
+            result = self.assistant_controller.create_support_log(
+                appointment_id,
+                support_type,
+                note
             )
-
-            if not isinstance(result, dict):
-                QMessageBox.warning(
-                    self,
-                    "Lỗi",
-                    "Server trả về dữ liệu không hợp lệ."
-                )
-                return
 
             if result.get("success"):
                 QMessageBox.information(
@@ -242,10 +463,11 @@ class SupportPage(QWidget):
                     )
                 )
 
-                # Chỉ xóa dữ liệu khi lưu thành công
-                self.appointment_id_input.clear()
                 self.support_type_input.clear()
                 self.note_input.clear()
+
+                # Tải lại lịch sử sau khi lưu thành công
+                self.load_support_history()
 
             else:
                 QMessageBox.warning(
@@ -266,6 +488,91 @@ class SupportPage(QWidget):
 
         finally:
             self.save_button.setEnabled(True)
-            self.save_button.setText(
-                "Ghi nhận hỗ trợ"
+            self.save_button.setText("Ghi nhận hỗ trợ")
+
+    # ==============================
+    # LOAD SUPPORT HISTORY
+    # ==============================
+
+    def load_support_history(self):
+        self.history_table.setRowCount(0)
+
+        try:
+            result = (
+                self.assistant_controller.get_support_history()
             )
+
+            if not result.get("success"):
+                QMessageBox.warning(
+                    self,
+                    "Lỗi tải lịch sử",
+                    result.get(
+                        "message",
+                        "Không thể tải lịch sử hỗ trợ."
+                    )
+                )
+                return
+
+            records = result.get("data", [])
+
+            for record in records:
+                row = self.history_table.rowCount()
+                self.history_table.insertRow(row)
+
+                values = [
+                    record.get("appointment_id", ""),
+                    record.get("patient_name", ""),
+                    record.get("support_type", ""),
+                    record.get("content", ""),
+                    record.get("created_at", ""),
+                ]
+
+                for column, value in enumerate(values):
+                    item = QTableWidgetItem(str(value or ""))
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignCenter
+                    )
+
+                    if column == 3:
+                        item.setTextAlignment(
+                            Qt.AlignmentFlag.AlignLeft
+                            | Qt.AlignmentFlag.AlignVCenter
+                        )
+
+                    self.history_table.setItem(
+                        row,
+                        column,
+                        item
+                    )
+
+                self.history_table.setRowHeight(row, 38)
+
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                "Lỗi kết nối",
+                f"Không thể tải lịch sử hỗ trợ.\n{error}"
+            )
+
+    # ==============================
+    # SHOW HISTORY DETAIL
+    # ==============================
+
+    def show_history_detail(self, item):
+        row = item.row()
+
+        appointment_id = self.history_table.item(row, 0).text()
+        patient_name = self.history_table.item(row, 1).text()
+        support_type = self.history_table.item(row, 2).text()
+        content = self.history_table.item(row, 3).text()
+        created_at = self.history_table.item(row, 4).text()
+
+        QMessageBox.information(
+            self,
+            "Chi tiết hỗ trợ bác sĩ",
+            f"Mã lịch hẹn: {appointment_id}\n"
+            f"Bệnh nhân: {patient_name}\n"
+            f"Loại hỗ trợ: {support_type}\n"
+            f"Thời gian: {created_at}\n\n"
+            f"Nội dung:\n{content}"
+        )

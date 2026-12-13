@@ -55,10 +55,11 @@ class AssistantController:
     # CẬP NHẬT TRẠNG THÁI
     # ==============================
 
-    def update_preparation_status(self, task_id, status):
+    def update_preparation_status(self, task_id, status, note=None):
         result = self.assistant_model.update_preparation_status(
             task_id,
-            status
+            status,
+            note
         )
         return self._normalize(result)
 
@@ -86,4 +87,7 @@ class AssistantController:
             content
         )
 
+        return self._normalize(result)
+    def get_support_history(self):
+        result = self.assistant_model.get_support_history()
         return self._normalize(result)

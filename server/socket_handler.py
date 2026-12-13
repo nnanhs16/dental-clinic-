@@ -563,8 +563,7 @@ class SocketRequestHandler:
                     "Không tìm thấy lịch hẹn hoặc bạn không có quyền xem bệnh án này."
                 )
 
-            # Lấy các hồ sơ khám trước đó của bệnh nhân,
-            # không bao gồm lịch hẹn đang được bác sĩ xử lý.
+           # Chỉ lấy hồ sơ bệnh án thuộc đúng lịch khám đang được chọn.
             cursor.execute(
                 """
                 SELECT
@@ -585,7 +584,7 @@ class SocketRequestHandler:
                 FROM medical_records m
                 JOIN users d ON d.id = m.doctor_id
                 WHERE m.patient_id = %s
-                  AND m.appointment_id <> %s
+                  AND m.appointment_id = %s
                 ORDER BY m.examination_date DESC
                 """,
                 (appointment["patient_id"], appointment_id),
@@ -730,6 +729,58 @@ class SocketRequestHandler:
                 "Đã tải các ca khám được phân công."
             )
 
+
+        if action == "doctor_update_medical_record":
+            _require_doctor(cursor, user_id)
+
+            record_id = data.get("record_id")
+            diagnosis = str(data.get("diagnosis", "")).strip()
+            result_text = str(data.get("result", "")).strip()
+            treatment = str(data.get("treatment", "")).strip()
+            follow_up_date = data.get("follow_up_date") or None
+
+            if not record_id or not diagnosis:
+                return _fail("Vui lòng chọn hồ sơ và nhập chẩn đoán.")
+
+            # Chỉ cập nhật hồ sơ thuộc bác sĩ đang đăng nhập
+            cursor.execute(
+                """
+                SELECT id
+                FROM medical_records
+                WHERE id=%s AND doctor_id=%s
+                """,
+                (record_id, user_id),
+            )
+
+            if not cursor.fetchone():
+                return _fail(
+                    "Không tìm thấy hồ sơ hoặc bạn không có quyền chỉnh sửa."
+                )
+
+            cursor.execute(
+                """
+                UPDATE medical_records
+                SET diagnosis=%s,
+                    result=%s,
+                    treatment=%s,
+                    follow_up_date=%s
+                WHERE id=%s AND doctor_id=%s
+                """,
+                (
+                    diagnosis,
+                    result_text,
+                    treatment,
+                    follow_up_date,
+                    record_id,
+                    user_id,
+                ),
+            )
+
+            return _ok(
+                {"id": record_id},
+                "Cập nhật hồ sơ bệnh án thành công."
+            )
+
         if action == "assistant_preparation_tasks":
             assistant = _require_assistant(cursor, user_id)
 
@@ -758,7 +809,11 @@ class SocketRequestHandler:
         if action == "assistant_update_preparation_status":
             assistant = _require_assistant(cursor, user_id)
 
-            task_id = data.get("task_id")
+            try:
+                task_id = int(data.get("task_id"))
+            except (TypeError, ValueError):
+                return _fail("Mã công việc không hợp lệ.")
+
             status = str(data.get("status", "")).strip().upper()
 
             allowed_statuses = {
@@ -767,41 +822,95 @@ class SocketRequestHandler:
                 "COMPLETED",
             }
 
-            if not task_id:
-                return _fail("Thiếu mã công việc.")
+            if task_id <= 0:
+                return _fail("Mã công việc không hợp lệ.")
 
             if status not in allowed_statuses:
                 return _fail("Trạng thái công việc không hợp lệ.")
 
+            # Ghi chú có thể không được gửi nếu chỉ cập nhật trạng thái.
+            note = data.get("note")
+            if note is not None:
+                note = str(note).strip()
+                if len(note) > 1000:
+                    return _fail("Ghi chú không được vượt quá 1000 ký tự.")
+
+            # Chỉ lấy công việc thuộc phụ tá đang đăng nhập.
             cursor.execute(
                 """
-                SELECT id
+                SELECT id, appointment_id, task_name, status
                 FROM assistant_preparation_tasks
-                WHERE id = %s
-                AND assistant_id = %s
+                WHERE id = %s AND assistant_id = %s
                 """,
                 (task_id, assistant["id"])
             )
 
-            if not cursor.fetchone():
+            task = cursor.fetchone()
+
+            if not task:
                 return _fail(
                     "Không tìm thấy công việc được giao cho tài khoản này."
                 )
+
+            task_name = str(task.get("task_name") or "").strip().lower()
+
+            # Ghi nhận vệ sinh/khử khuẩn phải có nội dung mô tả
+            # khi chuyển công việc sang trạng thái hoàn thành.
+            if (
+                "vệ sinh" in task_name
+                and status == "COMPLETED"
+                and not note
+                and not task.get("status") == "COMPLETED"
+            ):
+                return _fail(
+                    "Vui lòng ghi chú nội dung vệ sinh/khử khuẩn trước khi hoàn thành."
+                )
+
+            # Chỉ xác nhận phòng khám sẵn sàng khi các công việc
+            # chuẩn bị khác của cùng lịch hẹn đã hoàn thành.
+            if (
+                "xác nhận phòng khám đã sẵn sàng" in task_name
+                and status == "COMPLETED"
+            ):
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) AS unfinished_count
+                    FROM assistant_preparation_tasks
+                    WHERE assistant_id = %s
+                      AND appointment_id = %s
+                      AND id <> %s
+                      AND status <> 'COMPLETED'
+                    """,
+                    (
+                        assistant["id"],
+                        task["appointment_id"],
+                        task_id
+                    )
+                )
+
+                unfinished = cursor.fetchone() or {}
+
+                if int(unfinished.get("unfinished_count") or 0) > 0:
+                    return _fail(
+                        "Chưa thể xác nhận phòng khám sẵn sàng. "
+                        "Vui lòng hoàn thành tất cả công việc chuẩn bị khác trước."
+                    )
 
             cursor.execute(
                 """
                 UPDATE assistant_preparation_tasks
                 SET status = %s,
+                    note = COALESCE(%s, note),
                     updated_at = NOW(6)
                 WHERE id = %s
-                AND assistant_id = %s
+                  AND assistant_id = %s
                 """,
-                (status, task_id, assistant["id"])
+                (status, note, task_id, assistant["id"])
             )
 
             return _ok(
                 None,
-                "Cập nhật trạng thái công việc thành công."
+                "Cập nhật trạng thái và ghi chú công việc thành công."
             )
 
         if action == "assistant_create_support_log":
@@ -867,6 +976,37 @@ class SocketRequestHandler:
             return _ok(
                 {"id": cursor.lastrowid},
                 "Đã lưu ghi nhận hỗ trợ bác sĩ thành công."
+            )
+
+
+        if action == "assistant_support_history":
+            assistant = _require_assistant(cursor, user_id)
+
+            cursor.execute(
+                """
+                SELECT
+                    sl.id,
+                    sl.appointment_id,
+                    sl.support_type,
+                    sl.content,
+                    sl.created_at,
+                    a.service_name,
+                    a.appointment_datetime,
+                    p.full_name AS patient_name
+                FROM assistant_support_logs sl
+                JOIN appointments a
+                    ON a.id = sl.appointment_id
+                JOIN patients p
+                    ON p.id = a.patient_id
+                WHERE sl.assistant_id = %s
+                ORDER BY sl.created_at DESC, sl.id DESC
+                """,
+                (assistant["id"],)
+            )
+
+            return _ok(
+                cursor.fetchall(),
+                "Đã tải lịch sử hỗ trợ bác sĩ."
             )
 
         if action == "doctor_busy_slots":

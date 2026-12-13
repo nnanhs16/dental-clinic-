@@ -6,10 +6,11 @@ class AssistantModel:
     def get_preparation_tasks(self):
         return self.socket_service.get_assistant_preparation_tasks()
 
-    def update_preparation_status(self, task_id, status):
+    def update_preparation_status(self, task_id, status, note=None):
         return self.socket_service.update_assistant_preparation_status(
             task_id,
-            status
+            status,
+            note
         )
 
     def get_assigned_appointments(self):
@@ -30,3 +31,5 @@ class AssistantModel:
             support_type,
             content
         )
+    def get_support_history(self):
+        return self.socket_service.get_assistant_support_history()

@@ -76,3 +76,7 @@ class DoctorController:
                 appointment_id
             )
         )
+    def update_medical_record(self, data):
+        return self._normalize(
+            self.doctor_model.update_medical_record(data)
+        )

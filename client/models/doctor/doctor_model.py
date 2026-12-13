@@ -35,3 +35,5 @@ class DoctorModel:
         return self.socket_service.get_doctor_patient_medical_history(
             appointment_id
         )
+    def update_medical_record(self, data):
+        return self.socket_service.update_doctor_medical_record(data)
