@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Nov 26, 2026 at 10:27 PM
+-- Generation Time: Dec 13, 2026 at 05:21 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -44,7 +44,84 @@ CREATE TABLE `appointments` (
 --
 
 INSERT INTO `appointments` (`id`, `service_name`, `appointment_datetime`, `reason`, `status`, `created_at`, `updated_at`, `doctor_id`, `patient_id`) VALUES
-(1, 'Khám răng tổng quát', '2026-12-22 03:00:00.000000', 'Kiểm tra sức khỏe răng miệng', 'CANCELLED', '2026-11-24 15:40:34.100609', '2026-11-24 15:43:00.338900', 3, 1);
+(1, 'Khám răng tổng quát', '2026-12-22 03:00:00.000000', 'Kiểm tra sức khỏe răng miệng', 'CANCELLED', '2026-11-24 15:40:34.100609', '2026-11-24 15:43:00.338900', 3, 1),
+(2, 'Khám răng tổng quát', '2026-12-03 01:00:00.000000', 'đau răng khôn', 'CANCELLED', '2026-11-28 17:57:56.998637', '2026-11-29 12:27:51.329022', 3, 1),
+(3, 'Khám răng tổng quát', '2026-12-05 23:59:43.000000', 'nhổ răng khôn', 'PENDING', '2026-11-29 11:49:30.033736', '2026-12-04 23:59:47.228577', 3, 1),
+(4, 'Khám răng tổng quát', '2026-12-06 00:56:31.000000', 'đau răngg', 'PENDING', '2026-11-30 16:18:23.270776', '2026-12-05 00:56:34.218300', 3, 1),
+(5, 'Khám răng tổng quát', '2026-12-05 08:00:00.000000', 'đau chân răng', 'PENDING', '2026-12-04 23:36:22.211124', '2026-12-04 23:36:22.211124', 3, 1),
+(6, 'Khám răng tổng quát', '2026-12-05 08:00:00.000000', 'đau ẻawn', 'PENDING', '2026-12-04 23:42:41.585632', '2026-12-04 23:42:41.585632', 3, 1),
+(7, 'Khám răng tổng quát', '2026-12-06 08:00:00.000000', 'đau chân răng', 'PENDING', '2026-12-05 00:59:41.241597', '2026-12-05 00:59:41.241597', 3, 1),
+(8, 'Khám răng tổng quát', '2026-12-23 23:00:00.000000', 'đau răng', 'PENDING', '2026-12-05 01:00:55.800492', '2026-12-05 01:01:48.184444', 3, 1),
+(9, 'Khám răng tổng quát', '2026-12-05 08:00:00.000000', 'đau răng khôn', 'PENDING', '2026-12-05 01:36:37.921046', '2026-12-05 03:52:44.169707', 3, 5),
+(10, 'Khám răng tổng quát', '2026-12-06 08:00:00.000000', 'đau răngg', 'PENDING', '2026-12-05 04:06:58.081726', '2026-12-05 04:06:58.081726', 3, 5),
+(11, 'Khám răng tổng quát', '2026-12-12 08:00:00.000000', 'đau răng khôn', 'PENDING', '2026-12-10 21:26:39.220489', '2026-12-10 21:26:39.220489', 3, 5),
+(12, 'Khám răng tổng quát', '2026-12-11 08:00:00.000000', 'đau răng', 'COMPLETED', '2026-12-10 21:31:13.500355', '2026-12-10 21:31:35.934531', 8, 5),
+(13, 'Khám răng tổng quát', '2026-12-11 08:00:00.000000', 'đau răng', 'PENDING', '2026-12-10 22:21:51.726230', '2026-12-10 22:21:51.726230', 3, 5),
+(14, 'Khám răng tổng quát', '2026-12-14 09:00:00.000000', 'đau răng', 'PENDING', '2026-12-13 02:31:09.553267', '2026-12-13 05:04:07.967568', 3, 5),
+(15, 'Khám răng tổng quát', '2026-12-14 08:00:00.000000', 'đau răng', 'CANCELLED', '2026-12-13 05:04:13.623053', '2026-12-13 05:04:23.109694', 3, 5),
+(16, 'Khám răng tổng quát', '2026-12-14 08:00:00.000000', 'dau răng', 'PENDING', '2026-12-13 05:04:34.361186', '2026-12-13 05:04:34.361186', 3, 5);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `assistant_appointment_assignments`
+--
+
+CREATE TABLE `assistant_appointment_assignments` (
+  `id` bigint(20) NOT NULL,
+  `assistant_id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) NOT NULL,
+  `assigned_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `assistant_appointment_assignments`
+--
+
+INSERT INTO `assistant_appointment_assignments` (`id`, `assistant_id`, `appointment_id`, `assigned_at`) VALUES
+(1, 4, 1, '2026-12-08 02:58:19.401991');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `assistant_preparation_tasks`
+--
+
+CREATE TABLE `assistant_preparation_tasks` (
+  `id` bigint(20) NOT NULL,
+  `assistant_id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) DEFAULT NULL,
+  `task_name` varchar(200) NOT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'PENDING',
+  `note` text DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `updated_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `assistant_preparation_tasks`
+--
+
+INSERT INTO `assistant_preparation_tasks` (`id`, `assistant_id`, `appointment_id`, `task_name`, `status`, `note`, `created_at`, `updated_at`) VALUES
+(1, 4, 1, 'Kiểm tra vệ sinh phòng khám', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
+(2, 4, 1, 'Chuẩn bị khay dụng cụ', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
+(3, 4, 1, 'Kiểm tra vật tư cần thiết', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
+(4, 4, 1, 'Xác nhận phòng khám đã sẵn sàng', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `assistant_support_logs`
+--
+
+CREATE TABLE `assistant_support_logs` (
+  `id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) NOT NULL,
+  `assistant_id` bigint(20) NOT NULL,
+  `support_type` varchar(150) NOT NULL,
+  `content` text NOT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -258,6 +335,78 @@ INSERT INTO `django_session` (`session_key`, `session_data`, `expire_date`) VALU
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `doctor_profiles`
+--
+
+CREATE TABLE `doctor_profiles` (
+  `id` bigint(20) NOT NULL,
+  `doctor_id` bigint(20) NOT NULL,
+  `specialty` varchar(150) DEFAULT NULL,
+  `qualification` varchar(150) DEFAULT NULL,
+  `experience_years` int(10) UNSIGNED DEFAULT NULL,
+  `bio` longtext DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `updated_at` datetime(6) NOT NULL DEFAULT current_timestamp(6) ON UPDATE current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `doctor_profiles`
+--
+
+INSERT INTO `doctor_profiles` (`id`, `doctor_id`, `specialty`, `qualification`, `experience_years`, `bio`, `created_at`, `updated_at`) VALUES
+(1, 3, 'Nha khoa tổng quát', 'Bác sĩ Răng Hàm Mặt', 5, 'Bác sĩ chuyên khám và tư vấn sức khỏe răng miệng.', '2026-12-10 21:39:02.111427', '2026-12-10 21:41:24.900017'),
+(2, 8, 'Nha khoa thẩm mỹ', 'Bác sĩ Răng Hàm Mặt', 3, 'Bác sĩ chuyên tư vấn và thực hiện các dịch vụ nha khoa thẩm mỹ.', '2026-12-10 21:39:02.111427', '2026-12-10 21:41:24.911461');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `doctor_reviews`
+--
+
+CREATE TABLE `doctor_reviews` (
+  `id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) NOT NULL,
+  `patient_id` bigint(20) NOT NULL,
+  `doctor_id` bigint(20) NOT NULL,
+  `rating` tinyint(4) NOT NULL,
+  `comment` text NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `doctor_reviews`
+--
+
+INSERT INTO `doctor_reviews` (`id`, `appointment_id`, `patient_id`, `doctor_id`, `rating`, `comment`, `created_at`, `updated_at`) VALUES
+(1, 12, 5, 8, 5, 'tốt, có tay nghề cao.', '2026-12-13 01:44:28', '2026-12-13 01:44:28');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `doctor_services`
+--
+
+CREATE TABLE `doctor_services` (
+  `id` bigint(20) NOT NULL,
+  `doctor_id` bigint(20) NOT NULL,
+  `service_id` bigint(20) NOT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `doctor_services`
+--
+
+INSERT INTO `doctor_services` (`id`, `doctor_id`, `service_id`, `created_at`) VALUES
+(1, 3, 1, '2026-12-10 21:42:09.487238'),
+(2, 3, 2, '2026-12-10 21:42:09.487238'),
+(3, 8, 1, '2026-12-10 21:42:09.499022'),
+(4, 8, 3, '2026-12-10 21:42:09.499022');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `medical_records`
 --
 
@@ -280,7 +429,8 @@ CREATE TABLE `medical_records` (
 --
 
 INSERT INTO `medical_records` (`id`, `examination_date`, `service_name`, `diagnosis`, `result`, `treatment`, `follow_up_date`, `created_at`, `appointment_id`, `doctor_id`, `patient_id`) VALUES
-(1, '2026-11-24 10:00:00.000000', 'Khám răng tổng quát', 'Răng có mảng bám', 'Chưa phát hiện vấn đề nghiêm trọng', 'Vệ sinh răng miệng định kỳ', '2027-01-24', '2026-11-24 16:02:07.538491', 1, 3, 1);
+(1, '2026-11-24 10:00:00.000000', 'Khám răng tổng quát', 'Răng có mảng bám', 'Chưa phát hiện vấn đề nghiêm trọng', 'Vệ sinh răng miệng định kỳ', '2027-01-24', '2026-11-24 16:02:07.538491', 1, 3, 1),
+(2, '2026-12-10 00:37:53.433334', 'Lấy cao răng', 'sâu răng', '', '', NULL, '2026-12-10 00:37:53.433334', 3, 4, 2);
 
 -- --------------------------------------------------------
 
@@ -306,7 +456,37 @@ CREATE TABLE `patients` (
 --
 
 INSERT INTO `patients` (`id`, `patient_code`, `full_name`, `date_of_birth`, `gender`, `address`, `occupation`, `created_at`, `updated_at`, `user_id`) VALUES
-(1, 'BN740A77EEAA', 'Nguyen Van An Updated', '2000-05-15', 'MALE', 'Cam Le, Da Nang', 'Nhan vien', '2026-11-24 15:12:01.466379', '2026-11-24 15:21:31.494815', 2);
+(1, 'BN740A77EEAA', 'Nguyen Van Anh', '2000-05-15', 'MALE', 'Cam Le, Da Nang', 'Nhan vien', '2026-11-24 15:12:01.466379', '2026-11-28 17:48:31.037378', 2),
+(2, 'BN5D85635D8E', 'hêhehe', NULL, '', '', '', '2026-11-29 13:33:08.609642', '2026-11-29 13:33:08.609656', 4),
+(3, 'BN190F7C7313', 'hjhjjh', NULL, '', '', '', '2026-11-29 13:40:22.480335', '2026-11-29 13:40:22.480347', 5),
+(4, 'BN1F5E9C0C4B', 'nguyễn ngọc ánh', NULL, '', '', '', '2026-11-29 13:56:22.528424', '2026-11-29 13:56:22.528444', 6),
+(5, 'BNB0230DE621', 'ngoc anh', '2005-03-16', '', '', '', '2026-12-05 01:04:32.061965', '2026-12-13 02:14:09.454328', 7),
+(6, 'BNB42C5DD44D', 'ngọc ánh', '2005-03-16', 'female', '27 đường 3 tháng 4 đà nẵng', 'tự do', '2026-12-13 10:30:31.239878', '2026-12-13 10:43:22.836013', 9);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `patient_otp_codes`
+--
+
+CREATE TABLE `patient_otp_codes` (
+  `id` bigint(20) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `channel` varchar(10) NOT NULL,
+  `purpose` varchar(30) NOT NULL,
+  `code_hash` char(64) NOT NULL,
+  `salt` char(32) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `patient_otp_codes`
+--
+
+INSERT INTO `patient_otp_codes` (`id`, `user_id`, `channel`, `purpose`, `code_hash`, `salt`, `expires_at`, `used_at`, `created_at`) VALUES
+(2, 9, 'EMAIL', 'RESET_PASSWORD', 'a9f9b63913b64bb7b871ed6f4a1da2e843ba90fe9b9d8d570ee716100d2dc713', 'a53a8c90e8234e204e3f13195f708f05', '2026-12-13 10:58:39', '2026-12-13 10:54:24', '2026-12-13 10:53:39');
 
 -- --------------------------------------------------------
 
@@ -323,6 +503,13 @@ CREATE TABLE `reviews` (
   `patient_id` bigint(20) NOT NULL,
   `service_id` bigint(20) NOT NULL
 ) ;
+
+--
+-- Dumping data for table `reviews`
+--
+
+INSERT INTO `reviews` (`id`, `rating`, `comment`, `created_at`, `updated_at`, `patient_id`, `service_id`) VALUES
+(2, 5, 'bác sĩ tận tâm', '2026-11-28 18:32:09.976284', '2026-11-28 18:32:09.976284', 1, 1);
 
 -- --------------------------------------------------------
 
@@ -372,17 +559,25 @@ CREATE TABLE `users` (
   `role` varchar(30) NOT NULL,
   `phone_number` varchar(15) DEFAULT NULL,
   `created_at` datetime(6) NOT NULL,
-  `updated_at` datetime(6) NOT NULL
+  `updated_at` datetime(6) NOT NULL,
+  `email_verified` tinyint(1) NOT NULL DEFAULT 0,
+  `phone_verified` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `role`, `phone_number`, `created_at`, `updated_at`) VALUES
-(1, 'pbkdf2_sha256$720000$qmgpz9hf7JdtAfVdGqpobg$hx04jtfZ+pOdgRaTSjaqCN46ly2n02Jee6pnrsnhmvE=', '2026-11-24 14:09:59.000000', 1, 'admin', '', '', 'nnanhs22@gmail.com', 1, 1, '2026-11-24 14:08:53.000000', 'SYSTEM_ADMIN', NULL, '2026-11-24 14:08:53.939046', '2026-11-24 14:28:10.028542'),
-(2, 'pbkdf2_sha256$720000$SdAnFotIdApVuRi66Xhwwm$Zq+Y6xWtokRNlCm9/vZA30TVqFf9Ik/kTCKWnr7S7hQ=', NULL, 0, 'patient01', '', '', 'patient01@gmail.com', 0, 1, '2026-11-24 15:12:01.000000', 'PATIENT', '0912345678', '2026-11-24 15:12:01.451952', '2026-11-24 16:43:28.218164'),
-(3, 'pbkdf2_sha256$720000$ptfg49GxTLe5uko3CI1MaR$7Eb4iORZO5Hncu/+wV13N/94EtmmZ53yUp2/+2y9mCI=', NULL, 0, 'doctor01', 'B', 'Nguyễn Văn', 'nnanhs21@gmail.com', 0, 1, '2026-11-24 15:37:41.776788', 'DOCTOR', '0123456789', '2026-11-24 15:37:42.202431', '2026-11-24 15:37:42.202431');
+INSERT INTO `users` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `role`, `phone_number`, `created_at`, `updated_at`, `email_verified`, `phone_verified`) VALUES
+(1, 'pbkdf2_sha256$720000$qmgpz9hf7JdtAfVdGqpobg$hx04jtfZ+pOdgRaTSjaqCN46ly2n02Jee6pnrsnhmvE=', '2026-11-24 14:09:59.000000', 1, 'admin', '', '', 'nnanhs22@gmail.com', 1, 1, '2026-11-24 14:08:53.000000', 'SYSTEM_ADMIN', NULL, '2026-11-24 14:08:53.939046', '2026-11-24 14:28:10.028542', 0, 0),
+(2, 'pbkdf2_sha256$600000$5YPGARapMTTjgftwCi1O1v$iaxBOdAxMcTMcK8k+waKbWdEQva72lrXkPQS0sFlEw0=', NULL, 0, 'patient01', '', '', 'patient01@gmail.com', 0, 1, '2026-11-24 15:12:01.000000', 'PATIENT', '0912345678', '2026-11-24 15:12:01.451952', '2026-11-28 17:48:31.036374', 0, 0),
+(3, 'pbkdf2_sha256$720000$ptfg49GxTLe5uko3CI1MaR$7Eb4iORZO5Hncu/+wV13N/94EtmmZ53yUp2/+2y9mCI=', NULL, 0, 'doctor01', 'B', 'Nguyễn Văn', 'nnanhs21@gmail.com', 0, 1, '2026-11-24 15:37:41.776788', 'DOCTOR', '0123456789', '2026-11-24 15:37:42.202431', '2026-11-24 15:37:42.202431', 0, 0),
+(4, 'pbkdf2_sha256$600000$xmujFl9RszPIPmSeMCXgXV$rvIZZ2H7v8wlKSLjZtfSuOq4ESFPAj+bjQEu/BXgvMo=', NULL, 0, 'heheh', '', '', '', 0, 1, '2026-11-29 13:33:08.399640', 'PATIENT', '', '2026-11-29 13:33:08.594125', '2026-11-29 13:33:08.594132', 0, 0),
+(5, 'pbkdf2_sha256$600000$lH0zDC8MmUfMvdKbXO2w3l$VLgIx2dWw6OoaqFDSH/PSWOKATxqC5NWk9sExyU3pgU=', NULL, 0, 'hjhjhj', '', '', 'linhnguyenlala1@gmail.com', 0, 1, '2026-11-29 13:40:22.285984', 'PATIENT', '0935363244', '2026-11-29 13:40:22.478527', '2026-11-29 13:40:22.478533', 0, 0),
+(6, 'pbkdf2_sha256$600000$jYVBQ9LogMeAOq4CQuoCel$GT9gMpTNs6RNhHLF98RWSdCeRXtDxv+KaqOiy4kSJ68=', NULL, 0, 'ngoc_anh', '', '', 'ngocanh2@gmail.com', 0, 1, '2026-11-29 13:56:22.228031', 'PATIENT', '0835605552', '2026-11-29 13:56:22.512314', '2026-11-29 13:56:22.512326', 0, 0),
+(7, 'pbkdf2_sha256$720000$vm7C55NSDG4UwP0F$dHxB8t7UTztqhmmlynQLRpNeHaN/IisBzcEVNGn3rko=', NULL, 0, 'ngocanh', '', '', 'nnanhs222@gmaill.com', 0, 1, '2026-12-05 01:04:32.061965', 'PATIENT', '0748565643', '2026-12-05 01:04:32.061965', '2026-12-13 02:14:09.461600', 0, 0),
+(8, 'pbkdf2_sha256$720000$EdMWa3jETCvkdR68$G5RfMZu6Q/f02X//7dj8kwEdiVn30mwTfqyEvRUChQo=', NULL, 0, 'doctor', 'C', 'Nguyễn Văn', 'doctor_c@dental.local', 0, 1, '2026-12-10 00:26:59.821485', 'DOCTOR', NULL, '2026-12-10 00:26:59.821485', '2026-12-10 00:30:17.563736', 0, 0),
+(9, 'pbkdf2_sha256$720000$La9JDVau8o5_g-Nm$4B1Z4sQk/QAxVkDcTSXea60EV9N8EDk1eLMvXhuRtPA=', NULL, 0, 'nguyenngocanh', '', '', 'kimchingonqua38@gmail.com', 0, 1, '2026-12-13 10:30:31.239878', 'PATIENT', '0835605553', '2026-12-13 10:30:31.239878', '2026-12-13 10:54:24.531627', 0, 0);
 
 -- --------------------------------------------------------
 
@@ -419,6 +614,31 @@ ALTER TABLE `appointments`
   ADD PRIMARY KEY (`id`),
   ADD KEY `appointments_doctor_id_96635781_fk_users_id` (`doctor_id`),
   ADD KEY `appointments_patient_id_b2db55d3_fk_patients_id` (`patient_id`);
+
+--
+-- Indexes for table `assistant_appointment_assignments`
+--
+ALTER TABLE `assistant_appointment_assignments`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_assistant_appointment` (`assistant_id`,`appointment_id`),
+  ADD KEY `fk_assignment_appointment` (`appointment_id`);
+
+--
+-- Indexes for table `assistant_preparation_tasks`
+--
+ALTER TABLE `assistant_preparation_tasks`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `fk_task_assistant` (`assistant_id`),
+  ADD KEY `fk_task_appointment` (`appointment_id`);
+
+--
+-- Indexes for table `assistant_support_logs`
+--
+ALTER TABLE `assistant_support_logs`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_support_appointment` (`appointment_id`),
+  ADD KEY `idx_support_assistant` (`assistant_id`),
+  ADD KEY `idx_support_created_at` (`created_at`);
 
 --
 -- Indexes for table `auth_group`
@@ -471,6 +691,30 @@ ALTER TABLE `django_session`
   ADD KEY `django_session_expire_date_a5c62663` (`expire_date`);
 
 --
+-- Indexes for table `doctor_profiles`
+--
+ALTER TABLE `doctor_profiles`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_doctor_profiles_doctor` (`doctor_id`);
+
+--
+-- Indexes for table `doctor_reviews`
+--
+ALTER TABLE `doctor_reviews`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_doctor_reviews_appointment` (`appointment_id`),
+  ADD KEY `idx_doctor_reviews_doctor` (`doctor_id`),
+  ADD KEY `idx_doctor_reviews_patient` (`patient_id`);
+
+--
+-- Indexes for table `doctor_services`
+--
+ALTER TABLE `doctor_services`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_doctor_service` (`doctor_id`,`service_id`),
+  ADD KEY `idx_doctor_services_service` (`service_id`);
+
+--
 -- Indexes for table `medical_records`
 --
 ALTER TABLE `medical_records`
@@ -486,6 +730,13 @@ ALTER TABLE `patients`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `patient_code` (`patient_code`),
   ADD UNIQUE KEY `user_id` (`user_id`);
+
+--
+-- Indexes for table `patient_otp_codes`
+--
+ALTER TABLE `patient_otp_codes`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_patient_otp_user_purpose` (`user_id`,`purpose`,`expires_at`);
 
 --
 -- Indexes for table `reviews`
@@ -532,7 +783,25 @@ ALTER TABLE `users_user_permissions`
 -- AUTO_INCREMENT for table `appointments`
 --
 ALTER TABLE `appointments`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+
+--
+-- AUTO_INCREMENT for table `assistant_appointment_assignments`
+--
+ALTER TABLE `assistant_appointment_assignments`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
+-- AUTO_INCREMENT for table `assistant_preparation_tasks`
+--
+ALTER TABLE `assistant_preparation_tasks`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
+-- AUTO_INCREMENT for table `assistant_support_logs`
+--
+ALTER TABLE `assistant_support_logs`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `auth_group`
@@ -571,16 +840,40 @@ ALTER TABLE `django_migrations`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=26;
 
 --
+-- AUTO_INCREMENT for table `doctor_profiles`
+--
+ALTER TABLE `doctor_profiles`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
+-- AUTO_INCREMENT for table `doctor_reviews`
+--
+ALTER TABLE `doctor_reviews`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
+-- AUTO_INCREMENT for table `doctor_services`
+--
+ALTER TABLE `doctor_services`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
 -- AUTO_INCREMENT for table `medical_records`
 --
 ALTER TABLE `medical_records`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT for table `patients`
 --
 ALTER TABLE `patients`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
+-- AUTO_INCREMENT for table `patient_otp_codes`
+--
+ALTER TABLE `patient_otp_codes`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT for table `reviews`
@@ -598,7 +891,7 @@ ALTER TABLE `services`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT for table `users_groups`
@@ -624,6 +917,20 @@ ALTER TABLE `appointments`
   ADD CONSTRAINT `appointments_patient_id_b2db55d3_fk_patients_id` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 
 --
+-- Constraints for table `assistant_appointment_assignments`
+--
+ALTER TABLE `assistant_appointment_assignments`
+  ADD CONSTRAINT `fk_assignment_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
+  ADD CONSTRAINT `fk_assignment_assistant` FOREIGN KEY (`assistant_id`) REFERENCES `users` (`id`);
+
+--
+-- Constraints for table `assistant_preparation_tasks`
+--
+ALTER TABLE `assistant_preparation_tasks`
+  ADD CONSTRAINT `fk_task_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
+  ADD CONSTRAINT `fk_task_assistant` FOREIGN KEY (`assistant_id`) REFERENCES `users` (`id`);
+
+--
 -- Constraints for table `auth_group_permissions`
 --
 ALTER TABLE `auth_group_permissions`
@@ -644,6 +951,27 @@ ALTER TABLE `django_admin_log`
   ADD CONSTRAINT `django_admin_log_user_id_c564eba6_fk_users_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
 --
+-- Constraints for table `doctor_profiles`
+--
+ALTER TABLE `doctor_profiles`
+  ADD CONSTRAINT `fk_doctor_profiles_user` FOREIGN KEY (`doctor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `doctor_reviews`
+--
+ALTER TABLE `doctor_reviews`
+  ADD CONSTRAINT `fk_doctor_reviews_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_doctor_reviews_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_doctor_reviews_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `doctor_services`
+--
+ALTER TABLE `doctor_services`
+  ADD CONSTRAINT `fk_doctor_services_service` FOREIGN KEY (`service_id`) REFERENCES `services` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_doctor_services_user` FOREIGN KEY (`doctor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
 -- Constraints for table `medical_records`
 --
 ALTER TABLE `medical_records`
@@ -656,6 +984,12 @@ ALTER TABLE `medical_records`
 --
 ALTER TABLE `patients`
   ADD CONSTRAINT `patients_user_id_11c42fa7_fk_users_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
+
+--
+-- Constraints for table `patient_otp_codes`
+--
+ALTER TABLE `patient_otp_codes`
+  ADD CONSTRAINT `fk_patient_otp_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `reviews`
