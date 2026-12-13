@@ -1,3 +1,4 @@
+
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -28,6 +29,8 @@ from client.views.patient.pages.booking_page import BookingPage
 from client.views.patient.pages.history_page import HistoryPage
 from client.views.patient.pages.account_page import AccountPage
 from client.views.patient.pages.reviews_page import ReviewsPage
+from client.views.patient.pages.doctor_reviews_page import DoctorReviewsPage
+from client.views.patient.pages.benefits_page import BenefitsPage
 
 
 # ==========================================================
@@ -92,7 +95,6 @@ from client.controllers.patient.review_controller import ReviewController
 
 class PatientMainWindow(QMainWindow):
 
-    # Signal báo đăng xuất về PatientLoginWindow
     logout_requested = Signal()
 
     def __init__(
@@ -102,29 +104,17 @@ class PatientMainWindow(QMainWindow):
     ):
         super().__init__()
 
-        # ==================================================
-        # DỮ LIỆU CHUNG
-        # ==================================================
-
         self.socket_service = socket_service
         self.user_data = user_data or {}
 
         self.selected_doctor = None
-        # Đánh dấu điều hướng đặt lịch xuất phát từ nút Đặt lịch ở trang bác sĩ/dịch vụ.
         self._booking_navigation_context = False
-
-        # ==================================================
-        # CẤU HÌNH WINDOW
-        # ==================================================
 
         self.setWindowTitle(
             "Dental Care - Cổng thông tin bệnh nhân"
         )
 
-        self.setMinimumSize(
-            1200,
-            750
-        )
+        self.setMinimumSize(1200, 750)
 
         self.setup_ui()
 
@@ -134,58 +124,32 @@ class PatientMainWindow(QMainWindow):
 
     def setup_ui(self):
 
-        # ==================================================
-        # CENTRAL WIDGET
-        # ==================================================
-
         central_widget = QWidget()
+        self.setCentralWidget(central_widget)
 
-        self.setCentralWidget(
-            central_widget
-        )
-
-        root_layout = QHBoxLayout(
-            central_widget
-        )
-
-        root_layout.setContentsMargins(
-            0, 0, 0, 0
-        )
-
-        root_layout.setSpacing(
-            0
-        )
+        root_layout = QHBoxLayout(central_widget)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
 
         # ==================================================
-        # 1. SIDEBAR
+        # SIDEBAR
         # ==================================================
 
         self.sidebar = PatientSidebar()
-
-        root_layout.addWidget(
-            self.sidebar
-        )
+        root_layout.addWidget(self.sidebar)
 
         # ==================================================
-        # 2. KHU VỰC BÊN PHẢI
+        # KHU VỰC BÊN PHẢI
         # ==================================================
 
         right_widget = QWidget()
 
-        right_layout = QVBoxLayout(
-            right_widget
-        )
-
-        right_layout.setContentsMargins(
-            0, 0, 0, 0
-        )
-
-        right_layout.setSpacing(
-            0
-        )
+        right_layout = QVBoxLayout(right_widget)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(0)
 
         # ==================================================
-        # 3. HEADER
+        # HEADER
         # ==================================================
 
         user_name = (
@@ -194,29 +158,21 @@ class PatientMainWindow(QMainWindow):
             or "Bệnh nhân"
         )
 
-        self.header = PatientHeader(
-            user_name
-        )
-
-        right_layout.addWidget(
-            self.header
-        )
+        self.header = PatientHeader(user_name)
+        right_layout.addWidget(self.header)
 
         # ==================================================
-        # 4. STACKED WIDGET
+        # STACKED WIDGET
         # ==================================================
 
         self.stack = QStackedWidget()
-
         self.pages = {}
 
         # ==================================================
-        # 5. TRANG CHỦ - HOME MVC
+        # TRANG CHỦ
         # ==================================================
 
-        self.home_model = HomeModel(
-            self.socket_service
-        )
+        self.home_model = HomeModel(self.socket_service)
 
         self.home_controller = HomeController(
             self.home_model
@@ -242,7 +198,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 6. TRANG DỊCH VỤ - SERVICES MVC
+        # TRANG DỊCH VỤ
         # ==================================================
 
         self.service_model = ServiceModel(
@@ -257,7 +213,6 @@ class PatientMainWindow(QMainWindow):
             service_controller=self.service_controller
         )
 
-        # Chọn dịch vụ -> mở form đặt lịch với dịch vụ đã chọn.
         self.services_page.booking_requested.connect(
             self.select_service_for_booking
         )
@@ -269,7 +224,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 7. TRANG BÁC SĨ - DOCTORS MVC
+        # TRANG BÁC SĨ
         # ==================================================
 
         self.doctor_model = DoctorModel(
@@ -288,6 +243,10 @@ class PatientMainWindow(QMainWindow):
             self.select_doctor_for_booking
         )
 
+        self.doctors_page.doctor_review_requested.connect(
+            self.open_doctor_reviews
+        )
+
         self.register_page(
             "doctors",
             self.doctors_page,
@@ -295,7 +254,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 8. TRANG ĐẶT LỊCH - APPOINTMENT MVC
+        # TRANG ĐẶT LỊCH
         # ==================================================
 
         self.appointment_model = AppointmentModel(
@@ -317,7 +276,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 9. TRANG LỊCH SỬ KHÁM - HISTORY MVC
+        # TRANG LỊCH SỬ KHÁM
         # ==================================================
 
         self.history_model = HistoryModel(
@@ -339,7 +298,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 10. TRANG TÀI KHOẢN - PATIENT MVC
+        # TRANG TÀI KHOẢN
         # ==================================================
 
         self.patient_model = PatientModel(
@@ -362,7 +321,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 11. TRANG ĐÁNH GIÁ - REVIEWS MVC
+        # TRANG ĐÁNH GIÁ DỊCH VỤ
         # ==================================================
 
         self.review_model = ReviewModel(
@@ -384,37 +343,46 @@ class PatientMainWindow(QMainWindow):
         )
 
         # ==================================================
-        # 12. HOÀN THIỆN LAYOUT
+        # TRANG ĐÁNH GIÁ BÁC SĨ
         # ==================================================
 
-        right_layout.addWidget(
-            self.stack
+        self.doctor_reviews_page = DoctorReviewsPage(
+            review_controller=self.review_controller
         )
 
-        root_layout.addWidget(
-            right_widget
+        self.register_page(
+            "doctor_reviews",
+            self.doctor_reviews_page,
+            "Đánh giá bác sĩ"
         )
+
+        self.benefits_page = BenefitsPage(self.socket_service)
+        self.register_page("benefits", self.benefits_page, "Thông báo & quyền lợi")
 
         # ==================================================
-        # 13. KẾT NỐI SIDEBAR
+        # HOÀN THIỆN LAYOUT
+        # ==================================================
+
+        right_layout.addWidget(self.stack)
+        root_layout.addWidget(right_widget)
+
+        # ==================================================
+        # KẾT NỐI SIDEBAR
         # ==================================================
 
         self.sidebar.page_changed.connect(
             self.navigate_to
         )
 
-        # Kết nối nút đăng xuất
         self.sidebar.logout_requested.connect(
             self.logout
         )
 
         # ==================================================
-        # 14. TRANG MẶC ĐỊNH
+        # TRANG MẶC ĐỊNH
         # ==================================================
 
-        self.navigate_to(
-            "home"
-        )
+        self.navigate_to("home")
 
     # ======================================================
     # ĐĂNG KÝ TRANG
@@ -432,37 +400,31 @@ class PatientMainWindow(QMainWindow):
             "title": title
         }
 
-        self.stack.addWidget(
-            page
-        )
+        self.stack.addWidget(page)
 
     # ======================================================
     # CHUYỂN TRANG
     # ======================================================
 
-    def navigate_to(
-        self,
-        page_id
-    ):
+    def navigate_to(self, page_id):
 
         if page_id not in self.pages:
             return
 
-        page_info = self.pages[
-            page_id
-        ]
+        page_info = self.pages[page_id]
 
-        # HIỂN THỊ TRANG
         self.stack.setCurrentWidget(
             page_info["widget"]
         )
 
-        # CẬP NHẬT HEADER
         self.header.set_title(
             page_info["title"]
         )
 
-        # LOAD DỮ LIỆU
+        # ==================================================
+        # LOAD DỮ LIỆU THEO TỪNG TRANG
+        # ==================================================
+
         if page_id == "home":
 
             self.home_page.load_statistics()
@@ -477,11 +439,11 @@ class PatientMainWindow(QMainWindow):
 
         elif page_id == "booking":
 
-            # Nếu người dùng mở trực tiếp từ menu/sidebar/home, bỏ lựa chọn bị khóa
-            # của lần đặt lịch trước. Nếu đi từ trang bác sĩ/dịch vụ thì giữ ngữ cảnh.
             if not self._booking_navigation_context:
                 self.booking_page.clear_selection_context()
+
             self._booking_navigation_context = False
+
             self.booking_page.load_data()
 
         elif page_id == "history":
@@ -497,23 +459,30 @@ class PatientMainWindow(QMainWindow):
             self.reviews_page.load_services()
             self.reviews_page.load_reviews()
 
+        elif page_id == "doctor_reviews":
+
+            self.doctor_reviews_page.load_data()
+
+        elif page_id == "benefits":
+            self.benefits_page.load_data()
+
     # ======================================================
-    # CHỌN DỊCH VỤ TỪ TRANG DỊCH VỤ ĐỂ ĐẶT LỊCH
+    # CHỌN DỊCH VỤ ĐỂ ĐẶT LỊCH
     # ======================================================
 
     def select_service_for_booking(self, service):
+
         self.booking_page.set_selected_service(service)
+
         self._booking_navigation_context = True
+
         self.navigate_to("booking")
 
     # ======================================================
     # CHỌN BÁC SĨ ĐỂ ĐẶT LỊCH
     # ======================================================
 
-    def select_doctor_for_booking(
-        self,
-        doctor
-    ):
+    def select_doctor_for_booking(self, doctor):
 
         self.selected_doctor = doctor
 
@@ -522,9 +491,19 @@ class PatientMainWindow(QMainWindow):
         )
 
         self._booking_navigation_context = True
-        self.navigate_to(
-            "booking"
-        )
+
+        self.navigate_to("booking")
+
+    # ======================================================
+    # MỞ TRANG ĐÁNH GIÁ BÁC SĨ
+    # ======================================================
+
+    def open_doctor_reviews(self, doctor=None):
+
+        # Trang đánh giá tự tải các lịch khám đủ điều kiện.
+        # Không gọi set_doctor() vì trang không sử dụng hàm này.
+
+        self.navigate_to("doctor_reviews")
 
     # ======================================================
     # ĐĂNG XUẤT
@@ -532,5 +511,4 @@ class PatientMainWindow(QMainWindow):
 
     def logout(self):
 
-        # Gửi signal về PatientLoginWindow
         self.logout_requested.emit()

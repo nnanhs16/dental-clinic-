@@ -45,6 +45,7 @@ class BookingPage(QWidget):
         self._service_is_locked = False
         self._selection_source = "direct"
         self._updating_combos = False
+        self.busy_slots = []
 
         # ==========================================
         # STYLE
@@ -128,6 +129,7 @@ class BookingPage(QWidget):
         self.setup_ui()
         self.doctor_combo.currentIndexChanged.connect(self._on_doctor_changed)
         self.service_combo.currentIndexChanged.connect(self._on_service_changed)
+        self.date_edit.dateChanged.connect(self.load_busy_slots)
 
     # =====================================================
     # VIEW - GIAO DIỆN
@@ -332,6 +334,11 @@ class BookingPage(QWidget):
             self.status_label
         )
 
+        self.busy_label = QLabel("Chọn bác sĩ để xem các khung giờ đã có lịch.")
+        self.busy_label.setWordWrap(True)
+        self.busy_label.setStyleSheet("color: #B45309; font-size: 12px; background: #FFFBEB; padding: 9px; border-radius: 6px;")
+        card_layout.addWidget(self.busy_label)
+
         # =====================================
         # CÁC NÚT
         # =====================================
@@ -473,6 +480,7 @@ class BookingPage(QWidget):
                 self.selected_service = None
             self.display_services(matched, preserve_selection=True)
             self.status_label.setText(f"Bác sĩ này có {len(matched)} dịch vụ phù hợp.")
+            self.load_busy_slots()
         else:
             self.selected_service = None
             self.display_services(self.all_services)
@@ -578,6 +586,62 @@ class BookingPage(QWidget):
             self.display_doctors(self.all_doctors)
             self.display_services(self.all_services)
         self.status_label.setText("Chọn bác sĩ hoặc dịch vụ để lọc danh sách phù hợp.")
+
+    def load_busy_slots(self, *_args):
+        """Hiển thị các khoảng giờ bác sĩ đã có lịch trong ngày đang chọn."""
+        doctor_id = (
+            self._doctor_id(self.selected_doctor)
+            if self._doctor_is_locked and self.selected_doctor
+            else self.doctor_combo.currentData()
+        )
+        if not doctor_id or not hasattr(self.appointment_controller, "get_doctor_busy_slots"):
+            self.busy_slots = []
+            if hasattr(self, "busy_label"):
+                self.busy_label.setText("Chọn bác sĩ để xem các khung giờ đã có lịch.")
+            return
+
+        selected_date = self.date_edit.date().toString("yyyy-MM-dd")
+        result = self.appointment_controller.get_doctor_busy_slots(doctor_id, selected_date)
+        if not result.get("success"):
+            self.busy_slots = []
+            self.busy_label.setText("Không thể tải lịch bận: " + result.get("message", "Lỗi không xác định."))
+            return
+
+        data = result.get("data") or []
+        if isinstance(data, dict):
+            data = data.get("results", [])
+        self.busy_slots = data if isinstance(data, list) else []
+        if not self.busy_slots:
+            self.busy_label.setText("Ngày này bác sĩ chưa có lịch PENDING/CONFIRMED.")
+            return
+
+        lines = []
+        for slot in self.busy_slots:
+            try:
+                start = datetime.fromisoformat(str(slot.get("start")))
+                end = datetime.fromisoformat(str(slot.get("end")))
+                lines.append(f"{start:%H:%M}–{end:%H:%M}")
+            except (TypeError, ValueError):
+                continue
+        self.busy_label.setText(
+            "Khung giờ đã có lịch: " + (", ".join(lines) if lines else "Không đọc được dữ liệu giờ.")
+        )
+
+    def _selected_time_conflicts(self, appointment_date):
+        """Kiểm tra thời điểm người dùng chọn có giao với lịch bận hay không."""
+        for slot in self.busy_slots:
+            try:
+                start = datetime.fromisoformat(str(slot.get("start")))
+                end = datetime.fromisoformat(str(slot.get("end")))
+                if start.tzinfo is not None:
+                    start = start.replace(tzinfo=None)
+                if end.tzinfo is not None:
+                    end = end.replace(tzinfo=None)
+                if start <= appointment_date.replace(tzinfo=None) < end:
+                    return True, f"Bác sĩ đã có lịch từ {start:%H:%M} đến {end:%H:%M}. Vui lòng chọn giờ khác."
+            except (TypeError, ValueError):
+                continue
+        return False, ""
 
     # =====================================================
     # VIEW -> CONTROLLER
@@ -695,6 +759,8 @@ class BookingPage(QWidget):
                     self.status_label.setText(
                         f"Đã tải {len(self.doctors)} bác sĩ và {len(self.services)} dịch vụ."
                     )
+
+            self.load_busy_slots()
 
         except Exception as error:
 
@@ -816,6 +882,11 @@ class BookingPage(QWidget):
 
             return
 
+        has_conflict, conflict_message = self._selected_time_conflicts(appointment_date.replace(tzinfo=None))
+        if has_conflict:
+            QMessageBox.warning(self, "Khung giờ đã được đặt", conflict_message)
+            return
+
         # =====================================
         # TRẠNG THÁI GỬI
         # =====================================
@@ -852,6 +923,7 @@ class BookingPage(QWidget):
                 )
 
                 self.reason_input.clear()
+                self.load_busy_slots()
 
                 self.status_label.setText(
                     "Đặt lịch thành công. "

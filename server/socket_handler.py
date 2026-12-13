@@ -4,10 +4,12 @@ import hashlib
 import hmac
 import secrets
 import threading
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 from server.database import get_connection
+from server.patient_features import issue_otp, verify_otp, refresh_reminders, tier_for_points
 
 
 def _ok(data=None, message="Thao tác thành công."):
@@ -53,7 +55,7 @@ def _patient_for_user(cursor, user_id):
 
 def _profile(cursor, user_id):
     cursor.execute(
-        "SELECT u.id, u.username, u.email, u.phone_number, u.role, "
+        "SELECT u.id, u.username, u.email, u.phone_number, u.role, u.email_verified, u.phone_verified, "
         "p.id AS patient_id, p.patient_code, p.full_name, p.date_of_birth, "
         "p.gender, p.address, p.occupation "
         "FROM users u JOIN patients p ON p.user_id=u.id WHERE u.id=%s",
@@ -63,7 +65,7 @@ def _profile(cursor, user_id):
     if not row:
         return None
     return {k: row.get(k) for k in (
-        "id", "username", "email", "phone_number", "role", "patient_id",
+        "id", "username", "email", "phone_number", "role", "email_verified", "phone_verified", "patient_id",
         "patient_code", "full_name", "date_of_birth", "gender", "address", "occupation"
     )}
 
@@ -121,15 +123,22 @@ def _require_assistant(cursor, user_id):
     return user
 
 def _as_mysql_datetime(value):
+    """Chuyển ISO datetime từ Client về giờ Việt Nam trước khi lưu MySQL DATETIME."""
     if not value:
         raise ValueError("Thiếu ngày giờ.")
-    value = str(value).replace("T", " ")
-    # MySQL DATETIME không lưu timezone offset; giữ giờ được chọn trên giao diện.
-    if "+" in value:
-        value = value.split("+", 1)[0]
-    if value.endswith("Z"):
-        value = value[:-1]
-    return datetime.fromisoformat(value).strftime("%Y-%m-%d %H:%M:%S")
+    raw = str(value).strip().replace("Z", "+00:00")
+    parsed = datetime.fromisoformat(raw)
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).replace(tzinfo=None)
+    return parsed
+
+
+def _validate_future_appointment(value):
+    appointment_dt = _as_mysql_datetime(value)
+    now_vn = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).replace(tzinfo=None)
+    if appointment_dt <= now_vn:
+        raise ValueError("Không thể đặt hoặc đổi lịch vào thời gian đã qua.")
+    return appointment_dt
 
 
 class SocketRequestHandler:
@@ -149,7 +158,7 @@ class SocketRequestHandler:
         action = str(packet.get("action", "")).strip()
         data = packet.get("data") or {}
         # User ID không lấy trực tiếp từ gói tin để tránh Client giả mạo ID.
-        public_actions = {"login", "register", "doctors", "services"}
+        public_actions = {"login", "register", "doctors", "services", "doctor_reviews", "forgot_password_request", "forgot_password_reset"}
         session_token = packet.get("session_token")
         user_id = None if action in public_actions else self._resolve_session(session_token)
         if action not in public_actions and not user_id:
@@ -186,9 +195,63 @@ class SocketRequestHandler:
             return _ok(None, "Đã đăng xuất khỏi Socket Server.")
         if action == "register":
             return self._register(cursor, connection, data)
+        if action == "forgot_password_request":
+            identity = str(data.get("identity", data.get("username_or_email", ""))).strip()
+            channel = str(data.get("channel", "EMAIL")).upper()
+            if not identity:
+                return _fail("Vui lòng nhập tên đăng nhập, email hoặc số điện thoại.")
+            if channel not in ("EMAIL", "SMS"):
+                return _fail("Phương thức nhận OTP không hợp lệ.")
+
+            cursor.execute(
+                "SELECT id,email,phone_number FROM users "
+                "WHERE (username=%s OR email=%s OR phone_number=%s) "
+                "AND role='PATIENT' AND is_active=1 LIMIT 1",
+                (identity, identity, identity),
+            )
+            user = cursor.fetchone()
+            destination = None
+            if user:
+                destination = user.get("email") if channel == "EMAIL" else user.get("phone_number")
+            if not user or not destination:
+                # Thông báo chung, không tiết lộ tài khoản có tồn tại hay không.
+                return _ok(
+                    None,
+                    "Nếu tài khoản hợp lệ có thông tin liên hệ tương ứng, mã OTP sẽ được gửi.",
+                )
+
+            sent, message = issue_otp(
+                cursor, user["id"], channel, "RESET_PASSWORD", destination
+            )
+            return _ok(None, message) if sent else _fail(message)
+
+        if action == "forgot_password_reset":
+            identity = str(data.get("identity", data.get("username_or_email", ""))).strip()
+            channel = str(data.get("channel", "EMAIL")).upper()
+            code = str(data.get("otp", "")).strip()
+            password = str(data.get("new_password", ""))
+            if channel not in ("EMAIL", "SMS"):
+                return _fail("Phương thức nhận OTP không hợp lệ.")
+            if len(password) < 8:
+                return _fail("Mật khẩu mới phải có ít nhất 8 ký tự.")
+            cursor.execute(
+                "SELECT id FROM users "
+                "WHERE (username=%s OR email=%s OR phone_number=%s) "
+                "AND role='PATIENT' AND is_active=1 LIMIT 1",
+                (identity, identity, identity),
+            )
+            user = cursor.fetchone()
+            if not user or not verify_otp(
+                cursor, user["id"], "RESET_PASSWORD", code, channel=channel
+            ):
+                return _fail("OTP không đúng, không khớp phương thức nhận hoặc đã hết hạn.")
+            cursor.execute(
+                "UPDATE users SET password=%s,updated_at=NOW(6) WHERE id=%s",
+                (_hash_password(password), user["id"]),
+            )
+            return _ok(None, "Đặt lại mật khẩu thành công. Hãy đăng nhập lại.")
         if action == "doctors":
-            # Tra ve thong tin bac si kem danh sach dich vu duoc gan.
-            # Moi dich vu co ca id va name de Client loc va gui len khi dat lich.
+            # Lay thong tin bac si, chuyen mon va cac dich vu duoc phan cong.
             cursor.execute(
                 """
                 SELECT
@@ -203,10 +266,10 @@ class SocketRequestHandler:
                     dp.experience_years,
                     dp.bio,
                     GROUP_CONCAT(
-                        DISTINCT CONCAT(s.id, ':::', s.name)
+                        DISTINCT s.name
                         ORDER BY s.id
-                        SEPARATOR '~~~'
-                    ) AS service_pairs
+                        SEPARATOR '|||'
+                    ) AS service_names
                 FROM users AS u
                 LEFT JOIN doctor_profiles AS dp
                     ON dp.doctor_id = u.id
@@ -243,46 +306,35 @@ class SocketRequestHandler:
                     ) if part
                 ).strip()
 
-                services = []
-                raw_pairs = row.get("service_pairs") or ""
-                for item in raw_pairs.split("~~~"):
-                    if not item or ":::" not in item:
-                        continue
-                    service_id, service_name = item.split(":::", 1)
-                    try:
-                        service_id = int(service_id)
-                    except (TypeError, ValueError):
-                        continue
-                    services.append({
-                        "id": service_id,
-                        "service_id": service_id,
-                        "name": service_name.strip(),
-                        "service_name": service_name.strip(),
-                    })
+                raw_services = row.get("service_names") or ""
+                services = [
+                    service.strip()
+                    for service in raw_services.split("|||")
+                    if service.strip()
+                ]
 
                 specialty = row.get("specialty") or ""
-                service_names = [item["name"] for item in services]
-                service_ids = [item["id"] for item in services]
 
                 doctors.append({
                     "id": row["id"],
                     "user_id": row["id"],
-                    "doctor_id": row["id"],
                     "username": row.get("username"),
                     "full_name": full_name or row.get("username", ""),
                     "email": row.get("email"),
                     "phone_number": row.get("phone_number"),
+
+                    # Cac ten field pho bien de Client co the doc duoc.
                     "specialty": specialty,
                     "specialization": specialty,
                     "speciality": specialty,
                     "qualification": row.get("qualification"),
                     "experience_years": row.get("experience_years"),
                     "bio": row.get("bio"),
+
+                    # Danh sach dich vu va chuoi hien thi.
                     "services": services,
-                    "service_list": services,
-                    "service_names": service_names,
-                    "service_ids": service_ids,
-                    "services_text": ", ".join(service_names),
+                    "service_names": services,
+                    "services_text": ", ".join(services),
                 })
 
             return _ok(
@@ -323,9 +375,51 @@ class SocketRequestHandler:
                 (full_name, data.get("date_of_birth") or None, data.get("gender", patient.get("gender", "")),
                  data.get("address", patient.get("address", "")), data.get("occupation", patient.get("occupation", "")), patient["id"]),
             )
-            cursor.execute("UPDATE users SET email=%s,phone_number=%s,updated_at=NOW(6) WHERE id=%s",
-                           (data.get("email", ""), data.get("phone_number", ""), user_id))
+            new_email = str(data.get("email", "")).strip()
+            new_phone = str(data.get("phone_number", "")).strip()
+            cursor.execute("UPDATE users SET email=%s,phone_number=%s,"
+                           "email_verified=IF(email<>%s,0,email_verified),"
+                           "phone_verified=IF(COALESCE(phone_number,'')<>%s,0,phone_verified),"
+                           "updated_at=NOW(6) WHERE id=%s",
+                           (new_email, new_phone, new_email, new_phone, user_id))
             return _ok(_profile(cursor, user_id), "Cập nhật hồ sơ thành công.")
+        if action == "send_patient_otp":
+            _require_patient(cursor, user_id)
+            channel = str(data.get("channel", "EMAIL")).upper()
+            cursor.execute("SELECT email,phone_number FROM users WHERE id=%s", (user_id,))
+            contact = cursor.fetchone() or {}
+            purpose = "VERIFY_EMAIL" if channel == "EMAIL" else "VERIFY_PHONE"
+            destination = contact.get("email") if channel == "EMAIL" else contact.get("phone_number")
+            sent, message = issue_otp(cursor, user_id, channel, purpose, destination)
+            return _ok(None, message) if sent else _fail(message)
+        if action == "verify_patient_otp":
+            _require_patient(cursor, user_id)
+            channel = str(data.get("channel", "EMAIL")).upper()
+            purpose = "VERIFY_EMAIL" if channel == "EMAIL" else "VERIFY_PHONE"
+            if channel not in ("EMAIL", "SMS") or not verify_otp(cursor, user_id, purpose, data.get("otp", "")):
+                return _fail("OTP không đúng, đã hết hạn hoặc đã được sử dụng.")
+            column = "email_verified" if channel == "EMAIL" else "phone_verified"
+            cursor.execute(f"UPDATE users SET {column}=1,updated_at=NOW(6) WHERE id=%s", (user_id,))
+            return _ok(None, "Xác minh thành công.")
+        if action == "patient_notifications":
+            patient = _require_patient(cursor, user_id)
+            refresh_reminders(cursor, patient["id"])
+            cursor.execute("SELECT id,title,content,is_read,created_at FROM patient_notifications WHERE patient_id=%s ORDER BY created_at DESC LIMIT 100", (patient["id"],))
+            return _ok(cursor.fetchall(), "Đã tải thông báo.")
+        if action == "mark_patient_notification_read":
+            patient = _require_patient(cursor, user_id)
+            cursor.execute("UPDATE patient_notifications SET is_read=1 WHERE id=%s AND patient_id=%s", (data.get("notification_id"), patient["id"]))
+            return _ok(None, "Đã đánh dấu đã đọc.")
+        if action == "patient_loyalty":
+            patient = _require_patient(cursor, user_id)
+            cursor.execute("INSERT IGNORE INTO patient_loyalty_accounts(patient_id,points,tier) VALUES(%s,0,'DONG')", (patient["id"],))
+            cursor.execute("SELECT points,tier FROM patient_loyalty_accounts WHERE patient_id=%s", (patient["id"],))
+            account = cursor.fetchone() or {"points": 0, "tier": "DONG"}
+            cursor.execute("SELECT amount,points,description,created_at FROM patient_loyalty_transactions WHERE patient_id=%s ORDER BY created_at DESC LIMIT 50", (patient["id"],))
+            account["transactions"] = cursor.fetchall()
+            account["next_tier_points"] = 500 if account["points"] < 500 else (1000 if account["points"] < 1000 else None)
+            return _ok(account, "Đã tải điểm tích lũy và hạng thành viên.")
+
         # ======================================================
         # DOCTOR ACTIONS - dùng user_id lấy từ session Socket
         # ======================================================
@@ -456,6 +550,23 @@ class SocketRequestHandler:
                 "WHERE id=%s AND doctor_id=%s",
                 (new_status, appointment_id, user_id),
             )
+            cursor.execute("SELECT patient_id,service_name FROM appointments WHERE id=%s", (appointment_id,))
+            appt = cursor.fetchone()
+            status_labels = {"CONFIRMED": "đã được xác nhận", "COMPLETED": "đã hoàn thành", "CANCELLED": "đã bị hủy"}
+            status_text = status_labels.get(new_status, new_status)
+            cursor.execute("INSERT IGNORE INTO patient_notifications(patient_id,notification_key,title,content,created_at) VALUES(%s,%s,%s,%s,NOW())", (appt["patient_id"], f"STATUS-{appointment_id}-{new_status}", "Cập nhật lịch khám", f"Lịch {appt['service_name']} của bạn {status_text}."))
+            if new_status == "COMPLETED":
+                cursor.execute("SELECT p.id,price FROM patients p JOIN appointments a ON a.patient_id=p.id JOIN services s ON s.name=a.service_name WHERE a.id=%s LIMIT 1", (appointment_id,))
+                price_row = cursor.fetchone()
+                amount = int(price_row.get("price") or 0) if price_row else 0
+                earned = amount // 10000
+                cursor.execute("INSERT IGNORE INTO patient_loyalty_accounts(patient_id,points,tier) VALUES(%s,0,'DONG')", (appt["patient_id"],))
+                cursor.execute("INSERT IGNORE INTO patient_loyalty_transactions(patient_id,appointment_id,amount,points,description,created_at) VALUES(%s,%s,%s,%s,%s,NOW())", (appt["patient_id"], appointment_id, amount, earned, "Tích điểm sau khi hoàn thành lịch khám"))
+                if cursor.rowcount:
+                    cursor.execute("UPDATE patient_loyalty_accounts SET points=points+%s WHERE patient_id=%s", (earned, appt["patient_id"]))
+                    cursor.execute("SELECT points FROM patient_loyalty_accounts WHERE patient_id=%s", (appt["patient_id"],))
+                    points_row = cursor.fetchone()
+                    cursor.execute("UPDATE patient_loyalty_accounts SET tier=%s WHERE patient_id=%s", (tier_for_points(int(points_row["points"])), appt["patient_id"]))
             return _ok(None, "Đã cập nhật trạng thái lịch hẹn.")
 
         if action == "doctor_medical_records":
@@ -686,6 +797,38 @@ class SocketRequestHandler:
                 "Đã lưu ghi nhận hỗ trợ bác sĩ thành công."
             )
 
+        if action == "doctor_busy_slots":
+            _require_patient(cursor, user_id)
+            doctor_id = data.get("doctor_id")
+            selected_date = data.get("date")
+            if not doctor_id or not selected_date:
+                return _fail("Thiếu bác sĩ hoặc ngày cần kiểm tra.")
+            try:
+                day_value = date.fromisoformat(str(selected_date)[:10])
+            except ValueError:
+                return _fail("Ngày kiểm tra không hợp lệ.")
+            cursor.execute(
+                "SELECT a.id,a.appointment_datetime,a.service_name,"
+                "COALESCE(s.duration,30) AS duration "
+                "FROM appointments a LEFT JOIN services s ON s.name=a.service_name "
+                "WHERE a.doctor_id=%s AND DATE(a.appointment_datetime)=%s "
+                "AND UPPER(a.status) IN ('PENDING','CONFIRMED') "
+                "ORDER BY a.appointment_datetime",
+                (doctor_id, day_value),
+            )
+            busy = []
+            for row in cursor.fetchall():
+                start_value = row["appointment_datetime"]
+                duration_value = max(int(row.get("duration") or 30), 1)
+                busy.append({
+                    "appointment_id": row["id"],
+                    "start": start_value.isoformat(sep=" "),
+                    "end": (start_value + timedelta(minutes=duration_value)).isoformat(sep=" "),
+                    "service_name": row.get("service_name"),
+                    "duration": duration_value,
+                })
+            return _ok(busy, "Đã tải các khung giờ bác sĩ đang bận.")
+
         if action == "appointments":
             patient = _require_patient(cursor, user_id)
             cursor.execute(
@@ -697,145 +840,140 @@ class SocketRequestHandler:
             return _ok(cursor.fetchall(), "Đã tải lịch hẹn.")
         if action == "create_appointment":
             patient = _require_patient(cursor, user_id)
-
-            doctor_id = data.get("doctor_id") or data.get("doctor")
-            service_id = data.get("service_id") or data.get("service")
+            doctor_id = data.get("doctor") or data.get("doctor_id")
+            service_id = data.get("service_id")
             service_name = str(data.get("service_name", "")).strip()
             reason = str(data.get("reason", "")).strip()
-            appointment_datetime = _as_mysql_datetime(
-                data.get("appointment_datetime")
-            )
+            appointment_dt = _validate_future_appointment(data.get("appointment_datetime"))
 
-            if not doctor_id or (not service_id and not service_name) or not reason:
-                return _fail(
-                    "Vui lòng chọn bác sĩ, dịch vụ và nhập lý do khám."
-                )
+            if not doctor_id or not service_name or not reason:
+                return _fail("Vui lòng chọn bác sĩ, dịch vụ và nhập lý do khám.")
+            if len(reason) > 1000:
+                return _fail("Lý do khám không được vượt quá 1000 ký tự.")
 
-            try:
-                doctor_id = int(doctor_id)
-            except (TypeError, ValueError):
-                return _fail("Mã bác sĩ không hợp lệ.")
-
+            # Khóa dòng bác sĩ để các yêu cầu đặt lịch đồng thời được kiểm tra tuần tự.
             cursor.execute(
-                """
-                SELECT id
-                FROM users
-                WHERE id = %s
-                  AND role = 'DOCTOR'
-                  AND is_active = 1
-                """,
-                (doctor_id,)
+                "SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1 FOR UPDATE",
+                (doctor_id,),
             )
             if not cursor.fetchone():
                 return _fail("Bác sĩ không tồn tại hoặc không hoạt động.")
 
-            # Bat buoc dich vu phai duoc gan cho bac si trong doctor_services.
+            # Dịch vụ phải đang hoạt động và được phân công cho bác sĩ đã chọn.
             if service_id:
-                try:
-                    service_id = int(service_id)
-                except (TypeError, ValueError):
-                    return _fail("Mã dịch vụ không hợp lệ.")
-
                 cursor.execute(
-                    """
-                    SELECT s.id, s.name
-                    FROM doctor_services ds
-                    JOIN services s ON s.id = ds.service_id
-                    WHERE ds.doctor_id = %s
-                      AND s.id = %s
-                      AND s.is_active = 1
-                    LIMIT 1
-                    """,
-                    (doctor_id, service_id)
+                    "SELECT s.id, s.name, s.duration FROM services s "
+                    "JOIN doctor_services ds ON ds.service_id=s.id "
+                    "WHERE s.id=%s AND ds.doctor_id=%s AND s.is_active=1",
+                    (service_id, doctor_id),
                 )
             else:
                 cursor.execute(
-                    """
-                    SELECT s.id, s.name
-                    FROM doctor_services ds
-                    JOIN services s ON s.id = ds.service_id
-                    WHERE ds.doctor_id = %s
-                      AND s.name = %s
-                      AND s.is_active = 1
-                    LIMIT 1
-                    """,
-                    (doctor_id, service_name)
+                    "SELECT s.id, s.name, s.duration FROM services s "
+                    "JOIN doctor_services ds ON ds.service_id=s.id "
+                    "WHERE s.name=%s AND ds.doctor_id=%s AND s.is_active=1",
+                    (service_name, doctor_id),
                 )
+            service = cursor.fetchone()
+            if not service:
+                return _fail("Dịch vụ không hoạt động hoặc chưa được phân công cho bác sĩ này.")
 
-            assigned_service = cursor.fetchone()
-            if not assigned_service:
-                return _fail(
-                    "Dịch vụ đã chọn không thuộc phạm vi thực hiện "
-                    "của bác sĩ này. Vui lòng chọn lại bác sĩ hoặc dịch vụ."
-                )
+            duration = max(int(service.get("duration") or 30), 1)
+            end_dt = appointment_dt + timedelta(minutes=duration)
 
-            # Dung ten dich vu lay tu database, khong tin ten tu Client gui len.
-            service_name = assigned_service["name"]
+            # Chỉ lịch đang chờ/xác nhận chiếm khung giờ. CANCELLED/COMPLETED/NO_SHOW không chiếm chỗ.
+            cursor.execute(
+                "SELECT a.id FROM appointments a "
+                "LEFT JOIN services old_s ON old_s.name=a.service_name "
+                "WHERE a.doctor_id=%s AND UPPER(a.status) IN ('PENDING','CONFIRMED') "
+                "AND a.appointment_datetime < %s "
+                "AND DATE_ADD(a.appointment_datetime, INTERVAL COALESCE(old_s.duration, 30) MINUTE) > %s "
+                "LIMIT 1",
+                (doctor_id, end_dt, appointment_dt),
+            )
+            if cursor.fetchone():
+                return _fail("Bác sĩ đang bận trong khung giờ này. Vui lòng chọn giờ khác.")
 
             cursor.execute(
-                """
-                INSERT INTO appointments(
-                    service_name,
-                    appointment_datetime,
-                    reason,
-                    status,
-                    created_at,
-                    updated_at,
-                    doctor_id,
-                    patient_id
-                )
-                VALUES(%s, %s, %s, 'PENDING', NOW(6), NOW(6), %s, %s)
-                """,
-                (
-                    service_name,
-                    appointment_datetime,
-                    reason,
-                    doctor_id,
-                    patient["id"]
-                )
+                "INSERT INTO appointments(service_name,appointment_datetime,reason,status,created_at,updated_at,doctor_id,patient_id) "
+                "VALUES(%s,%s,%s,'PENDING',NOW(6),NOW(6),%s,%s)",
+                (service["name"], appointment_dt, reason, doctor_id, patient["id"]),
             )
-            return _ok(
-                {
-                    "id": cursor.lastrowid,
-                    "doctor_id": doctor_id,
-                    "service_id": assigned_service["id"],
-                    "service_name": service_name,
-                },
-                "Đặt lịch khám thành công."
-            )
+            appointment_id = cursor.lastrowid
+            cursor.execute("INSERT IGNORE INTO patient_notifications(patient_id,notification_key,title,content,created_at) VALUES(%s,%s,%s,%s,NOW())", (patient["id"], f"BOOKING-{appointment_id}", "Đã tiếp nhận yêu cầu đặt lịch", f"Yêu cầu khám {service['name']} đã được gửi và đang chờ xác nhận."))
+            return _ok({"id": appointment_id}, "Đặt lịch khám thành công.")
 
         if action in ("update_appointment", "cancel_appointment"):
             patient = _require_patient(cursor, user_id)
             appointment_id = data.get("appointment_id")
-            cursor.execute("SELECT id,status FROM appointments WHERE id=%s AND patient_id=%s", (appointment_id, patient["id"]))
+            cursor.execute(
+                "SELECT id,status,doctor_id,service_name,appointment_datetime "
+                "FROM appointments WHERE id=%s AND patient_id=%s FOR UPDATE",
+                (appointment_id, patient["id"]),
+            )
             appointment = cursor.fetchone()
             if not appointment:
                 return _fail("Không tìm thấy lịch hẹn của bệnh nhân.")
-            if appointment["status"] in ("CANCELLED", "COMPLETED"):
-                return _fail("Không thể thay đổi lịch hẹn đã hủy hoặc hoàn thành.")
+            status = str(appointment.get("status") or "").upper()
+            if status in ("CANCELLED", "COMPLETED", "NO_SHOW"):
+                return _fail("Không thể thay đổi lịch hẹn đã hủy, hoàn thành hoặc vắng mặt.")
+
             if action == "cancel_appointment":
-                cursor.execute("UPDATE appointments SET status='CANCELLED',updated_at=NOW(6) WHERE id=%s", (appointment_id,))
-                return _ok(None, "Đã hủy lịch hẹn.")
-            fields, values = [], []
-            if data.get("appointment_datetime"):
-                fields.append("appointment_datetime=%s")
-                values.append(_as_mysql_datetime(data["appointment_datetime"]))
-            if data.get("reason") is not None:
-                fields.append("reason=%s")
-                values.append(data["reason"])
-            if data.get("doctor") or data.get("doctor_id"):
-                doctor_id = data.get("doctor") or data.get("doctor_id")
-                cursor.execute("SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1", (doctor_id,))
-                if not cursor.fetchone():
-                    return _fail("Bác sĩ không hợp lệ.")
-                fields.append("doctor_id=%s")
-                values.append(doctor_id)
-            if not fields:
-                return _fail("Không có dữ liệu cần cập nhật.")
-            fields.append("updated_at=NOW(6)")
-            values.append(appointment_id)
-            cursor.execute(f"UPDATE appointments SET {', '.join(fields)} WHERE id=%s", values)
+                cursor.execute(
+                    "UPDATE appointments SET status='CANCELLED',updated_at=NOW(6) WHERE id=%s",
+                    (appointment_id,),
+                )
+                return _ok(None, "Đã hủy lịch hẹn và giải phóng khung giờ.")
+
+            new_doctor_id = data.get("doctor") or data.get("doctor_id") or appointment["doctor_id"]
+            new_datetime_raw = data.get("appointment_datetime")
+            new_datetime = (
+                _validate_future_appointment(new_datetime_raw)
+                if new_datetime_raw else appointment["appointment_datetime"]
+            )
+            new_reason = data.get("reason", None)
+            if new_reason is not None and len(str(new_reason).strip()) > 1000:
+                return _fail("Lý do khám không được vượt quá 1000 ký tự.")
+
+            cursor.execute(
+                "SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1 FOR UPDATE",
+                (new_doctor_id,),
+            )
+            if not cursor.fetchone():
+                return _fail("Bác sĩ không tồn tại hoặc không hoạt động.")
+
+            cursor.execute(
+                "SELECT s.id,s.name,s.duration FROM services s "
+                "JOIN doctor_services ds ON ds.service_id=s.id "
+                "WHERE s.name=%s AND ds.doctor_id=%s AND s.is_active=1",
+                (appointment["service_name"], new_doctor_id),
+            )
+            service = cursor.fetchone()
+            if not service:
+                return _fail("Bác sĩ mới chưa được phân công dịch vụ của lịch hẹn này.")
+
+            duration = max(int(service.get("duration") or 30), 1)
+            end_dt = new_datetime + timedelta(minutes=duration)
+            cursor.execute(
+                "SELECT a.id FROM appointments a "
+                "LEFT JOIN services old_s ON old_s.name=a.service_name "
+                "WHERE a.doctor_id=%s AND a.id<>%s "
+                "AND UPPER(a.status) IN ('PENDING','CONFIRMED') "
+                "AND a.appointment_datetime < %s "
+                "AND DATE_ADD(a.appointment_datetime, INTERVAL COALESCE(old_s.duration, 30) MINUTE) > %s "
+                "LIMIT 1",
+                (new_doctor_id, appointment_id, end_dt, new_datetime),
+            )
+            if cursor.fetchone():
+                return _fail("Bác sĩ đang bận trong khung giờ mới. Vui lòng chọn giờ khác.")
+
+            cursor.execute(
+                "UPDATE appointments SET doctor_id=%s,appointment_datetime=%s,"
+                "reason=COALESCE(%s,reason),updated_at=NOW(6) WHERE id=%s",
+                (new_doctor_id, new_datetime, new_reason, appointment_id),
+            )
             return _ok(None, "Cập nhật lịch hẹn thành công.")
+
         if action in ("medical_records", "medical_record_detail"):
             patient = _require_patient(cursor, user_id)
             sql = (
@@ -853,6 +991,84 @@ class SocketRequestHandler:
             if action == "medical_record_detail":
                 return _ok(rows[0], "Đã lấy hồ sơ khám.") if rows else _fail("Không tìm thấy hồ sơ khám.")
             return _ok(rows, "Đã tải lịch sử khám.")
+        # ==================== ĐÁNH GIÁ BÁC SĨ ====================
+        if action == "doctor_reviews":
+            doctor_id = data.get("doctor_id")
+            if not doctor_id:
+                return _fail("Thiếu mã bác sĩ.")
+            cursor.execute(
+                "SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1",
+                (doctor_id,),
+            )
+            if not cursor.fetchone():
+                return _fail("Không tìm thấy bác sĩ.")
+            cursor.execute(
+                "SELECT dr.id, dr.doctor_id, dr.rating, dr.comment, dr.created_at, "
+                "p.full_name AS patient_name "
+                "FROM doctor_reviews dr JOIN patients p ON p.id=dr.patient_id "
+                "WHERE dr.doctor_id=%s ORDER BY dr.created_at DESC",
+                (doctor_id,),
+            )
+            return _ok(cursor.fetchall(), "Đã tải đánh giá bác sĩ.")
+
+        if action == "reviewable_doctor_appointments":
+            patient = _require_patient(cursor, user_id)
+            cursor.execute(
+                "SELECT a.id, a.doctor_id, a.service_name, a.appointment_datetime, "
+                "CONCAT_WS(' ', d.last_name, d.first_name) AS doctor_name "
+                "FROM appointments a JOIN users d ON d.id=a.doctor_id "
+                "LEFT JOIN doctor_reviews dr ON dr.appointment_id=a.id "
+                "WHERE a.patient_id=%s AND UPPER(a.status)='COMPLETED' "
+                "AND dr.id IS NULL ORDER BY d.last_name, d.first_name, a.appointment_datetime DESC",
+                (patient["id"],),
+            )
+            return _ok(cursor.fetchall(), "Đã tải các lịch khám đủ điều kiện đánh giá.")
+
+        if action == "my_doctor_reviews":
+            patient = _require_patient(cursor, user_id)
+            cursor.execute(
+                "SELECT dr.id, dr.doctor_id, dr.rating, dr.comment, dr.created_at, "
+                "a.service_name, a.appointment_datetime, "
+                "CONCAT_WS(' ', d.last_name, d.first_name) AS doctor_name "
+                "FROM doctor_reviews dr "
+                "JOIN appointments a ON a.id=dr.appointment_id "
+                "JOIN users d ON d.id=dr.doctor_id "
+                "WHERE dr.patient_id=%s "
+                "ORDER BY dr.created_at DESC, dr.id DESC",
+                (patient["id"],),
+            )
+            return _ok(cursor.fetchall(), "Đã tải lịch sử đánh giá bác sĩ.")
+
+        if action == "create_doctor_review":
+            patient = _require_patient(cursor, user_id)
+            appointment_id = data.get("appointment_id")
+            try:
+                rating = int(data.get("rating", 0))
+            except (TypeError, ValueError):
+                return _fail("Mức đánh giá không hợp lệ.")
+            comment = str(data.get("comment", "")).strip()
+            if not appointment_id or not 1 <= rating <= 5 or not comment:
+                return _fail("Vui lòng chọn lịch khám, đánh giá từ 1 đến 5 sao và nhập nhận xét.")
+            cursor.execute(
+                "SELECT id, doctor_id, status FROM appointments WHERE id=%s AND patient_id=%s",
+                (appointment_id, patient["id"]),
+            )
+            appointment = cursor.fetchone()
+            if not appointment:
+                return _fail("Lịch khám không thuộc tài khoản bệnh nhân này.")
+            if str(appointment.get("status", "")).upper() != "COMPLETED":
+                return _fail("Chỉ lịch khám đã hoàn thành mới được đánh giá bác sĩ.")
+            cursor.execute("SELECT id FROM doctor_reviews WHERE appointment_id=%s", (appointment_id,))
+            if cursor.fetchone():
+                return _fail("Lịch khám này đã được đánh giá bác sĩ.")
+            cursor.execute(
+                "INSERT INTO doctor_reviews "
+                "(appointment_id, patient_id, doctor_id, rating, comment, created_at, updated_at) "
+                "VALUES (%s, %s, %s, %s, %s, NOW(6), NOW(6))",
+                (appointment_id, patient["id"], appointment["doctor_id"], rating, comment),
+            )
+            return _ok({"id": cursor.lastrowid}, "Gửi đánh giá bác sĩ thành công.")
+
         if action == "reviews":
             patient = _require_patient(cursor, user_id)
             cursor.execute(

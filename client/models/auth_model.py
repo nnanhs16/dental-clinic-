@@ -41,3 +41,8 @@ class AuthModel:
 
     def logout(self):
         return self.socket_service.logout()
+    def forgot_password_request(self, identity, channel):
+        return self.socket_service.forgot_password_request(identity, channel)
+
+    def forgot_password_reset(self, identity, channel, otp, new_password):
+        return self.socket_service.forgot_password_reset(identity, channel, otp, new_password)

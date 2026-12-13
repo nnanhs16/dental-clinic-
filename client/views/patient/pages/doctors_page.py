@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt, Signal
 class DoctorsPage(QWidget):
 
     booking_requested = Signal(dict)
+    doctor_review_requested = Signal(dict)
 
     def __init__(self, doctor_controller=None):
         super().__init__()
@@ -562,6 +563,28 @@ class DoctorsPage(QWidget):
         layout.addWidget(
             booking_button
         )
+
+        review_button = QPushButton(
+            "⭐ Xem đánh giá bác sĩ"
+        )
+        review_button.setStyleSheet("""
+            QPushButton {
+                background-color: #E6F4F3;
+                color: #207D79;
+                border: 1px solid #B7DEDA;
+                border-radius: 7px;
+                padding: 10px 15px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: #D5EFED;
+            }
+        """)
+        review_button.clicked.connect(
+            lambda checked=False, d=doctor:
+            self.doctor_review_requested.emit(d)
+        )
+        layout.addWidget(review_button)
 
         return card
 
