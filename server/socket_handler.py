@@ -235,9 +235,17 @@ class SocketRequestHandler:
         except (PermissionError, ValueError) as exc:
             result, outcome = _fail(str(exc)), "DENIED"
         except Exception as exc:
-            print(f"[SERVER ERROR] action={action[:80]}: {type(exc).__name__}")
-            result, outcome = _fail("Server không xử lý được yêu cầu. Kiểm tra máy chủ và cơ sở dữ liệu."), "ERROR"
+            import traceback
 
+            print("\n========== SERVER ERROR ==========")
+            print("ACTION:", action)
+            print("ERROR:", repr(exc))
+            traceback.print_exc()
+            print("==================================\n")
+
+            result, outcome = _fail(
+                f"Server error: {type(exc).__name__}: {str(exc)}"
+            ), "ERROR"
         if (action.startswith("admin_") and action != "admin_audit") or action in ("login", "logout") \
                 or outcome == "ERROR" or (logged_user and outcome == "OK" and action.startswith(
                     ("create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",
