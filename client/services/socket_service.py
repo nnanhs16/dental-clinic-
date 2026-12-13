@@ -267,6 +267,12 @@ class SocketService:
     def create_doctor_medical_record(self, data):
         return self._call("doctor_create_medical_record", data)
 
+    def get_doctor_support_logs(self, appointment_id):
+        return self._call(
+            "doctor_support_logs",
+            {"appointment_id": appointment_id},
+        )
+
     def update_appointment(self, appointment_id, data):
         payload = dict(data or {})
         payload["appointment_id"] = appointment_id
@@ -275,6 +281,13 @@ class SocketService:
     def cancel_appointment(self, appointment_id):
         return self._call(
             "cancel_appointment",
+            {"appointment_id": appointment_id},
+        )
+
+    def get_doctor_patient_medical_history(self, appointment_id):
+        """Lấy lịch sử bệnh án của bệnh nhân theo lịch hẹn."""
+        return self._call(
+            "doctor_patient_medical_history",
             {"appointment_id": appointment_id},
         )
 # ==================== CHỨC NĂNG PHỤ TÁ ====================

@@ -1,3 +1,4 @@
+
 class DoctorModel:
     """Model truy cập dữ liệu dành riêng cho bác sĩ."""
 
@@ -21,3 +22,16 @@ class DoctorModel:
 
     def get_services(self):
         return self.socket_service.get_services()
+
+    def get_support_logs(self, appointment_id):
+        return self.socket_service.get_doctor_support_logs(
+            appointment_id
+        )
+
+    # ==========================================
+    # LỊCH SỬ BỆNH ÁN BỆNH NHÂN
+    # ==========================================
+    def get_patient_medical_history(self, appointment_id):
+        return self.socket_service.get_doctor_patient_medical_history(
+            appointment_id
+        )

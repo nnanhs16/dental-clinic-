@@ -2,6 +2,7 @@
 from PySide6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
+    QGridLayout,
     QLabel,
     QPushButton,
     QComboBox,
@@ -10,7 +11,13 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QMessageBox,
     QGroupBox,
+    QDateEdit,
+    QHeaderView,
+    QAbstractItemView,
+    QSizePolicy,
+    QLayout,
 )
+from PySide6.QtCore import QDate, Qt
 
 from client.views.base.base_page import BasePage
 from client.views.doctor.dashboard_page import text_value
@@ -22,54 +29,287 @@ class MedicalRecordsPage(BasePage):
     def __init__(self, controller, parent=None):
         super().__init__(
             "Hồ sơ bệnh án",
-            "Tra cứu hồ sơ và tạo bệnh án cho lịch khám đã hoàn thành.",
+            "Tra cứu hồ sơ, ghi nhận triệu chứng, chẩn đoán và kế hoạch điều trị.",
             parent,
         )
 
         self.controller = controller
 
-        # ==================== FORM TẠO BỆNH ÁN ====================
-        form_group = QGroupBox("Tạo hồ sơ bệnh án")
-        form_layout = QVBoxLayout(form_group)
+        self.setStyleSheet("""
+            QWidget {
+                font-family: "Segoe UI";
+                font-size: 12px;
+            }
 
-        appointment_label = QLabel("Lịch khám đã hoàn thành:")
-        self.appointment_combo = QComboBox()
-        self.appointment_combo.setMinimumWidth(350)
+            QGroupBox {
+                background-color: white;
+                border: 1px solid #E2E8F0;
+                border-radius: 10px;
+                margin-top: 14px;
+                padding: 12px;
+                font-size: 13px;
+                font-weight: bold;
+                color: #243B53;
+            }
 
-        diagnosis_label = QLabel("Chẩn đoán:")
-        self.diagnosis_input = QTextEdit()
-        self.diagnosis_input.setPlaceholderText(
-            "Nhập triệu chứng, tình trạng răng và chẩn đoán..."
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 14px;
+                padding: 0 7px;
+                background-color: white;
+            }
+
+            QLabel {
+                color: #334155;
+                background: transparent;
+            }
+
+            QTextEdit, QComboBox, QDateEdit {
+                background-color: #F8FAFC;
+                color: #243B53;
+                border: 1px solid #D8E1EC;
+                border-radius: 6px;
+                padding: 5px;
+                selection-background-color: #258F8A;
+            }
+
+            QTextEdit:focus, QComboBox:focus, QDateEdit:focus {
+                border: 1px solid #258F8A;
+                background-color: white;
+            }
+
+            QPushButton {
+                border: none;
+                border-radius: 7px;
+                padding: 9px 17px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            QTableWidget {
+                background-color: white;
+                alternate-background-color: #F8FAFC;
+                border: 1px solid #E2E8F0;
+                border-radius: 8px;
+                gridline-color: #EDF1F5;
+                color: #334155;
+                selection-background-color: #DDF3F0;
+                selection-color: #155E59;
+            }
+
+            QHeaderView::section {
+                background-color: #F1F5F9;
+                color: #334155;
+                border: none;
+                border-bottom: 1px solid #DCE4ED;
+                padding: 11px 8px;
+                font-weight: bold;
+            }
+        """)
+
+        # ==================== FORM BỆNH ÁN ====================
+
+        form_group = QGroupBox("THÔNG TIN KHÁM VÀ ĐIỀU TRỊ")
+        form_group.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Minimum,
         )
-        self.diagnosis_input.setMinimumHeight(100)
+        form_group.setMinimumHeight(570)
+
+        form_layout = QVBoxLayout(form_group)
+        form_layout.setContentsMargins(16, 22, 16, 16)
+        form_layout.setSpacing(13)
+        form_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+
+        # Lịch khám
+        appointment_label = QLabel("Lịch khám *")
+        appointment_label.setStyleSheet(
+            "font-weight: 600; color: #243B53;"
+        )
+
+        self.appointment_combo = QComboBox()
+        self.appointment_combo.setMinimumHeight(40)
+        self.appointment_combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
 
         form_layout.addWidget(appointment_label)
         form_layout.addWidget(self.appointment_combo)
+
+        # Triệu chứng
+        symptoms_label = QLabel("Triệu chứng / tình trạng răng miệng")
+        symptoms_label.setStyleSheet(
+            "font-weight: 600; color: #243B53;"
+        )
+
+        self.symptoms_input = QTextEdit()
+        self.symptoms_input.setPlaceholderText(
+            "Mô tả triệu chứng, tình trạng răng, nướu và các dấu hiệu lâm sàng..."
+        )
+        self.symptoms_input.setFixedHeight(85)
+        self.symptoms_input.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+
+        form_layout.addWidget(symptoms_label)
+        form_layout.addWidget(self.symptoms_input)
+
+        # Chẩn đoán
+        diagnosis_label = QLabel("Chẩn đoán của bác sĩ *")
+        diagnosis_label.setStyleSheet(
+            "font-weight: 600; color: #243B53;"
+        )
+
+        self.diagnosis_input = QTextEdit()
+        self.diagnosis_input.setPlaceholderText(
+            "Nhập kết quả chẩn đoán sau khi thăm khám..."
+        )
+        self.diagnosis_input.setFixedHeight(85)
+        self.diagnosis_input.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+
         form_layout.addWidget(diagnosis_label)
         form_layout.addWidget(self.diagnosis_input)
 
-        form_buttons = QHBoxLayout()
+        # Kế hoạch điều trị
+        treatment_label = QLabel(
+            "Kế hoạch điều trị / dịch vụ đã thực hiện"
+        )
+        treatment_label.setStyleSheet(
+            "font-weight: 600; color: #243B53;"
+        )
 
-        self.create_button = QPushButton("Lưu bệnh án")
+        self.treatment_input = QTextEdit()
+        self.treatment_input.setPlaceholderText(
+            "Nhập phương án điều trị, thủ thuật hoặc dịch vụ đã thực hiện..."
+        )
+        self.treatment_input.setFixedHeight(85)
+        self.treatment_input.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+
+        form_layout.addWidget(treatment_label)
+        form_layout.addWidget(self.treatment_input)
+
+        # Lịch tái khám
+        follow_up_label = QLabel("Lịch tái khám")
+        follow_up_label.setStyleSheet(
+            "font-weight: 600; color: #243B53;"
+        )
+
+        follow_row = QHBoxLayout()
+        follow_row.setSpacing(12)
+
+        self.follow_up_input = QDateEdit()
+        self.follow_up_input.setCalendarPopup(True)
+        self.follow_up_input.setDisplayFormat("dd/MM/yyyy")
+        self.follow_up_input.setDate(QDate.currentDate())
+        self.follow_up_input.setFixedHeight(40)
+
+        self.no_follow_up = QComboBox()
+        self.no_follow_up.addItems([
+            "Có ngày tái khám",
+            "Không cần tái khám",
+        ])
+        self.no_follow_up.setFixedHeight(40)
+
+        self.no_follow_up.currentIndexChanged.connect(
+            lambda index: self.follow_up_input.setEnabled(index == 0)
+        )
+
+        follow_row.addWidget(self.follow_up_input, 1)
+        follow_row.addWidget(self.no_follow_up, 1)
+
+        form_layout.addWidget(follow_up_label)
+        form_layout.addLayout(follow_row)
+
+        # Ghi chú
+        note = QLabel("* Trường có dấu sao là thông tin bắt buộc.")
+        note.setStyleSheet("""
+            QLabel {
+                color: #94A3B8;
+                font-size: 11px;
+                font-style: italic;
+            }
+        """)
+        form_layout.addWidget(note)
+
+        # Nút lưu
+        form_buttons = QHBoxLayout()
+        form_buttons.addStretch()
+
+        self.create_button = QPushButton("Lưu hồ sơ bệnh án")
+        self.create_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.create_button.setMinimumHeight(42)
+        self.create_button.setStyleSheet("""
+            QPushButton {
+                background-color: #258F8A;
+                color: white;
+                padding: 10px 22px;
+            }
+
+            QPushButton:hover {
+                background-color: #1D7773;
+            }
+
+            QPushButton:pressed {
+                background-color: #155E59;
+            }
+        """)
         self.create_button.clicked.connect(self.create_medical_record)
 
-        form_buttons.addStretch()
         form_buttons.addWidget(self.create_button)
-
         form_layout.addLayout(form_buttons)
 
         self.add_content(form_group)
 
         # ==================== DANH SÁCH BỆNH ÁN ====================
+
+        table_group = QGroupBox("DANH SÁCH HỒ SƠ BỆNH ÁN")
+        table_group.setMinimumHeight(350)
+        table_group.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Minimum,
+        )
+
+        table_layout = QVBoxLayout(table_group)
+        table_layout.setContentsMargins(12, 20, 12, 12)
+        table_layout.setSpacing(10)
+
         bar = QHBoxLayout()
 
-        refresh_button = QPushButton("Làm mới")
+        description = QLabel(
+            "Các hồ sơ bệnh án do bác sĩ lập"
+        )
+        description.setStyleSheet(
+            "color: #64748B; font-size: 11px;"
+        )
+
+        bar.addWidget(description)
+        bar.addStretch()
+
+        refresh_button = QPushButton("↻  Làm mới")
+        refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        refresh_button.setStyleSheet("""
+            QPushButton {
+                background-color: #EAF1F8;
+                color: #36516F;
+                border: 1px solid #D8E3EF;
+            }
+
+            QPushButton:hover {
+                background-color: #DCE8F4;
+            }
+        """)
         refresh_button.clicked.connect(self.load_data)
 
-        bar.addStretch()
         bar.addWidget(refresh_button)
-
-        self.add_layout(bar)
+        table_layout.addLayout(bar)
 
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels([
@@ -79,26 +319,52 @@ class MedicalRecordsPage(BasePage):
             "Chẩn đoán",
         ])
 
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setMinimumHeight(250)
 
+        self.table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self.table.setEditTriggers(
-            QTableWidget.EditTrigger.NoEditTriggers
+            QAbstractItemView.EditTrigger.NoEditTriggers
         )
 
-        self.add_content(self.table)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(
+            1, QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(
+            2, QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(
+            3, QHeaderView.ResizeMode.Stretch
+        )
 
+        self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(42)
+
+        table_layout.addWidget(self.table)
+        self.add_content(table_group)
+
+        # Khởi tạo dữ liệu
+        self.no_follow_up.setCurrentIndex(0)
         self.load_data()
 
     # ==================== LẤY DỮ LIỆU ====================
 
     def load_data(self):
-        """Tải lịch hẹn và hồ sơ bệnh án."""
-
         self.load_completed_appointments()
         self.load_medical_records()
 
     def load_completed_appointments(self):
-        """Lấy lịch hẹn đã hoàn thành để tạo bệnh án."""
+        """Lấy lịch khám đang thực hiện hoặc đã hoàn thành."""
 
         self.appointment_combo.clear()
 
@@ -121,7 +387,7 @@ class MedicalRecordsPage(BasePage):
                 appointment.get("status")
             ).upper()
 
-            if status != "COMPLETED":
+            if status not in ("IN_PROGRESS", "COMPLETED"):
                 continue
 
             appointment_id = (
@@ -147,8 +413,8 @@ class MedicalRecordsPage(BasePage):
             )
 
             display_text = (
-                f"Lịch #{appointment_id} - "
-                f"{text_value(patient_name)} - "
+                f"Lịch #{appointment_id}  |  "
+                f"{text_value(patient_name)}  |  "
                 f"{text_value(appointment_date)}"
             )
 
@@ -159,7 +425,7 @@ class MedicalRecordsPage(BasePage):
 
         if self.appointment_combo.count() == 0:
             self.appointment_combo.addItem(
-                "Không có lịch khám đã hoàn thành",
+                "Không có lịch khám đang thực hiện hoặc đã hoàn thành",
                 None,
             )
 
@@ -177,25 +443,20 @@ class MedicalRecordsPage(BasePage):
             return
 
         records = result["data"]
-
         self.table.setRowCount(len(records))
 
         for row, record in enumerate(records):
-            record = (
-                record
-                if isinstance(record, dict)
-                else {}
-            )
+            record = record if isinstance(record, dict) else {}
 
             values = [
-                record.get("id")
-                or record.get("record_id"),
+                record.get("id") or record.get("record_id"),
 
                 record.get("patient_name")
                 or record.get("patient")
                 or record.get("patient_id"),
 
                 record.get("visit_date")
+                or record.get("examination_date")
                 or record.get("created_at")
                 or record.get("date"),
 
@@ -204,13 +465,14 @@ class MedicalRecordsPage(BasePage):
             ]
 
             for column, value in enumerate(values):
-                self.table.setItem(
-                    row,
-                    column,
-                    QTableWidgetItem(text_value(value)),
-                )
+                item = QTableWidgetItem(text_value(value))
 
-        self.table.resizeColumnsToContents()
+                if column == 0:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignCenter
+                    )
+
+                self.table.setItem(row, column, item)
 
     # ==================== TẠO BỆNH ÁN ====================
 
@@ -223,11 +485,13 @@ class MedicalRecordsPage(BasePage):
             QMessageBox.warning(
                 self,
                 "Tạo bệnh án",
-                "Vui lòng chọn lịch khám đã hoàn thành.",
+                "Vui lòng chọn lịch khám đang thực hiện hoặc đã hoàn thành.",
             )
             return
 
+        symptoms = self.symptoms_input.toPlainText().strip()
         diagnosis = self.diagnosis_input.toPlainText().strip()
+        treatment = self.treatment_input.toPlainText().strip()
 
         if not diagnosis:
             QMessageBox.warning(
@@ -235,12 +499,16 @@ class MedicalRecordsPage(BasePage):
                 "Tạo bệnh án",
                 "Vui lòng nhập chẩn đoán.",
             )
+            self.diagnosis_input.setFocus()
             return
 
         confirm = QMessageBox.question(
             self,
-            "Xác nhận",
+            "Xác nhận lưu hồ sơ",
             "Bạn có chắc muốn lưu hồ sơ bệnh án này?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
 
         if confirm != QMessageBox.StandardButton.Yes:
@@ -248,25 +516,40 @@ class MedicalRecordsPage(BasePage):
 
         data = {
             "appointment_id": appointment_id,
+            "result": symptoms,
             "diagnosis": diagnosis,
+            "treatment": treatment,
+            "follow_up_date": (
+                self.follow_up_input.date().toString("yyyy-MM-dd")
+                if self.no_follow_up.currentIndex() == 0
+                else None
+            ),
         }
 
-        result = self.controller.create_medical_record(data)
+        self.create_button.setEnabled(False)
 
-        if result["success"]:
-            QMessageBox.information(
-                self,
-                "Tạo bệnh án",
-                "Lưu hồ sơ bệnh án thành công.",
-            )
+        try:
+            result = self.controller.create_medical_record(data)
 
-            self.diagnosis_input.clear()
+            if result["success"]:
+                QMessageBox.information(
+                    self,
+                    "Tạo bệnh án",
+                    "Lưu hồ sơ bệnh án thành công.",
+                )
 
-            self.load_data()
+                self.symptoms_input.clear()
+                self.diagnosis_input.clear()
+                self.treatment_input.clear()
 
-        else:
-            QMessageBox.warning(
-                self,
-                "Tạo bệnh án",
-                result["message"],
-            )
+                self.load_data()
+
+            else:
+                QMessageBox.warning(
+                    self,
+                    "Tạo bệnh án",
+                    result["message"],
+                )
+
+        finally:
+            self.create_button.setEnabled(True)

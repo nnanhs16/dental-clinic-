@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QLabel,
+    QFrame,
 )
 from PySide6.QtCore import Qt, Signal
 
@@ -23,47 +24,85 @@ class DoctorMainWindow(QMainWindow):
 
         self.user_data = user_data or {}
 
-        self.setWindowTitle("Dental Care - Bác sĩ")
-        self.resize(1150, 720)
+        self.setWindowTitle("Dental Care | Bác sĩ")
+        self.resize(1250, 780)
+        self.setMinimumSize(1050, 650)
+
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #F4F7FB;
+            }
+
+            QWidget {
+                font-family: "Segoe UI";
+            }
+        """)
 
         # ==============================
         # ROOT
         # ==============================
 
         root = QWidget()
-        layout = QHBoxLayout(root)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        root_layout = QHBoxLayout(root)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
 
         # ==============================
         # SIDEBAR
         # ==============================
 
-        sidebar = QWidget()
-        sidebar.setFixedWidth(245)
+        sidebar = QFrame()
+        sidebar.setFixedWidth(250)
         sidebar.setStyleSheet("""
-            QWidget {
+            QFrame {
                 background-color: #172B4D;
+                border: none;
             }
         """)
 
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(15, 22, 15, 15)
-        side.setSpacing(8)
+        side.setContentsMargins(18, 28, 18, 20)
+        side.setSpacing(10)
 
-        # Brand
-        brand = QLabel("DENTAL CARE\nBÁC SĨ")
+        # BRAND
+        brand = QLabel("DENTAL CARE")
         brand.setStyleSheet("""
             QLabel {
-                color: white;
-                font-size: 20px;
-                font-weight: bold;
+                color: #FFFFFF;
+                font-size: 21px;
+                font-weight: 800;
+                letter-spacing: 1px;
                 background: transparent;
             }
         """)
         side.addWidget(brand)
 
-        side.addSpacing(25)
+        subtitle = QLabel("HỆ THỐNG QUẢN LÝ PHÒNG KHÁM")
+        subtitle.setStyleSheet("""
+            QLabel {
+                color: #AFC3DF;
+                font-size: 9px;
+                font-weight: 600;
+                background: transparent;
+            }
+        """)
+        side.addWidget(subtitle)
+
+        side.addSpacing(28)
+
+        # MENU TITLE
+        menu_title = QLabel("CHỨC NĂNG")
+        menu_title.setStyleSheet("""
+            QLabel {
+                color: #91A8C8;
+                font-size: 10px;
+                font-weight: bold;
+                padding-left: 10px;
+                background: transparent;
+            }
+        """)
+        side.addWidget(menu_title)
+        side.addSpacing(5)
 
         # ==============================
         # PAGES
@@ -77,105 +116,135 @@ class DoctorMainWindow(QMainWindow):
             MedicalRecordsPage(controller),
         ]
 
-        page_names = [
-            "Tổng quan",
-            "Lịch khám",
-            "Hồ sơ bệnh án",
+        menu_items = [
+            ("▦", "Tổng quan"),
+            ("▣", "Lịch khám"),
+            ("▤", "Hồ sơ bệnh án"),
         ]
 
         self.nav_buttons = []
 
-        for index, (name, page) in enumerate(zip(page_names, pages)):
-            button = QPushButton(name)
+        for index, (icon, name) in enumerate(menu_items):
+            button = QPushButton(f"  {icon}      {name}")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setMinimumHeight(42)
+            button.setCheckable(True)
+            button.setMinimumHeight(48)
 
             button.setStyleSheet("""
                 QPushButton {
-                    color: white;
-                    text-align: left;
-                    padding: 10px 14px;
+                    color: #D6E2F2;
+                    background-color: transparent;
                     border: none;
-                    border-radius: 6px;
-                    background: transparent;
+                    border-radius: 9px;
+                    text-align: left;
+                    padding: 0 14px;
                     font-size: 13px;
+                    font-weight: 500;
                 }
 
                 QPushButton:hover {
                     background-color: #29466F;
+                    color: white;
                 }
 
                 QPushButton:checked {
                     background-color: #258F8A;
+                    color: white;
                     font-weight: bold;
+                    border-left: 4px solid #70E0D3;
+                    padding-left: 10px;
                 }
             """)
 
-            button.setCheckable(True)
             button.clicked.connect(
                 lambda checked=False, i=index: self.change_page(i)
             )
 
             self.nav_buttons.append(button)
             side.addWidget(button)
-            self.stack.addWidget(page)
-
-        self.change_page(0)
-
-        # ==============================
-        # BOTTOM ACCOUNT AREA
-        # ==============================
+            self.stack.addWidget(pages[index])
 
         side.addStretch()
 
-        account_title = QLabel("♟  TÀI KHOẢN BÁC SĨ")
-        account_title.setStyleSheet("""
-            QLabel {
-                color: white;
-                font-size: 12px;
-                font-weight: bold;
-                background: transparent;
-                padding: 8px 4px;
+        # ==============================
+        # ACCOUNT AREA
+        # ==============================
+
+        account_frame = QFrame()
+        account_frame.setStyleSheet("""
+            QFrame {
+                background-color: #203A60;
+                border: 1px solid #355477;
+                border-radius: 10px;
             }
         """)
-        side.addWidget(account_title)
+
+        account_layout = QVBoxLayout(account_frame)
+        account_layout.setContentsMargins(13, 13, 13, 13)
+        account_layout.setSpacing(7)
+
+        account_title = QLabel("TÀI KHOẢN")
+        account_title.setStyleSheet("""
+            QLabel {
+                color: #91A8C8;
+                font-size: 10px;
+                font-weight: bold;
+                background: transparent;
+                border: none;
+            }
+        """)
+        account_layout.addWidget(account_title)
 
         full_name = (
             self.user_data.get("full_name")
             or self.user_data.get("username")
-            # or "Bác sĩ"
+            or "Bác sĩ"
         )
 
-        account_label = QLabel(full_name)
+        account_label = QLabel(f"👨‍⚕️  {full_name}")
         account_label.setWordWrap(True)
         account_label.setStyleSheet("""
             QLabel {
-                color: #D7E3F4;
+                color: white;
                 font-size: 13px;
+                font-weight: 600;
                 background: transparent;
-                padding: 4px;
+                border: none;
             }
         """)
-        side.addWidget(account_label)
+        account_layout.addWidget(account_label)
 
-        # Logout
-        logout_button = QPushButton("↪   Đăng xuất")
+        side.addWidget(account_frame)
+        side.addSpacing(10)
+
+        # ==============================
+        # LOGOUT
+        # ==============================
+
+        logout_button = QPushButton("↪    Đăng xuất")
         logout_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        logout_button.setMinimumHeight(42)
+        logout_button.setMinimumHeight(43)
 
         logout_button.setStyleSheet("""
             QPushButton {
-                color: white;
+                color: #F3CACA;
+                background-color: transparent;
+                border: 1px solid #526985;
+                border-radius: 8px;
                 text-align: left;
-                padding: 10px 14px;
-                border: 1px solid #405577;
-                border-radius: 6px;
-                background: transparent;
+                padding-left: 14px;
                 font-size: 13px;
+                font-weight: 600;
             }
 
             QPushButton:hover {
-                background-color: #29466F;
+                background-color: #9D3D49;
+                border-color: #9D3D49;
+                color: white;
+            }
+
+            QPushButton:pressed {
+                background-color: #7F2935;
             }
         """)
 
@@ -186,15 +255,37 @@ class DoctorMainWindow(QMainWindow):
         side.addWidget(logout_button)
 
         # ==============================
-        # MAIN LAYOUT
+        # MAIN CONTENT
+        # Không sử dụng TOP BAR
         # ==============================
 
-        layout.addWidget(sidebar)
-        layout.addWidget(self.stack, 1)
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+
+        content_layout.addWidget(self.stack, 1)
+
+        # ==============================
+        # ROOT LAYOUT
+        # ==============================
+
+        root_layout.addWidget(sidebar)
+        root_layout.addWidget(content, 1)
 
         self.setCentralWidget(root)
 
+        # Mặc định mở Dashboard
+        self.change_page(0)
+
+    # ==============================
+    # CHANGE PAGE
+    # ==============================
+
     def change_page(self, index):
+        if index < 0 or index >= self.stack.count():
+            return
+
         self.stack.setCurrentIndex(index)
 
         for i, button in enumerate(self.nav_buttons):

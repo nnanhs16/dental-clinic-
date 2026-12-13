@@ -344,11 +344,100 @@ class SocketRequestHandler:
             )
             return _ok(cursor.fetchall(), "Đã tải lịch hẹn được phân công cho bác sĩ.")
 
+        if action == "doctor_support_logs":
+            _require_doctor(cursor, user_id)
+            appointment_id = data.get("appointment_id")
+            if not appointment_id:
+                return _fail("Thiếu mã lịch hẹn.")
+            cursor.execute(
+                "SELECT id FROM appointments WHERE id=%s AND doctor_id=%s",
+                (appointment_id, user_id),
+            )
+            if not cursor.fetchone():
+                return _fail("Bạn không có quyền xem ghi chú của lịch hẹn này.")
+            cursor.execute(
+                """
+                SELECT sl.id, sl.appointment_id, sl.assistant_id,
+                       u.username AS assistant_username,
+                       CONCAT_WS(' ', u.last_name, u.first_name) AS assistant_name,
+                       sl.support_type, sl.content, sl.created_at
+                FROM assistant_support_logs sl
+                JOIN users u ON u.id=sl.assistant_id
+                WHERE sl.appointment_id=%s
+                ORDER BY sl.created_at DESC, sl.id DESC
+                """,
+                (appointment_id,),
+            )
+            return _ok(cursor.fetchall(), "Đã tải ghi chú hỗ trợ của phụ tá.")
+
+        
+        if action == "doctor_patient_medical_history":
+            _require_doctor(cursor, user_id)
+
+            appointment_id = data.get("appointment_id")
+
+            if not appointment_id:
+                return _fail("Thiếu mã lịch hẹn.")
+
+            # Kiểm tra lịch hẹn có thuộc bác sĩ đang đăng nhập không.
+            # Đồng thời lấy patient_id từ database, không nhận patient_id từ Client.
+            cursor.execute(
+                """
+                SELECT id, patient_id
+                FROM appointments
+                WHERE id = %s AND doctor_id = %s
+                """,
+                (appointment_id, user_id),
+            )
+
+            appointment = cursor.fetchone()
+
+            if not appointment:
+                return _fail(
+                    "Không tìm thấy lịch hẹn hoặc bạn không có quyền xem bệnh án này."
+                )
+
+            # Lấy các hồ sơ khám trước đó của bệnh nhân,
+            # không bao gồm lịch hẹn đang được bác sĩ xử lý.
+            cursor.execute(
+                """
+                SELECT
+                    m.id,
+                    m.examination_date,
+                    m.service_name,
+                    m.diagnosis,
+                    m.result,
+                    m.treatment,
+                    m.follow_up_date,
+                    m.appointment_id,
+                    m.doctor_id,
+                    CONCAT_WS(
+                        ' ',
+                        d.last_name,
+                        d.first_name
+                    ) AS doctor_name
+                FROM medical_records m
+                JOIN users d ON d.id = m.doctor_id
+                WHERE m.patient_id = %s
+                  AND m.appointment_id <> %s
+                ORDER BY m.examination_date DESC
+                """,
+                (appointment["patient_id"], appointment_id),
+            )
+
+            history = cursor.fetchall()
+
+            return _ok(
+                history,
+                "Đã tải lịch sử bệnh án của bệnh nhân."
+            )
+
+
         if action == "doctor_update_appointment_status":
             _require_doctor(cursor, user_id)
             appointment_id = data.get("appointment_id")
             new_status = str(data.get("status", "")).strip().upper()
-            allowed_statuses = {"CONFIRMED", "COMPLETED", "CANCELLED"}
+            allowed_statuses = {"CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"}
             if not appointment_id or new_status not in allowed_statuses:
                 return _fail("Mã lịch hẹn hoặc trạng thái không hợp lệ.")
             cursor.execute(
@@ -360,6 +449,8 @@ class SocketRequestHandler:
                 return _fail("Không tìm thấy lịch hẹn được phân công cho bác sĩ này.")
             if appointment["status"] in ("CANCELLED", "COMPLETED"):
                 return _fail("Lịch hẹn đã hủy hoặc hoàn thành, không thể đổi trạng thái.")
+            if appointment["status"] == "IN_PROGRESS" and new_status == "CONFIRMED":
+                return _fail("Ca khám đã được tiếp nhận, không thể chuyển ngược về đã xác nhận.")
             cursor.execute(
                 "UPDATE appointments SET status=%s, updated_at=NOW(6) "
                 "WHERE id=%s AND doctor_id=%s",
@@ -397,8 +488,8 @@ class SocketRequestHandler:
             appointment = cursor.fetchone()
             if not appointment:
                 return _fail("Lịch hẹn không thuộc bác sĩ đang đăng nhập.")
-            if appointment["status"] != "COMPLETED":
-                return _fail("Chỉ lập hồ sơ cho lịch hẹn đã hoàn thành.")
+            if appointment["status"] not in ("IN_PROGRESS", "COMPLETED"):
+                return _fail("Chỉ lập hồ sơ khi bác sĩ đã tiếp nhận ca khám.")
             cursor.execute(
                 "SELECT id FROM medical_records WHERE appointment_id=%s",
                 (appointment_id,),
