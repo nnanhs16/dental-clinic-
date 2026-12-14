@@ -9,6 +9,7 @@ from server.database import get_connection
 
 
 ADMIN_ROLE = "SYSTEM_ADMIN"
+PROTECTED_ROLES = (ADMIN_ROLE, "HR_STAFF", "CLINIC_MANAGER", "CLINIC_OWNER")
 STAFF_ROLES = (
     ADMIN_ROLE, "DOCTOR", "DENTAL_ASSISTANT", "RECEPTIONIST", "NURSE",
     "CLINIC_OWNER", "CLINIC_MANAGER", "ADMIN_STAFF", "HR_STAFF",
@@ -123,8 +124,8 @@ def save_account(cursor, data, actor_id, root, hash_password):
 
     if role not in (*STAFF_ROLES, "PATIENT", previous_role):
         raise ValueError("Vai trò không hợp lệ.")
-    if not root and ADMIN_ROLE in (role, previous_role):
-        raise PermissionError("Chỉ quản trị gốc được quản lý quyền quản trị.")
+    if not root and (role in PROTECTED_ROLES or previous_role in PROTECTED_ROLES):
+        raise PermissionError("Chỉ quản trị gốc được sửa tài khoản quản trị, nhân sự hoặc quản lý.")
     grants = data.get("permissions", [])
     if not isinstance(grants, list) or any(item not in PERMISSIONS for item in grants):
         raise ValueError("Danh sách quyền không hợp lệ.")
@@ -260,7 +261,12 @@ def dispatch(cursor, handler, action, data, user_id, hash_password):
                 by_user.setdefault(row["user_id"], []).append(row["permission_code"])
             for row in rows:
                 row["permissions"] = by_user.get(row["id"], [])
-        return {"rows": rows, "roles": STAFF_ROLES, "permissions": PERMISSIONS}
+        return {
+            "rows": rows,
+            "roles": [role for role in STAFF_ROLES if root or role not in PROTECTED_ROLES],
+            "protected_roles": PROTECTED_ROLES,
+            "permissions": PERMISSIONS,
+        }
     if action == "save_account":
         return save_account(cursor, data, user_id, root, hash_password)
     if action == "settings":
@@ -298,7 +304,7 @@ def dispatch(cursor, handler, action, data, user_id, hash_password):
         row = cursor.fetchone()
         if not row:
             raise ValueError("Không tìm thấy tài khoản.")
-        if row["is_superuser"] or (row["role"] == ADMIN_ROLE and not root):
+        if row["is_superuser"] or (row["role"] in PROTECTED_ROLES and not root):
             raise PermissionError("Không được thu hồi phiên của tài khoản quản trị này.")
         return {"id": target}
     if action == "health":

@@ -1,0 +1,140 @@
+"""Recruitment actions for personnel staff and the management review queue."""
+from datetime import datetime
+import re
+
+from pymysql.err import IntegrityError
+
+from server.admin_handler import integer, string
+
+
+HR_ROLE = "HR_STAFF"
+REVIEW_ROLES = ("CLINIC_MANAGER", "CLINIC_OWNER")
+REVIEW_STATUSES = ("SUBMITTED", "APPROVED", "REJECTED")
+STATUSES = ("NEW", "SCHEDULED", "PASSED", "FAILED", *REVIEW_STATUSES)
+HR_ACTIONS = {"list", "create", "edit", "schedule", "result", "submit"}
+REVIEW_ACTIONS = {"review_queue", "review"}
+
+
+def list_candidates(cursor, data, reviewing):
+    status = string(data, "status", 20, required=False)
+    query = string(data, "search", 120, required=False)
+    allowed = REVIEW_STATUSES if reviewing else STATUSES
+    if status and status not in allowed:
+        raise ValueError("Trạng thái hồ sơ không hợp lệ.")
+    before_id = data.get("before_id")
+    if before_id is not None:
+        before_id = integer(data, "before_id")
+    statuses = (status,) if status else allowed
+    placeholders = ", ".join(["%s"] * len(statuses))
+    cursor.execute(
+        "SELECT id,full_name,email,phone,position,status,interview_at,interview_location,"
+        "interview_note,submitted_at,reviewed_at,review_note,version FROM recruitment_candidates "
+        f"WHERE status IN ({placeholders}) AND (%s IS NULL OR id<%s) "
+        "AND (%s='' OR LOCATE(%s,full_name)>0 OR LOCATE(%s,email)>0 "
+        "OR LOCATE(%s,position)>0 OR CAST(id AS CHAR)=%s) ORDER BY id DESC LIMIT 101",
+        (*statuses, before_id, before_id, query, query, query, query, query),
+    )
+    rows = cursor.fetchall()
+    return {"rows": rows[:100], "next_before_id": rows[99]["id"] if len(rows) > 100 else None}
+
+
+def identity(data):
+    name = string(data, "full_name", 120)
+    email = string(data, "email", 254)
+    phone = string(data, "phone", 25, required=False)
+    position = string(data, "position", 100)
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise ValueError("Email ứng viên không hợp lệ.")
+    if phone and (not re.fullmatch(r"\+?[\d .()-]+", phone)
+                  or not 7 <= sum(char.isdigit() for char in phone) <= 15):
+        raise ValueError("Số điện thoại ứng viên không hợp lệ.")
+    return name, email, phone, position
+
+
+def transition(cursor, action, candidate, data, user_id):
+    candidate_id = candidate["id"]
+    status = candidate["status"]
+    if action == "edit" and status not in REVIEW_STATUSES:
+        cursor.execute(
+            "UPDATE recruitment_candidates SET full_name=%s,email=%s,phone=%s,position=%s,"
+            "version=version+1 WHERE id=%s", (*identity(data), candidate_id),
+        )
+        return
+    if action == "schedule" and status in ("NEW", "SCHEDULED"):
+        raw = string(data, "interview_at", 16)
+        interview_at = datetime.strptime(raw, "%Y-%m-%d %H:%M")
+        if interview_at <= datetime.now() or interview_at.minute not in (0, 30):
+            raise ValueError("Chọn một khung 30 phút trong tương lai, bắt đầu lúc :00 hoặc :30.")
+        location = string(data, "interview_location", 160)
+        try:
+            cursor.execute(
+                "UPDATE recruitment_candidates SET status='SCHEDULED',interview_at=%s,"
+                "interviewer_id=%s,interview_location=%s,version=version+1 WHERE id=%s",
+                (interview_at, user_id, location, candidate_id),
+            )
+        except IntegrityError as exc:
+            if exc.args[0] == 1062:
+                raise ValueError("Bạn đã có lịch phỏng vấn vào khung giờ này.") from exc
+            raise
+        return
+    if action == "result" and status == "SCHEDULED":
+        if candidate["interview_at"] > datetime.now():
+            raise ValueError("Chỉ ghi kết quả khi đã đến giờ phỏng vấn.")
+        outcome = string(data, "outcome", 10)
+        if outcome not in ("PASSED", "FAILED"):
+            raise ValueError("Chọn kết quả phỏng vấn hợp lệ.")
+        note = string(data, "note", 500, required=False)
+        cursor.execute(
+            "UPDATE recruitment_candidates SET status=%s,interview_note=%s,"
+            "version=version+1 WHERE id=%s", (outcome, note, candidate_id),
+        )
+        return
+    if action == "submit" and status == "PASSED":
+        cursor.execute(
+            "UPDATE recruitment_candidates SET status='SUBMITTED',submitted_at=NOW(6),"
+            "version=version+1 WHERE id=%s", (candidate_id,),
+        )
+        return
+    if action == "review" and status == "SUBMITTED":
+        outcome = string(data, "outcome", 10)
+        if outcome not in ("APPROVED", "REJECTED"):
+            raise ValueError("Chọn quyết định phê duyệt hợp lệ.")
+        note = string(data, "note", 500, required=outcome == "REJECTED")
+        cursor.execute(
+            "UPDATE recruitment_candidates SET status=%s, reviewed_by=%s,reviewed_at=NOW(6),"
+            "review_note=%s,version=version+1 WHERE id=%s", (outcome, user_id, note, candidate_id),
+        )
+        return
+    raise ValueError("Trạng thái hiện tại không cho phép thực hiện thao tác này.")
+
+
+def dispatch(cursor, action, data, user_id):
+    cursor.execute("SELECT role,is_active FROM users WHERE id=%s", (user_id,))
+    account = cursor.fetchone()
+    role = account["role"] if account and account["is_active"] else None
+    if not ((role == HR_ROLE and action in HR_ACTIONS)
+            or (role in REVIEW_ROLES and action in REVIEW_ACTIONS)):
+        raise PermissionError("Tài khoản không có quyền thực hiện thao tác tuyển dụng này.")
+
+    if action in ("list", "review_queue"):
+        return list_candidates(cursor, data, role in REVIEW_ROLES)
+    if action == "create":
+        cursor.execute(
+            "INSERT INTO recruitment_candidates(full_name,email,phone,position) VALUES(%s,%s,%s,%s)",
+            identity(data),
+        )
+        return {"id": cursor.lastrowid}
+
+    candidate_id = integer(data, "id")
+    revision = integer(data, "version")
+    cursor.execute(
+        "SELECT id,status,version,interview_at FROM recruitment_candidates WHERE id=%s FOR UPDATE",
+        (candidate_id,),
+    )
+    candidate = cursor.fetchone()
+    if not candidate or (role in REVIEW_ROLES and candidate["status"] not in REVIEW_STATUSES):
+        raise ValueError("Không tìm thấy hồ sơ phù hợp.")
+    if candidate["version"] != revision:
+        raise ValueError("Hồ sơ đã thay đổi. Tải lại trước khi lưu.")
+    transition(cursor, action, candidate, data, user_id)
+    return {"id": candidate_id}

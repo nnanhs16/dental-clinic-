@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS recruitment_candidates (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(120) NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    phone VARCHAR(25) NOT NULL,
+    position VARCHAR(100) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'NEW',
+    interview_at DATETIME NULL,
+    interviewer_id BIGINT NULL,
+    interview_location VARCHAR(160) NULL,
+    interview_note VARCHAR(500) NULL,
+    submitted_at DATETIME(6) NULL,
+    reviewed_by BIGINT NULL,
+    reviewed_at DATETIME(6) NULL,
+    review_note VARCHAR(500) NULL,
+    version INT NOT NULL DEFAULT 1,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uq_recruitment_interview (interviewer_id, interview_at),
+    KEY idx_recruitment_status (status, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

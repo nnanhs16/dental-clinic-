@@ -8,7 +8,7 @@ from datetime import datetime, date, timedelta, timezone
 from zoneinfo import ZoneInfo
 from decimal import Decimal
 
-from server import admin_handler
+from server import admin_handler, recruitment_handler
 from server.database import get_connection
 from server.patient_features import issue_otp, verify_otp, refresh_reminders, tier_for_points
 
@@ -192,8 +192,9 @@ class SocketRequestHandler:
         }
         session_token = packet.get("session_token")
         user_id = None if action in public_actions else self._resolve_session(session_token)
+        staff_action = action.startswith(("admin_", "recruitment_"))
         if action not in public_actions and not user_id:
-            if action.startswith("admin_"):
+            if staff_action:
                 admin_handler.record_event(None, action, "DENIED")
             return _fail("Phiên Socket không hợp lệ hoặc đã hết hiệu lực. Vui lòng đăng nhập lại.")
 
@@ -226,6 +227,10 @@ class SocketRequestHandler:
                         self.sessions[token] = (
                             logged_user, datetime.now(timezone.utc) + timedelta(minutes=duration),
                         )
+                elif action.startswith("recruitment_") and action not in (
+                    "recruitment_list", "recruitment_review_queue",
+                ):
+                    target = result["data"]["id"]
                 elif action == "logout" and session_token:
                     with self.sessions_lock:
                         self.sessions.pop(session_token, None)
@@ -235,27 +240,28 @@ class SocketRequestHandler:
         except (PermissionError, ValueError) as exc:
             result, outcome = _fail(str(exc)), "DENIED"
         except Exception as exc:
-            import traceback
+            print(f"[SERVER ERROR] {action[:80]}: {type(exc).__name__}")
+            result, outcome = _fail("Server không xử lý được yêu cầu. Kiểm tra kết nối và cấu hình cơ sở dữ liệu."), "ERROR"
 
-            print("\n========== SERVER ERROR ==========")
-            print("ACTION:", action)
-            print("ERROR:", repr(exc))
-            traceback.print_exc()
-            print("==================================\n")
-
-            result, outcome = _fail(
-                f"Server error: {type(exc).__name__}: {str(exc)}"
-            ), "ERROR"
-        if (action.startswith("admin_") and action != "admin_audit") or action in ("login", "logout") \
-                or outcome == "ERROR" or (logged_user and outcome == "OK" and action.startswith(
-                    ("create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",
-                     "assistant_update_", "assistant_create_"))):
+        staff_mutation = staff_action and action not in (
+            "admin_audit", "recruitment_list", "recruitment_review_queue",
+        )
+        legacy_mutation = logged_user and outcome == "OK" and action.startswith((
+            "create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",
+            "assistant_update_", "assistant_create_",
+        ))
+        if staff_mutation or action in ("login", "logout") or outcome == "ERROR" or legacy_mutation or (
+            staff_action and outcome == "DENIED"
+        ):
             admin_handler.record_event(logged_user, action, outcome, target)
         return result
 
     def _dispatch(self, cursor, connection, action, data, user_id):
         if action.startswith("admin_"):
             return _ok(admin_handler.dispatch(cursor, self, action[6:], data, user_id, _hash_password))
+        if action.startswith("recruitment_"):
+            command = action.removeprefix("recruitment_")
+            return _ok(recruitment_handler.dispatch(cursor, command, data, user_id))
         if action == "shared_catalog":
             category = admin_handler.string(data, "category", 40)
             cursor.execute("SELECT id,label FROM admin_catalog WHERE category=%s AND is_active=1 "

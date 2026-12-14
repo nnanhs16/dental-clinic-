@@ -2,14 +2,17 @@
 
 Client PySide6 dùng chung luồng đăng nhập TCP của bản `main`. Tài khoản có vai trò
 `SYSTEM_ADMIN` được chuyển vào màn hình quản trị. Quản trị gốc (`is_superuser`)
-có toàn quyền và có thể cấp quyền theo chức năng cho quản trị viên khác.
+có toàn quyền MOD-11 và có thể cấp quyền theo chức năng cho quản trị viên
+khác. Chỉ quản trị gốc được quản lý các tài khoản quản trị, nhân sự và
+quản lý phòng khám. Tài khoản nhân sự và quản lý dùng cùng màn đăng nhập để
+mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
 
 ## Cài đặt và chạy
 
-1. Với cơ sở dữ liệu mới, nhập `database/dental_clinic.sql`. Với cơ sở dữ liệu
+1. Với cơ sở dữ liệu mới, nhập `database/dental_clinic (1).sql`. Với cơ sở dữ liệu
    hiện có, giữ nguyên dữ liệu. Sau đó chạy `database/mod11_admin.sql` vào
    cơ sở dữ liệu ứng dụng.
-2. Cấu hình MySQL và môi trường Python theo [README Socket](README_SOCKET.md).
+2. Cấu hình thông số kết nối MySQL trong `.env` và cài thư viện bằng `pip install -r requirements.txt`.
 3. Đặt mật khẩu mới cho tài khoản quản trị gốc mẫu bằng
    `python -m server.setup_admin admin`. Để tạo quản trị gốc mới, truyền tên tài
    khoản mới và `--email`. Công cụ nhập mật khẩu ẩn trên máy chủ.

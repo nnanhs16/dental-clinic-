@@ -12,7 +12,9 @@ from client.controllers.auth_controller import AuthController
 from client.models.auth_model import AuthModel
 from client.views.auth.login_page import LoginPage
 from client.models.system_admin import AdminModel
+from client.models.recruitment import RecruitmentModel
 from client.views.system_admin import AdminWindow
+from client.views.recruitment import RecruitmentWindow
 
 # Patient
 from client.views.patient.main_window import PatientMainWindow
@@ -87,7 +89,15 @@ class PatientLoginWindow(QMainWindow):
         # ==========================================
 
         if role == "SYSTEM_ADMIN":
-            window = AdminWindow(AdminModel(self.socket_service))
+            window = AdminWindow(AdminModel(self.socket_service), user_data)
+
+        elif role == "HR_STAFF":
+            window = RecruitmentWindow(RecruitmentModel(self.socket_service), user_data)
+
+        elif role in ("CLINIC_MANAGER", "CLINIC_OWNER"):
+            window = RecruitmentWindow(
+                RecruitmentModel(self.socket_service), user_data, reviewing=True,
+            )
 
         elif role == "PATIENT":
 

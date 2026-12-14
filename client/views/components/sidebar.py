@@ -8,7 +8,7 @@ from PySide6.QtCore import Signal, Qt
 class Sidebar(QFrame):
     page_changed = Signal(str)
 
-    def __init__(self):
+    def __init__(self, menus=None, account="QUẢN TRỊ HỆ THỐNG"):
         super().__init__()
 
         self.setFixedWidth(245)
@@ -65,10 +65,10 @@ class Sidebar(QFrame):
         self.layout_main.setSpacing(8)
 
         self.create_brand()
-        self.create_menu()
+        self.create_menu(menus)
 
         self.layout_main.addStretch()
-        self.create_user_info()
+        self.create_user_info(account)
 
     def create_brand(self):
         brand = QLabel("DENTAL CARE")
@@ -81,12 +81,12 @@ class Sidebar(QFrame):
         self.layout_main.addWidget(subtitle)
         self.layout_main.addSpacing(30)
 
-    def create_menu(self):
+    def create_menu(self, menus):
         section = QLabel("MENU CHÍNH")
         section.setObjectName("section")
         self.layout_main.addWidget(section)
 
-        menus = [
+        default_menus = [
             ("⌂", "Tổng quan", "dashboard"),
             ("♙", "Bệnh nhân", "patients"),
             ("▦", "Lịch hẹn", "appointments"),
@@ -99,19 +99,17 @@ class Sidebar(QFrame):
 
         self.buttons = {}
 
-        for icon, title, page_id in menus:
-            button = QPushButton(f"{icon}    {title}")
-            button.setCheckable(True)
+        for icon, title, page_id in default_menus if menus is None else menus:
+            self.add_menu_item(f"{icon}    {title}" if icon else title, page_id)
+        if self.buttons:
+            next(iter(self.buttons.values())).setChecked(True)
 
-            button.clicked.connect(
-                lambda checked=False, p=page_id:
-                self.change_page(p)
-            )
-
-            self.layout_main.addWidget(button)
-            self.buttons[page_id] = button
-
-        self.buttons["dashboard"].setChecked(True)
+    def add_menu_item(self, title, page_id):
+        button = QPushButton(title)
+        button.setCheckable(True)
+        button.clicked.connect(lambda checked=False: self.change_page(page_id))
+        self.layout_main.insertWidget(4 + len(self.buttons), button)
+        self.buttons[page_id] = button
 
     def change_page(self, page_id):
         for button in self.buttons.values():
@@ -120,8 +118,8 @@ class Sidebar(QFrame):
         self.buttons[page_id].setChecked(True)
         self.page_changed.emit(page_id)
 
-    def create_user_info(self):
-        user = QLabel("QUẢN TRỊ HỆ THỐNG")
+    def create_user_info(self, account):
+        user = QLabel(account)
         user.setStyleSheet("""
             color: white;
             font-weight: bold;

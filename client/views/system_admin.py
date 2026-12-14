@@ -1,10 +1,12 @@
 """Client quản trị MOD-11 dùng chung phiên đăng nhập Dental Care."""
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox,
-    QPushButton, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
+    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
+
+from client.views.staff_workspace import StaffWorkspace
 
 
 PERMISSION_LABELS = {
@@ -41,36 +43,17 @@ class BackupJob(QThread):
         self.completed.emit(self.model.request(self.action, self.payload, timeout=260))
 
 
-class AdminWindow(QMainWindow):
-    logout_requested = Signal()
-
-    def __init__(self, model):
-        super().__init__()
+class AdminWindow(StaffWorkspace):
+    def __init__(self, model, user=None):
+        super().__init__("Quản trị hệ thống", user)
         self.model = model
-        self.setWindowTitle("Dental Clinic — Quản trị hệ thống")
-        self.resize(1100, 700)
         self.pages = {}
         self.summary = {}
         self.account_options = {}
         self.restore_database = ""
         self.job = None
-
-        container = QWidget(self)
-        self.setCentralWidget(container)
-        layout = QVBoxLayout(container)
-        header = QHBoxLayout()
-        header.addWidget(QLabel("Quản trị hệ thống"))
-        header.addStretch()
-        logout = QPushButton("Đăng xuất")
-        logout.clicked.connect(self.logout_requested.emit)
-        header.addWidget(logout)
-        layout.addLayout(header)
-        self.status = QLabel()
-        layout.addWidget(self.status)
-        self.tabs = QTabWidget()
-        layout.addWidget(self.tabs)
         self.build_pages()
-        self.tabs.currentChanged.connect(self.refresh_current)
+        self.page_changed.connect(self.refresh)
 
     def closeEvent(self, event):
         if self.job is not None:
@@ -95,13 +78,14 @@ class AdminWindow(QMainWindow):
         refresh.clicked.connect(lambda: self.refresh(key))
         controls.addWidget(refresh)
         self.pages[key] = {"widget": widget, "layout": layout, "controls": controls, "rows": []}
-        self.tabs.addTab(widget, title)
+        self.add_workspace_page(key, title, widget)
         return layout, controls
 
     def build_pages(self):
         layout, _ = self.page("dashboard", "Tổng quan")
         self.dashboard = QLabel()
         self.dashboard.setWordWrap(True)
+        self.dashboard.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.dashboard)
         layout.addStretch()
         summary = self.call("dashboard")
@@ -120,7 +104,8 @@ class AdminWindow(QMainWindow):
         if key in ("settings", "health"):
             page["details"] = QLabel()
             page["details"].setWordWrap(True)
-            if key == "settings":
+            page["details"].setTextFormat(Qt.TextFormat.PlainText)
+            if key == "settings" and "settings" in self.summary["permissions"]:
                 self.button(controls, "Sửa tham số", self.edit_setting)
             layout.addWidget(page["details"])
             layout.addStretch()
@@ -167,7 +152,7 @@ class AdminWindow(QMainWindow):
         controls.addWidget(entry)
 
     def refresh_current(self, *_):
-        current = self.tabs.currentWidget()
+        current = self.stack.currentWidget()
         for key, page in self.pages.items():
             if page["widget"] is current:
                 self.refresh(key)
@@ -216,7 +201,7 @@ class AdminWindow(QMainWindow):
     def render_dashboard(self):
         labels = {"accounts": "Tổng tài khoản", "active_accounts": "Tài khoản hoạt động",
                   "recent_errors": "Lỗi trong 24 giờ", "active_sessions": "Phiên đang hoạt động"}
-        lines = [f"{label}: {self.summary[key] or 0}" for key, label in labels.items()
+        lines = [f"{label}: {int(self.summary[key] or 0)}" for key, label in labels.items()
                  if key in self.summary]
         health = self.health_text(self.summary)
         if health:
@@ -269,9 +254,7 @@ class AdminWindow(QMainWindow):
         password.setEchoMode(QLineEdit.EchoMode.Password)
         role = QComboBox()
         roles = self.account_options["roles"]
-        if not self.summary["root"]:
-            roles = [name for name in roles if name != "SYSTEM_ADMIN"]
-        if row.get("role") == "SYSTEM_ADMIN" and not self.summary["root"]:
+        if row.get("role") in self.account_options["protected_roles"] and not self.summary["root"]:
             QMessageBox.warning(self, "Tài khoản", "Chỉ quản trị gốc được sửa tài khoản này.")
             return
         if row.get("role") == "PATIENT":

@@ -1,0 +1,264 @@
+"""Recruitment and manager review screens."""
+from datetime import datetime, timedelta
+
+from PySide6.QtCore import QDateTime, Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
+    QFormLayout, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+)
+
+from client.views.staff_workspace import StaffWorkspace
+
+
+STATUS = {
+    "NEW": "Mới tiếp nhận", "SCHEDULED": "Đã xếp lịch", "PASSED": "Phỏng vấn đạt",
+    "FAILED": "Phỏng vấn chưa đạt", "SUBMITTED": "Chờ phê duyệt",
+    "APPROVED": "Đã duyệt", "REJECTED": "Từ chối",
+}
+COLUMNS = {
+    "id": "Mã", "full_name": "Ứng viên", "position": "Vị trí", "status": "Trạng thái",
+    "interview_at": "Lịch phỏng vấn", "interview_location": "Địa điểm",
+}
+PROFILE_FIELDS = {
+    "full_name": ("Họ tên", 120), "email": ("Email", 254),
+    "phone": ("Điện thoại", 25), "position": ("Vị trí ứng tuyển", 100),
+}
+
+
+class RecruitmentWindow(StaffWorkspace):
+    def __init__(self, model, user, *, reviewing=False):
+        title = "Duyệt hồ sơ tuyển dụng" if reviewing else "Nhân sự - Tuyển dụng"
+        super().__init__(title, user)
+        self.model = model
+        self.reviewing = reviewing
+        self.rows = []
+        self.next_cursor = None
+        self.history = [None]
+        self.actions = []
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        filters = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Tên, email, vị trí hoặc mã ứng viên")
+        self.search.setMaxLength(120)
+        self.search.returnPressed.connect(self.reload)
+        filters.addWidget(self.search, 1)
+        self.status_filter = QComboBox()
+        self.status_filter.addItem("Tất cả trạng thái", "")
+        for value, label in STATUS.items():
+            if not reviewing or value in ("SUBMITTED", "APPROVED", "REJECTED"):
+                self.status_filter.addItem(label, value)
+        if reviewing:
+            self.status_filter.setCurrentIndex(self.status_filter.findData("SUBMITTED"))
+        self.status_filter.currentIndexChanged.connect(self.reload)
+        filters.addWidget(self.status_filter)
+        self.button(filters, "Tìm / Tải lại", self.reload)
+        layout.addLayout(filters)
+
+        toolbar = QHBoxLayout()
+        if reviewing:
+            self.row_action(toolbar, "Phê duyệt / Từ chối", self.review, {"SUBMITTED"})
+        else:
+            self.button(toolbar, "Thêm ứng viên", self.edit)
+            self.row_action(toolbar, "Sửa hồ sơ", self.edit, {"NEW", "SCHEDULED", "PASSED", "FAILED"})
+            self.row_action(toolbar, "Xếp lịch", self.schedule, {"NEW", "SCHEDULED"})
+            self.row_action(toolbar, "Ghi kết quả", self.result, {"SCHEDULED"})
+            self.row_action(toolbar, "Chuyển phê duyệt", self.submit, {"PASSED"})
+        self.row_action(toolbar, "Xem chi tiết", self.detail, set(STATUS))
+        toolbar.addStretch()
+        layout.addLayout(toolbar)
+
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(list(COLUMNS.values()))
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.itemSelectionChanged.connect(self.update_actions)
+        layout.addWidget(self.table, 1)
+        footer = QHBoxLayout()
+        self.count = QLabel()
+        footer.addWidget(self.count)
+        footer.addStretch()
+        self.previous = self.button(footer, "Trang trước", lambda: self.turn_page(False))
+        self.next_page = self.button(footer, "Trang sau", lambda: self.turn_page(True))
+        layout.addLayout(footer)
+        self.add_workspace_page("recruitment", title, page)
+        self.reload()
+
+    @staticmethod
+    def button(layout, label, callback):
+        button = QPushButton(label)
+        button.clicked.connect(lambda: callback())
+        layout.addWidget(button)
+        return button
+
+    def row_action(self, layout, label, callback, statuses):
+        def run():
+            row = self.selected()
+            if row and row["status"] in statuses:
+                callback(row)
+
+        self.actions.append((self.button(layout, label, run), statuses))
+
+    def selected(self):
+        selected = self.table.selectionModel().selectedRows()
+        return self.rows[selected[0].row()] if selected else None
+
+    def update_actions(self):
+        row = self.selected()
+        for button, statuses in self.actions:
+            button.setEnabled(bool(row and row["status"] in statuses))
+
+    def request(self, action, data):
+        result = self.model.request(action, data)
+        if not result.get("success"):
+            self.status.setText(result.get("message") or "Không thể xử lý yêu cầu.")
+            return None
+        return result["data"]
+
+    def reload(self, *_):
+        self.load([None])
+
+    def turn_page(self, forward):
+        history = [*self.history, self.next_cursor] if forward else self.history[:-1]
+        self.load(history)
+
+    def load(self, history):
+        data = self.request("review_queue" if self.reviewing else "list", {
+            "search": self.search.text().strip(), "status": self.status_filter.currentData(),
+            "before_id": history[-1],
+        })
+        self.table.clearSelection()
+        if data is None:
+            self.rows = []
+            self.table.setRowCount(0)
+            self.count.clear()
+            self.previous.setEnabled(False)
+            self.next_page.setEnabled(False)
+            self.update_actions()
+            return
+        self.status.clear()
+        self.history = history
+        self.rows = data["rows"]
+        self.next_cursor = data["next_before_id"]
+        self.table.setRowCount(len(self.rows))
+        for i, row in enumerate(self.rows):
+            for j, key in enumerate(COLUMNS):
+                value = STATUS[row[key]] if key == "status" else row.get(key)
+                item = QTableWidgetItem(str(value) if value is not None else "")
+                self.table.setItem(i, j, item)
+        self.count.setText(f"Trang {len(history)} · {len(self.rows)} hồ sơ")
+        self.previous.setEnabled(len(history) > 1)
+        self.next_page.setEnabled(self.next_cursor is not None)
+        self.update_actions()
+
+    def detail(self, row):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Hồ sơ #{row['id']}")
+        form = QFormLayout(dialog)
+        fields = {**COLUMNS, "email": "Email", "phone": "Điện thoại",
+                  "interview_note": "Nhận xét phỏng vấn", "submitted_at": "Chuyển duyệt lúc",
+                  "reviewed_at": "Duyệt lúc", "review_note": "Ghi chú phê duyệt"}
+        for key, label in fields.items():
+            value = STATUS[row[key]] if key == "status" else row.get(key)
+            text = QLabel(str(value or "—"))
+            text.setWordWrap(True)
+            text.setTextFormat(Qt.TextFormat.PlainText)
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            form.addRow(label, text)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        dialog.resize(520, 400)
+        dialog.exec()
+
+    def edit(self, row=None):
+        dialog, form = self.form("Sửa hồ sơ" if row else "Thêm ứng viên")
+        entries = {}
+        for key, (label, length) in PROFILE_FIELDS.items():
+            field = QLineEdit((row or {}).get(key, ""))
+            field.setMaxLength(length)
+            entries[key] = field
+            form.addRow(label, field)
+        self.save_dialog(dialog, form, "edit" if row else "create", row,
+                         lambda: {key: field.text() for key, field in entries.items()})
+
+    def schedule(self, row):
+        dialog, form = self.form("Xếp lịch phỏng vấn")
+        start = datetime.now().replace(second=0, microsecond=0)
+        start += timedelta(minutes=30 - start.minute % 30)
+        if row.get("interview_at"):
+            start = max(start, datetime.fromisoformat(row["interview_at"]))
+        when = QDateTimeEdit(QDateTime.fromString(start.strftime("%Y-%m-%d %H:%M"), "yyyy-MM-dd HH:mm"))
+        when.setCalendarPopup(True)
+        when.setDisplayFormat("dd/MM/yyyy HH:mm")
+        location = QLineEdit(row.get("interview_location") or "")
+        location.setMaxLength(160)
+        form.addRow("Giờ bắt đầu (:00 hoặc :30)", when)
+        form.addRow("Địa điểm hoặc liên kết", location)
+        self.save_dialog(dialog, form, "schedule", row, lambda: {
+            "interview_at": when.dateTime().toString("yyyy-MM-dd HH:mm"),
+            "interview_location": location.text(),
+        })
+
+    def result(self, row):
+        self.outcome_dialog(row, "result", "Kết quả phỏng vấn", ("PASSED", "FAILED"))
+
+    def review(self, row):
+        self.outcome_dialog(row, "review", "Phê duyệt hồ sơ", ("APPROVED", "REJECTED"))
+
+    def outcome_dialog(self, row, action, title, options):
+        dialog, form = self.form(title)
+        outcome = QComboBox()
+        for value in options:
+            outcome.addItem(STATUS[value], value)
+        note = QLineEdit()
+        note.setMaxLength(500)
+        form.addRow("Kết quả", outcome)
+        form.addRow("Ghi chú", note)
+        self.save_dialog(dialog, form, action, row,
+                         lambda: {"outcome": outcome.currentData(), "note": note.text()})
+
+    def submit(self, row):
+        answer = QMessageBox.question(self, "Chuyển phê duyệt",
+                                      f"Chuyển hồ sơ #{row['id']} vào danh sách chờ quản lý duyệt?")
+        if answer == QMessageBox.StandardButton.Yes:
+            if self.request("submit", self.row_data(row)) is not None:
+                self.reload()
+                self.status.setText("Đã chuyển hồ sơ cho quản lý.")
+
+    def form(self, title):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.setMinimumWidth(480)
+        return dialog, QFormLayout(dialog)
+
+    @staticmethod
+    def row_data(row):
+        return {"id": row["id"], "version": row["version"]} if row else {}
+
+    def save_dialog(self, dialog, form, action, row, payload):
+        feedback = QLabel()
+        feedback.setTextFormat(Qt.TextFormat.PlainText)
+        feedback.setWordWrap(True)
+        form.addRow(feedback)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        form.addRow(buttons)
+
+        def save():
+            if self.request(action, {**self.row_data(row), **payload()}) is None:
+                feedback.setText(self.status.text())
+                return
+            dialog.accept()
+            self.reload()
+            self.status.setText("Đã lưu hồ sơ.")
+
+        buttons.accepted.connect(save)
+        buttons.rejected.connect(dialog.reject)
+        dialog.exec()
