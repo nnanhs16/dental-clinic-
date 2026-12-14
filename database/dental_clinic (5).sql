@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 14, 2026 lúc 11:41 AM
+-- Thời gian đã tạo: Th12 14, 2026 lúc 06:13 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.1.25
 
@@ -94,7 +94,42 @@ INSERT INTO `admin_audit` (`id`, `occurred_at`, `user_id`, `action`, `outcome`, 
 (51, '2026-12-14 17:27:40.959821', NULL, 'login', 'DENIED', NULL),
 (52, '2026-12-14 17:27:45.902031', 10, 'login', 'OK', NULL),
 (53, '2026-12-14 17:27:52.004406', 10, 'logout', 'OK', NULL),
-(54, '2026-12-14 17:27:59.919284', 8, 'login', 'OK', NULL);
+(54, '2026-12-14 17:27:59.919284', 8, 'login', 'OK', NULL),
+(55, '2026-12-14 17:53:03.708304', 10, 'login', 'OK', NULL),
+(56, '2026-12-14 17:53:34.960587', 10, 'assistant_create_equipment_report', 'OK', NULL),
+(57, '2026-12-14 17:54:51.710143', 10, 'assistant_create_equipment_handover', 'OK', NULL),
+(58, '2026-12-14 17:56:11.450193', 10, 'assistant_create_supply_report', 'OK', NULL),
+(59, '2026-12-14 18:04:51.680541', 7, 'login', 'OK', NULL),
+(60, '2026-12-14 18:05:18.739948', 7, 'logout', 'OK', NULL),
+(61, '2026-12-14 18:05:26.650911', 8, 'login', 'OK', NULL),
+(62, '2026-12-14 18:37:56.246490', 8, 'login', 'OK', NULL),
+(63, '2026-12-14 18:39:03.494311', 8, 'logout', 'OK', NULL),
+(64, '2026-12-14 18:39:24.226252', 10, 'login', 'OK', NULL),
+(65, '2026-12-14 18:44:40.728381', 10, 'login', 'OK', NULL),
+(66, '2026-12-14 18:50:01.704088', 10, 'assistant_create_equipment_handover', 'OK', NULL),
+(67, '2026-12-14 18:51:03.865447', 10, 'login', 'OK', NULL),
+(68, '2026-12-14 19:00:16.869048', 10, 'login', 'OK', NULL),
+(69, '2026-12-14 19:07:38.540061', 10, 'login', 'OK', NULL),
+(70, '2026-12-14 19:11:55.173026', 10, 'logout', 'OK', NULL),
+(71, '2026-12-14 19:12:03.169790', 8, 'login', 'OK', NULL),
+(72, '2026-12-14 19:12:16.974501', 8, 'doctor_update_medical_record', 'OK', NULL),
+(73, '2026-12-14 19:12:35.536996', 8, 'logout', 'OK', NULL),
+(74, '2026-12-14 19:13:00.522738', 10, 'login', 'OK', NULL),
+(75, '2026-12-14 22:19:31.737384', 11, 'login', 'OK', NULL),
+(76, '2026-12-14 22:24:27.993480', 11, 'logout', 'OK', NULL),
+(77, '2026-12-14 22:24:50.060618', 12, 'login', 'OK', NULL),
+(78, '2026-12-14 23:10:50.336202', 10, 'login', 'OK', NULL),
+(79, '2026-12-14 23:33:06.346489', 12, 'login', 'OK', NULL),
+(80, '2026-12-14 23:33:57.950177', 11, 'login', 'OK', NULL),
+(81, '2026-12-14 23:46:04.104447', 12, 'login', 'OK', NULL),
+(82, '2026-12-14 23:48:42.117221', 11, 'login', 'OK', NULL),
+(83, '2026-12-14 23:50:06.013355', NULL, 'login', 'DENIED', NULL),
+(84, '2026-12-14 23:50:12.696445', 8, 'login', 'OK', NULL),
+(85, '2026-12-14 23:52:30.702622', 8, 'doctor_create_medical_record', 'OK', NULL),
+(86, '2026-12-14 23:54:07.369997', 10, 'login', 'OK', NULL),
+(87, '2026-12-14 23:55:37.169982', NULL, 'login', 'DENIED', NULL),
+(88, '2026-12-14 23:55:47.132161', 10, 'login', 'OK', NULL),
+(89, '2026-12-15 00:11:57.537784', 10, 'login', 'OK', NULL);
 
 -- --------------------------------------------------------
 
@@ -214,6 +249,14 @@ CREATE TABLE `assistant_equipment_handover` (
   `created_at` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Đang đổ dữ liệu cho bảng `assistant_equipment_handover`
+--
+
+INSERT INTO `assistant_equipment_handover` (`id`, `assistant_id`, `appointment_id`, `handover_date`, `receiver_name`, `handover_note`, `status`, `confirmed_at`, `created_at`) VALUES
+(1, 10, NULL, '2026-12-14 17:54:51', 'như', 'bàn giao', 'COMPLETED', '2026-12-14 17:55:05', '2026-12-14 17:54:51'),
+(2, 10, NULL, '2026-12-14 18:50:01', 'linh', 'giao ca', 'COMPLETED', '2026-12-14 18:50:09', '2026-12-14 18:50:01');
+
 -- --------------------------------------------------------
 
 --
@@ -227,7 +270,15 @@ CREATE TABLE `assistant_equipment_handover_items` (
   `quantity` int(11) NOT NULL DEFAULT 1,
   `condition_status` enum('GOOD','NEEDS_CLEANING','DAMAGED','MISSING') NOT NULL DEFAULT 'GOOD',
   `note` text DEFAULT NULL
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `assistant_equipment_handover_items`
+--
+
+INSERT INTO `assistant_equipment_handover_items` (`id`, `handover_id`, `equipment_name`, `quantity`, `condition_status`, `note`) VALUES
+(1, 1, 'gương, kìm', 2, 'GOOD', ''),
+(2, 2, 'Kìm', 1, 'NEEDS_CLEANING', '');
 
 -- --------------------------------------------------------
 
@@ -247,7 +298,14 @@ CREATE TABLE `assistant_equipment_reports` (
   `resolution_note` text DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `assistant_equipment_reports`
+--
+
+INSERT INTO `assistant_equipment_reports` (`id`, `assistant_id`, `appointment_id`, `equipment_name`, `report_type`, `quantity`, `description`, `status`, `resolution_note`, `created_at`, `updated_at`) VALUES
+(1, 10, NULL, 'Kìm nha khoa', 'MISSING', 1, 'Thiếu', 'PENDING', NULL, '2026-12-14 17:53:34', '2026-12-14 17:53:34');
 
 -- --------------------------------------------------------
 
@@ -300,7 +358,14 @@ CREATE TABLE `assistant_supply_reports` (
   `resolution_note` text DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `assistant_supply_reports`
+--
+
+INSERT INTO `assistant_supply_reports` (`id`, `assistant_id`, `supply_name`, `current_quantity`, `minimum_quantity`, `requested_quantity`, `unit`, `report_type`, `description`, `status`, `resolution_note`, `created_at`, `updated_at`) VALUES
+(1, 10, 'kìm', 3, 5, 8, 'chiếc', 'RESTOCK', NULL, 'PENDING', NULL, '2026-12-14 17:56:11', '2026-12-14 17:56:11');
 
 -- --------------------------------------------------------
 
@@ -636,7 +701,30 @@ INSERT INTO `medical_records` (`id`, `examination_date`, `service_name`, `diagno
 (1, '2026-11-24 10:00:00.000000', 'Khám răng tổng quát', 'Răng có mảng bám', 'Chưa phát hiện vấn đề nghiêm trọng', 'Vệ sinh răng miệng định kỳ', '2027-01-24', '2026-11-24 16:02:07.538491', 1, 3, 1, 1),
 (2, '2026-12-10 00:37:53.433334', 'Lấy cao răng', 'sâu răng', '', '', NULL, '2026-12-10 00:37:53.433334', 3, 4, 2, 1),
 (3, '2026-12-13 13:49:26.134381', 'Khám răng tổng quát', 'tủy bị sâu', 'sâu răng', 'đục tủy', '2026-12-22', '2026-12-13 13:49:26.134381', 12, 8, 5, 1),
-(4, '2026-12-13 15:17:16.875472', 'Tẩy trắng răng', 'cao răng', 'nhức, khó chịu', 'lấy cao', '2026-12-24', '2026-12-13 15:17:16.875472', 22, 8, 5, 1);
+(4, '2026-12-13 15:17:16.875472', 'Tẩy trắng răng', 'cao răng', 'nhức, khó chịu', 'lấy cao', '2026-12-24', '2026-12-13 15:17:16.875472', 22, 8, 5, 1),
+(5, '2026-12-14 23:52:30.661634', 'Khám răng tổng quát', 'Sâu răng, mọc răng khôn', 'Đau, nhức hàm', 'nhổ răng khôn, lấy tủy', '2026-12-25', '2026-12-14 23:52:30.661634', 21, 8, 6, 1);
+
+-- --------------------------------------------------------
+
+--
+-- Cấu trúc bảng cho bảng `nurse_appointment_assignments`
+--
+
+CREATE TABLE `nurse_appointment_assignments` (
+  `id` bigint(20) NOT NULL,
+  `nurse_id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) NOT NULL,
+  `assigned_by` bigint(20) DEFAULT NULL,
+  `assigned_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `status` varchar(20) NOT NULL DEFAULT 'ASSIGNED'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `nurse_appointment_assignments`
+--
+
+INSERT INTO `nurse_appointment_assignments` (`id`, `nurse_id`, `appointment_id`, `assigned_by`, `assigned_at`, `status`) VALUES
+(1, 6, 2, NULL, '2026-12-13 22:27:58.608272', 'ASSIGNED');
 
 -- --------------------------------------------------------
 
@@ -803,6 +891,66 @@ INSERT INTO `patient_otp_codes` (`id`, `user_id`, `channel`, `purpose`, `code_ha
 -- --------------------------------------------------------
 
 --
+-- Cấu trúc bảng cho bảng `reception_activity_log`
+--
+
+CREATE TABLE `reception_activity_log` (
+  `id` bigint(20) NOT NULL,
+  `actor_id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) DEFAULT NULL,
+  `action` varchar(50) NOT NULL,
+  `details` text DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `reception_activity_log`
+--
+
+INSERT INTO `reception_activity_log` (`id`, `actor_id`, `appointment_id`, `action`, `details`, `created_at`) VALUES
+(1, 4, NULL, 'PATIENT_CREATE', 'patient_id=2; patient_code=BN10F2CED54A', '2026-12-08 23:39:40.498569'),
+(2, 4, 2, 'APPOINTMENT_CREATE', 'Tẩy trắng răng', '2026-12-08 23:49:56.519020'),
+(3, 4, 3, 'APPOINTMENT_CREATE', 'Tẩy trắng răng', '2026-12-08 23:50:45.840292'),
+(4, 4, 4, 'APPOINTMENT_CREATE', 'Lấy cao răng', '2026-12-08 23:56:12.402468'),
+(5, 4, 4, 'APPOINTMENT_STATUS', 'CONFIRMED', '2026-12-08 23:56:48.277402'),
+(6, 4, 4, 'APPOINTMENT_STATUS', 'CONFIRMED', '2026-12-08 23:56:53.527274'),
+(7, 4, 4, 'APPOINTMENT_STATUS', 'WAITING', '2026-12-08 23:56:58.279228'),
+(8, 4, 4, 'APPOINTMENT_STATUS', 'NO_SHOW', '2026-12-08 23:57:02.919149'),
+(9, 4, 4, 'APPOINTMENT_STATUS', 'CONFIRMED', '2026-12-08 23:57:06.208833'),
+(10, 4, 3, 'APPOINTMENT_STATUS', 'NO_SHOW', '2026-12-08 23:57:09.122446'),
+(11, 4, 4, 'APPOINTMENT_STATUS', 'WAITING', '2026-12-10 00:38:53.377715'),
+(12, 4, 2, 'CHECK_IN', 'Lễ tân xác nhận bệnh nhân đã đến.', '2026-12-13 10:23:43.019629'),
+(13, 4, 2, 'CHECK_IN', 'Lễ tân xác nhận bệnh nhân đã đến.', '2026-12-13 13:15:41.899193'),
+(14, 4, 4, 'UPDATE_APPOINTMENT_STATUS', 'WAITING -> CONFIRMED', '2026-12-14 12:35:25.570548');
+
+-- --------------------------------------------------------
+
+--
+-- Cấu trúc bảng cho bảng `reception_intake`
+--
+
+CREATE TABLE `reception_intake` (
+  `id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) NOT NULL,
+  `preparation_status` varchar(20) NOT NULL DEFAULT 'NOT_STARTED',
+  `temperature` varchar(20) DEFAULT NULL,
+  `blood_pressure` varchar(30) DEFAULT NULL,
+  `initial_note` text NOT NULL,
+  `recorded_by` bigint(20) NOT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `updated_at` datetime(6) NOT NULL DEFAULT current_timestamp(6) ON UPDATE current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `reception_intake`
+--
+
+INSERT INTO `reception_intake` (`id`, `appointment_id`, `preparation_status`, `temperature`, `blood_pressure`, `initial_note`, `recorded_by`, `created_at`, `updated_at`) VALUES
+(1, 2, 'IN_PROGRESS', NULL, NULL, '', 4, '2026-12-13 10:23:43.015508', '2026-12-14 10:45:47.353930');
+
+-- --------------------------------------------------------
+
+--
 -- Cấu trúc bảng cho bảng `reviews`
 --
 
@@ -892,7 +1040,9 @@ INSERT INTO `users` (`id`, `password`, `last_login`, `is_superuser`, `username`,
 (7, 'pbkdf2_sha256$720000$vm7C55NSDG4UwP0F$dHxB8t7UTztqhmmlynQLRpNeHaN/IisBzcEVNGn3rko=', NULL, 0, 'ngocanh', '', '', 'nnanhs222@gmaill.com', 0, 1, '2026-12-05 01:04:32.061965', 'PATIENT', '0748565643', '2026-12-05 01:04:32.061965', '2026-12-13 02:14:09.461600', 0, 0),
 (8, 'pbkdf2_sha256$720000$EdMWa3jETCvkdR68$G5RfMZu6Q/f02X//7dj8kwEdiVn30mwTfqyEvRUChQo=', NULL, 0, 'doctor', 'C', 'Nguyễn Văn', 'doctor_c@dental.local', 0, 1, '2026-12-10 00:26:59.821485', 'DOCTOR', NULL, '2026-12-10 00:26:59.821485', '2026-12-10 00:30:17.563736', 0, 0),
 (9, 'pbkdf2_sha256$720000$La9JDVau8o5_g-Nm$4B1Z4sQk/QAxVkDcTSXea60EV9N8EDk1eLMvXhuRtPA=', NULL, 0, 'nguyenngocanh', '', '', 'kimchingonqua38@gmail.com', 0, 1, '2026-12-13 10:30:31.239878', 'PATIENT', '0835605553', '2026-12-13 10:30:31.239878', '2026-12-13 10:54:24.531627', 0, 0),
-(10, 'pbkdf2_sha256$720000$AI25V6WhW3zB71Xx$bw2ANRypOmRYWroPaksXaiSjEy6OHo6UzxrK7oSOvWk=', NULL, 0, 'assistant01', 'Phụ tá', 'Nha khoa', 'assistant01@gmail.com', 0, 1, '2026-12-13 16:05:49.304870', 'DENTAL_ASSISTANT', NULL, '2026-12-13 16:05:49.304870', '2026-12-13 16:05:49.304870', 0, 0);
+(10, 'pbkdf2_sha256$720000$AI25V6WhW3zB71Xx$bw2ANRypOmRYWroPaksXaiSjEy6OHo6UzxrK7oSOvWk=', NULL, 0, 'assistant01', 'Phụ tá', 'Nha khoa', 'assistant01@gmail.com', 0, 1, '2026-12-13 16:05:49.304870', 'DENTAL_ASSISTANT', NULL, '2026-12-13 16:05:49.304870', '2026-12-13 16:05:49.304870', 0, 0),
+(11, 'pbkdf2_sha256$720000$5gU0e-5sD0yCitA3$ylwnd3gJ4TlbZ7ZPB/KdfHSsP7u4RJnKQQU4AK3BZl8=', NULL, 0, 'reception01', 'Le tan', '', 'reception01@dental.local', 0, 1, '2026-12-08 23:36:40.419539', 'RECEPTIONIST', NULL, '2026-12-08 23:36:40.419539', '2026-12-08 23:36:40.419539', 0, 0),
+(12, 'pbkdf2_sha256$720000$ds0tTL1Ow2NDAbUn$sf/IhDPWe4piCO8fDUUA1T1GzhHlOEh60q1OQgrggh8=', NULL, 0, 'Thùy Linh', 'Linh', 'Nguyễn Thùy', 'linhnguyen@gmail.com', 0, 1, '2026-12-09 10:48:33.086179', 'NURSE', NULL, '2026-12-09 10:48:33.086179', '2026-12-09 10:48:33.086179', 0, 0);
 
 -- --------------------------------------------------------
 
@@ -1097,6 +1247,16 @@ ALTER TABLE `medical_records`
   ADD KEY `medical_records_patient_id_a9bed619_fk_patients_id` (`patient_id`);
 
 --
+-- Chỉ mục cho bảng `nurse_appointment_assignments`
+--
+ALTER TABLE `nurse_appointment_assignments`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_nurse_appointment` (`nurse_id`,`appointment_id`),
+  ADD KEY `idx_nurse_id` (`nurse_id`),
+  ADD KEY `idx_appointment_id` (`appointment_id`),
+  ADD KEY `idx_assigned_by` (`assigned_by`);
+
+--
 -- Chỉ mục cho bảng `patients`
 --
 ALTER TABLE `patients`
@@ -1141,6 +1301,22 @@ ALTER TABLE `patient_notifications`
 ALTER TABLE `patient_otp_codes`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_patient_otp_user_purpose` (`user_id`,`purpose`,`expires_at`);
+
+--
+-- Chỉ mục cho bảng `reception_activity_log`
+--
+ALTER TABLE `reception_activity_log`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_reception_activity_appointment` (`appointment_id`),
+  ADD KEY `idx_reception_activity_actor` (`actor_id`);
+
+--
+-- Chỉ mục cho bảng `reception_intake`
+--
+ALTER TABLE `reception_intake`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `appointment_id` (`appointment_id`),
+  ADD KEY `fk_reception_intake_user` (`recorded_by`);
 
 --
 -- Chỉ mục cho bảng `reviews`
@@ -1188,7 +1364,7 @@ ALTER TABLE `users_user_permissions`
 -- AUTO_INCREMENT cho bảng `admin_audit`
 --
 ALTER TABLE `admin_audit`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=55;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=90;
 
 --
 -- AUTO_INCREMENT cho bảng `admin_catalog`
@@ -1212,19 +1388,19 @@ ALTER TABLE `assistant_appointment_assignments`
 -- AUTO_INCREMENT cho bảng `assistant_equipment_handover`
 --
 ALTER TABLE `assistant_equipment_handover`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT cho bảng `assistant_equipment_handover_items`
 --
 ALTER TABLE `assistant_equipment_handover_items`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT cho bảng `assistant_equipment_reports`
 --
 ALTER TABLE `assistant_equipment_reports`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT cho bảng `assistant_preparation_tasks`
@@ -1236,7 +1412,7 @@ ALTER TABLE `assistant_preparation_tasks`
 -- AUTO_INCREMENT cho bảng `assistant_supply_reports`
 --
 ALTER TABLE `assistant_supply_reports`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT cho bảng `assistant_support_logs`
@@ -1302,7 +1478,13 @@ ALTER TABLE `doctor_services`
 -- AUTO_INCREMENT cho bảng `medical_records`
 --
 ALTER TABLE `medical_records`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+
+--
+-- AUTO_INCREMENT cho bảng `nurse_appointment_assignments`
+--
+ALTER TABLE `nurse_appointment_assignments`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT cho bảng `patients`
@@ -1320,7 +1502,7 @@ ALTER TABLE `patient_email_logs`
 -- AUTO_INCREMENT cho bảng `patient_loyalty_accounts`
 --
 ALTER TABLE `patient_loyalty_accounts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT cho bảng `patient_loyalty_transactions`
@@ -1341,6 +1523,18 @@ ALTER TABLE `patient_otp_codes`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
+-- AUTO_INCREMENT cho bảng `reception_activity_log`
+--
+ALTER TABLE `reception_activity_log`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+
+--
+-- AUTO_INCREMENT cho bảng `reception_intake`
+--
+ALTER TABLE `reception_intake`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
 -- AUTO_INCREMENT cho bảng `reviews`
 --
 ALTER TABLE `reviews`
@@ -1356,7 +1550,7 @@ ALTER TABLE `services`
 -- AUTO_INCREMENT cho bảng `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT cho bảng `users_groups`
@@ -1477,6 +1671,14 @@ ALTER TABLE `medical_records`
   ADD CONSTRAINT `medical_records_patient_id_a9bed619_fk_patients_id` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 
 --
+-- Các ràng buộc cho bảng `nurse_appointment_assignments`
+--
+ALTER TABLE `nurse_appointment_assignments`
+  ADD CONSTRAINT `fk_nurse_assignment_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
+  ADD CONSTRAINT `fk_nurse_assignment_manager` FOREIGN KEY (`assigned_by`) REFERENCES `users` (`id`),
+  ADD CONSTRAINT `fk_nurse_assignment_user` FOREIGN KEY (`nurse_id`) REFERENCES `users` (`id`);
+
+--
 -- Các ràng buộc cho bảng `patients`
 --
 ALTER TABLE `patients`
@@ -1487,6 +1689,20 @@ ALTER TABLE `patients`
 --
 ALTER TABLE `patient_otp_codes`
   ADD CONSTRAINT `fk_patient_otp_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
+-- Các ràng buộc cho bảng `reception_activity_log`
+--
+ALTER TABLE `reception_activity_log`
+  ADD CONSTRAINT `fk_reception_activity_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_reception_activity_user` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`);
+
+--
+-- Các ràng buộc cho bảng `reception_intake`
+--
+ALTER TABLE `reception_intake`
+  ADD CONSTRAINT `fk_reception_intake_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_reception_intake_user` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`);
 
 --
 -- Các ràng buộc cho bảng `reviews`

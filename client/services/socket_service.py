@@ -1,5 +1,5 @@
-"""Dịch vụ TCP Socket cho Client Dental Clinic.
-Giao tiếp trực tiếp bằng TCP Socket, không dùng HTTP/HTTPS.
+"""Dß╗ïch vß╗Ñ TCP Socket cho Client Dental Clinic.
+Giao tiß║┐p trß╗▒c tiß║┐p bß║▒ng TCP Socket, kh├┤ng d├╣ng HTTP/HTTPS.
 """
 
 import json
@@ -9,10 +9,10 @@ from typing import Any
 
 
 class SocketService:
-    """Client TCP: gửi JSON length-prefix và nhận phản hồi JSON."""
+    """Client TCP: gß╗¡i JSON length-prefix v├á nhß║¡n phß║ún hß╗ôi JSON."""
 
     def __init__(self):
-        # Import cấu hình tại thời điểm tạo service để tránh import vòng.
+        # Import cß║Ñu h├¼nh tß║íi thß╗¥i ─æiß╗âm tß║ío service ─æß╗â tr├ính import v├▓ng.
         from client.config.settings import (
             SOCKET_HOST,
             SOCKET_PORT,
@@ -32,21 +32,21 @@ class SocketService:
 
     @staticmethod
     def _recv_exact(sock: socket.socket, size: int) -> bytes:
-        """Nhận đủ số byte yêu cầu từ socket."""
+        """Nhß║¡n ─æß╗º sß╗æ byte y├¬u cß║ºu tß╗½ socket."""
         chunks = bytearray()
 
         while len(chunks) < size:
             chunk = sock.recv(size - len(chunks))
             if not chunk:
                 raise ConnectionError(
-                    "Server đóng kết nối trước khi nhận đủ gói tin."
+                    "Server ─æ├│ng kß║┐t nß╗æi tr╞░ß╗¢c khi nhß║¡n ─æß╗º g├│i tin."
                 )
             chunks.extend(chunk)
 
         return bytes(chunks)
 
     def _exchange(self, packet: dict[str, Any], timeout=None) -> dict[str, Any]:
-        """Gửi một gói JSON và nhận phản hồi từ TCP Server."""
+        """Gß╗¡i mß╗Öt g├│i JSON v├á nhß║¡n phß║ún hß╗ôi tß╗½ TCP Server."""
         try:
             payload = json.dumps(
                 packet,
@@ -58,7 +58,7 @@ class SocketService:
                 return {
                     "success": False,
                     "data": None,
-                    "message": "Gói tin vượt quá giới hạn cho phép.",
+                    "message": "G├│i tin v╞░ß╗út qu├í giß╗¢i hß║ín cho ph├⌐p.",
                 }
 
             timeout = self.timeout if timeout is None else timeout
@@ -73,14 +73,14 @@ class SocketService:
                 response_size = struct.unpack("!I", header)[0]
 
                 if response_size > self.max_packet_size:
-                    raise ValueError("Gói phản hồi từ Server quá lớn.")
+                    raise ValueError("G├│i phß║ún hß╗ôi tß╗½ Server qu├í lß╗¢n.")
 
                 response_bytes = self._recv_exact(sock, response_size)
 
             response = json.loads(response_bytes.decode("utf-8"))
             if not isinstance(response, dict):
                 raise ValueError(
-                    "Phản hồi Server không đúng định dạng JSON object."
+                    "Phß║ún hß╗ôi Server kh├┤ng ─æ├║ng ─æß╗ïnh dß║íng JSON object."
                 )
 
             return response
@@ -97,7 +97,7 @@ class SocketService:
                 "success": False,
                 "data": None,
                 "message": (
-                    f"Không kết nối được Socket Server "
+                    f"Kh├┤ng kß║┐t nß╗æi ─æ╞░ß╗úc Socket Server "
                     f"{self.host}:{self.port}. {exc}"
                 ),
             }
@@ -109,7 +109,7 @@ class SocketService:
         authenticated: bool = True,
         *, timeout=None,
     ) -> dict[str, Any]:
-        """Gửi yêu cầu, tự đính kèm session token nếu có."""
+        """Gß╗¡i y├¬u cß║ºu, tß╗▒ ─æ├¡nh k├¿m session token nß║┐u c├│."""
         packet = {
             "action": action,
             "data": data or {},
@@ -119,11 +119,11 @@ class SocketService:
         }
         return self._exchange(packet, timeout)
 
-    # ==================== TÀI KHOẢN ====================
+    # ==================== T├ÇI KHOß║óN ====================
 
     
     def login(self, username, password):
-        """Đăng nhập và lưu thông tin phiên người dùng."""
+        """─É─âng nhß║¡p v├á l╞░u th├┤ng tin phi├¬n ng╞░ß╗¥i d├╣ng."""
 
         result = self._call(
             "login",
@@ -139,7 +139,7 @@ class SocketService:
 
         data = result.get("data") or {}
 
-        # Lấy token trước khi tách thông tin user
+        # Lß║Ñy token tr╞░ß╗¢c khi t├ích th├┤ng tin user
         session_token = (
             data.get("session_token")
             or data.get("token")
@@ -147,7 +147,7 @@ class SocketService:
             or result.get("token")
         )
 
-        # Lấy thông tin tài khoản
+        # Lß║Ñy th├┤ng tin t├ái khoß║ún
         user = data.get("user") if isinstance(data.get("user"), dict) else data
 
         self.user_id = user.get("id") or user.get("user_id")
@@ -163,7 +163,7 @@ class SocketService:
             user.get("role")
             or user.get("role_name")
             or user.get("user_role")
-            or "Bệnh nhân"
+            or "Bß╗çnh nh├ón"
         )
 
         self.session_token = session_token
@@ -236,17 +236,17 @@ class SocketService:
         return result
 
     def logout(self):
-        """Gửi action logout lên Server rồi xóa thông tin session ở Client."""
-        # Gửi username/role dự phòng để Server vẫn ghi được log nếu
-        # session map bị mất, nhưng token vẫn là thông tin session chính.
+        """Gß╗¡i action logout l├¬n Server rß╗ôi x├│a th├┤ng tin session ß╗ƒ Client."""
+        # Gß╗¡i username/role dß╗▒ ph├▓ng ─æß╗â Server vß║½n ghi ─æ╞░ß╗úc log nß║┐u
+        # session map bß╗ï mß║Ñt, nh╞░ng token vß║½n l├á th├┤ng tin session ch├¡nh.
         logout_data = {
             "username": self.username,
-            "role": self.role or "Bệnh nhân",
+            "role": self.role or "Bß╗çnh nh├ón",
         }
 
         result = self._call("logout", logout_data, authenticated=True)
 
-        # Chỉ xóa thông tin local sau khi đã gửi yêu cầu logout.
+        # Chß╗ë x├│a th├┤ng tin local sau khi ─æ├ú gß╗¡i y├¬u cß║ºu logout.
         self.user_id = None
         self.username = None
         self.role = None
@@ -254,7 +254,7 @@ class SocketService:
 
         return result
 
-    # ==================== HỒ SƠ BỆNH NHÂN ====================
+    # ==================== Hß╗Æ S╞á Bß╗åNH NH├éN ====================
 
     def get_patient_profile(self):
         return self._call("patient_profile")
@@ -262,20 +262,20 @@ class SocketService:
     def update_patient_profile(self, data):
         return self._call("update_patient_profile", data)
 
-    # ==================== DỊCH VỤ VÀ BÁC SĨ ====================
+    # ==================== Dß╗èCH Vß╗ñ V├Ç B├üC S─¿ ====================
 
     def get_doctors(self):
-        # Nếu đã đăng nhập, token được gửi kèm.
+        # Nß║┐u ─æ├ú ─æ─âng nhß║¡p, token ─æ╞░ß╗úc gß╗¡i k├¿m.
         return self._call("doctors")
 
     def get_services(self, search=None, category=None):
-        # Nếu đã đăng nhập, token được gửi kèm.
+        # Nß║┐u ─æ├ú ─æ─âng nhß║¡p, token ─æ╞░ß╗úc gß╗¡i k├¿m.
         return self._call(
             "services",
             {"search": search, "category": category},
         )
 
-    # ==================== LỊCH HẸN ====================
+    # ==================== Lß╗èCH Hß║╕N ====================
 
     def create_appointment(self, data):
         return self._call("create_appointment", data)
@@ -284,13 +284,13 @@ class SocketService:
         return self._call("appointments")
 
     def get_doctor_busy_slots(self, doctor_id, selected_date):
-        """Lấy các khoảng thời gian bác sĩ đã có lịch PENDING/CONFIRMED."""
+        """Lß║Ñy c├íc khoß║úng thß╗¥i gian b├íc s─⌐ ─æ├ú c├│ lß╗ïch PENDING/CONFIRMED."""
         return self._call(
             "doctor_busy_slots",
             {"doctor_id": doctor_id, "date": str(selected_date)},
         )
 
-    # ==================== CHỨC NĂNG BÁC SĨ ====================
+    # ==================== CHß╗¿C N─éNG B├üC S─¿ ====================
 
     def get_doctor_appointments(self):
         return self._call("doctor_appointments")
@@ -331,12 +331,12 @@ class SocketService:
         )
 
     def get_doctor_patient_medical_history(self, appointment_id):
-        """Lấy lịch sử bệnh án của bệnh nhân theo lịch hẹn."""
+        """Lß║Ñy lß╗ïch sß╗¡ bß╗çnh ├ín cß╗ºa bß╗çnh nh├ón theo lß╗ïch hß║╣n."""
         return self._call(
             "doctor_patient_medical_history",
             {"appointment_id": appointment_id},
         )
-# ==================== CHỨC NĂNG PHỤ TÁ ====================
+# ==================== CHß╗¿C N─éNG PHß╗ñ T├ü ====================
     def get_assistant_preparation_tasks(self):
         return self._call("assistant_preparation_tasks")
 
@@ -376,7 +376,7 @@ class SocketService:
             }
         )
 
-    # ==================== HỒ SƠ KHÁM ====================
+    # ==================== Hß╗Æ S╞á KH├üM ====================
 
     def get_medical_records(self):
         return self._call("medical_records")
@@ -387,10 +387,10 @@ class SocketService:
             {"record_id": record_id},
         )
 
-    # ==================== ĐÁNH GIÁ ====================
+    # ==================== ─É├üNH GI├ü ====================
 
     def get_reviewable_service_appointments(self):
-        """Lấy lịch khám đã hoàn thành, chưa được đánh giá dịch vụ."""
+        """Lß║Ñy lß╗ïch kh├ím ─æ├ú ho├án th├ánh, ch╞░a ─æ╞░ß╗úc ─æ├ính gi├í dß╗ïch vß╗Ñ."""
         return self._call("reviewable_service_appointments")
 
     def get_reviews(self):
@@ -407,10 +407,10 @@ class SocketService:
     def delete_review(self, review_id):
         return self._call("delete_review", {"review_id": review_id})
 
-    # ==================== ĐÁNH GIÁ BÁC SĨ ====================
+    # ==================== ─É├üNH GI├ü B├üC S─¿ ====================
 
     def get_doctor_reviews(self, doctor_id):
-        """Lấy danh sách đánh giá của một bác sĩ."""
+        """Lß║Ñy danh s├ích ─æ├ính gi├í cß╗ºa mß╗Öt b├íc s─⌐."""
         return self._call(
             "doctor_reviews",
             {"doctor_id": doctor_id},
@@ -418,56 +418,56 @@ class SocketService:
         )
 
     def get_my_doctor_reviews(self):
-        """Lấy lịch sử đánh giá bác sĩ của bệnh nhân đang đăng nhập."""
+        """Lß║Ñy lß╗ïch sß╗¡ ─æ├ính gi├í b├íc s─⌐ cß╗ºa bß╗çnh nh├ón ─æang ─æ─âng nhß║¡p."""
         return self._call("my_doctor_reviews")
 
     def get_reviewable_appointments(self):
-        """Lấy các lịch hẹn đã hoàn thành đủ điều kiện đánh giá."""
+        """Lß║Ñy c├íc lß╗ïch hß║╣n ─æ├ú ho├án th├ánh ─æß╗º ─æiß╗üu kiß╗çn ─æ├ính gi├í."""
         return self._call("reviewable_doctor_appointments")
 
     def create_doctor_review(self, data):
-        """Gửi đánh giá cho bác sĩ từ lịch hẹn hợp lệ."""
+        """Gß╗¡i ─æ├ính gi├í cho b├íc s─⌐ tß╗½ lß╗ïch hß║╣n hß╗úp lß╗ç."""
         return self._call("create_doctor_review", data)
 
     def get_assistant_support_history(self):
         return self._call("assistant_support_history")
 
 
-    # ==================== BÁO CÁO DỤNG CỤ ====================
+    # ==================== B├üO C├üO Dß╗ñNG Cß╗ñ ====================
 
     def get_assistant_equipment_reports(self):
-        """Lấy danh sách báo cáo dụng cụ thiếu hoặc hư hỏng."""
+        """Lß║Ñy danh s├ích b├ío c├ío dß╗Ñng cß╗Ñ thiß║┐u hoß║╖c h╞░ hß╗Ång."""
         return self._call("assistant_equipment_reports")
 
     def create_assistant_equipment_report(self, data):
-        """Tạo báo cáo dụng cụ thiếu hoặc hư hỏng."""
+        """Tß║ío b├ío c├ío dß╗Ñng cß╗Ñ thiß║┐u hoß║╖c h╞░ hß╗Ång."""
         return self._call("assistant_create_equipment_report", data)
 
-    # ==================== BÀN GIAO DỤNG CỤ ====================
+    # ==================== B├ÇN GIAO Dß╗ñNG Cß╗ñ ====================
 
     def get_assistant_equipment_handovers(self):
-        """Lấy danh sách bàn giao dụng cụ."""
+        """Lß║Ñy danh s├ích b├án giao dß╗Ñng cß╗Ñ."""
         return self._call("assistant_equipment_handovers")
 
     def create_assistant_equipment_handover(self, data):
-        """Tạo phiếu bàn giao dụng cụ."""
+        """Tß║ío phiß║┐u b├án giao dß╗Ñng cß╗Ñ."""
         return self._call("assistant_create_equipment_handover", data)
 
     def confirm_assistant_equipment_handover(self, handover_id):
-        """Xác nhận phiếu bàn giao dụng cụ."""
+        """X├íc nhß║¡n phiß║┐u b├án giao dß╗Ñng cß╗Ñ."""
         return self._call(
             "assistant_confirm_equipment_handover",
             {"handover_id": handover_id},
         )
 
-    # ==================== BÁO CÁO VẬT TƯ ====================
+    # ==================== B├üO C├üO Vß║¼T T╞» ====================
 
     def get_assistant_supply_reports(self):
-        """Lấy danh sách báo cáo vật tư y tế."""
+        """Lß║Ñy danh s├ích b├ío c├ío vß║¡t t╞░ y tß║┐."""
         return self._call("assistant_supply_reports")
 
     def create_assistant_supply_report(self, data):
-        """Tạo báo cáo vật tư y tế."""
+        """Tß║ío b├ío c├ío vß║¡t t╞░ y tß║┐."""
         return self._call("assistant_create_supply_report", data)
 
     def get_mgmt_dashboard_overview(self):
@@ -587,3 +587,142 @@ class SocketService:
 
     def delete_mgmt_announcement(self, announcement_id):
         return self._call("mgmt_delete_announcement", {"announcement_id": announcement_id})
+
+    # ==================== RECEPTIONIST + NURSING (merged from feature branch) ====================
+    def search_reception_patients(self, keyword="", examination_date=""):
+        return self._call(
+            "reception_search_patients",
+            {
+                "keyword": keyword,
+                "examination_date": examination_date
+            }
+        )
+
+    def update_reception_patient(self, patient_id, data):
+        return self._call(
+            "reception_update_patient",
+            {
+                "patient_id": patient_id,
+                **data
+            }
+        )
+
+    def create_reception_patient(self, data):
+        return self._call(
+            "reception_create_patient",
+            data
+        )
+
+    def check_reception_patient_duplicate(
+        self,
+        phone_number="",
+        email="",
+        patient_code=""
+    ):
+        return self._call(
+            "reception_check_patient_duplicate",
+            {
+                "phone_number": phone_number,
+                "email": email,
+                "patient_code": patient_code,
+            }
+        )
+
+    def get_reception_appointments(
+        self,
+        date="",
+        status="",
+        doctor_id=None
+    ):
+        return self._call(
+            "reception_appointments",
+            {
+                "date": date,
+                "status": status,
+                "doctor_id": doctor_id,
+            }
+        )
+
+    def create_reception_appointment(self, data):
+        """Lß╗à t├ón tß║ío lß╗ïch hß║╣n cho bß╗çnh nh├ón ─æ├ú c├│ hß╗ô s╞í."""
+        return self._call(
+            "reception_create_appointment",
+            data
+        )
+
+    def update_reception_appointment_status(
+        self,
+        appointment_id,
+        status
+    ):
+        return self._call(
+            "reception_update_appointment_status",
+            {
+                "appointment_id": appointment_id,
+                "status": status,
+            }
+        )
+
+    def reception_check_in(self, appointment_id, temperature="", blood_pressure="", vital_note=""):
+        return self._call("reception_check_in", {"appointment_id": appointment_id, "temperature": temperature, "blood_pressure": blood_pressure, "vital_note": vital_note})
+
+    def get_reception_intake(self, appointment_id):
+        return self._call("reception_get_intake", {"appointment_id": appointment_id})
+
+    def update_reception_intake(self, appointment_id, preparation_status, temperature="", blood_pressure="", vital_note=""):
+        return self._call("reception_update_intake", {"appointment_id": appointment_id, "preparation_status": preparation_status, "temperature": temperature, "blood_pressure": blood_pressure, "vital_note": vital_note})
+
+    def get_reception_dashboard(self, date=""):
+        return self._call("reception_dashboard", {"date": date})
+
+    def get_reception_reviews(self):
+        return self._call("reception_reviews", {})
+
+    def get_reception_contact_logs(self, patient_id=None):
+        return self._call("reception_contact_logs", {"patient_id": patient_id})
+
+    def create_reception_contact_log(self, patient_id, contact_type, content, result=""):
+        return self._call("reception_create_contact_log", {"patient_id": patient_id, "contact_type": contact_type, "content": content, "result": result})
+
+    def get_nurse_appointments(self, date="", status=""):
+        return self._call(
+            "nurse_appointments",
+            {
+                "date": date,
+                "status": status
+            }
+        )
+
+    def get_nurse_medical_record(self, appointment_id):
+        return self._call(
+            "nurse_medical_records",
+            {"appointment_id": appointment_id}
+        )
+
+    def get_nurse_doctor_instructions(self, appointment_id):
+        return self._call(
+            "nurse_get_doctor_instructions",
+            {"appointment_id": appointment_id}
+        )
+
+    def get_nurse_intake(self, appointment_id):
+        return self._call(
+            "nurse_get_intake",
+            {"appointment_id": appointment_id}
+        )
+
+    def save_nurse_intake(self, data):
+        return self._call(
+            "nurse_save_intake",
+            data
+        )
+
+    def update_nurse_preparation_status(self, appointment_id, status):
+        return self._call(
+            "nurse_update_preparation_status",
+            {
+                "appointment_id": appointment_id,
+                "status": status
+            }
+        )
+
