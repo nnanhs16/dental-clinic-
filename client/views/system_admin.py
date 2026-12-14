@@ -1,17 +1,17 @@
 """Client quản trị MOD-11 dùng chung phiên đăng nhập Dental Care."""
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
     QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
-    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
 from client.views.staff_workspace import StaffWorkspace
 
 
 PERMISSION_LABELS = {
-    "accounts": "Tài khoản và vai trò", "settings": "Cấu hình", "catalog": "Danh mục",
-    "audit": "Nhật ký", "backups": "Sao lưu và phục hồi", "sessions": "Phiên đăng nhập",
+    "accounts": "Tài khoản", "settings": "Cấu hình", "catalog": "Danh mục",
+    "audit": "Nhật ký", "backups": "Sao lưu và phục hồi", "sessions": "Phiên và bảo mật",
     "health": "Vận hành",
 }
 SETTING_LABELS = {
@@ -26,7 +26,8 @@ COLUMNS = {
     "audit": {"occurred_at": "Thời gian", "user_id": "Tài khoản ID", "action": "Thao tác",
               "outcome": "Kết quả", "target": "Đối tượng ID"},
     "sessions": {"user_id": "Tài khoản ID", "expires_at": "Hết hạn"},
-    "backups": {"backup_id": "Bản sao trên máy chủ (UTC)", "bytes": "Kích thước (byte)"},
+    "backups": {"backup_id": "Bản sao trên máy chủ (UTC)", "bytes": "Kích thước (byte)",
+                "created_at": "Sao lưu lúc", "restored_at": "Phục hồi gần nhất"},
 }
 
 
@@ -45,7 +46,7 @@ class BackupJob(QThread):
 
 class AdminWindow(StaffWorkspace):
     def __init__(self, model, user=None):
-        super().__init__("Quản trị hệ thống", user)
+        super().__init__("MOD-11 · Quản trị hệ thống", user)
         self.model = model
         self.pages = {}
         self.summary = {}
@@ -70,8 +71,11 @@ class AdminWindow(StaffWorkspace):
         return result.get("data")
 
     def page(self, key, title):
-        widget = QWidget()
+        widget = QFrame()
+        widget.setObjectName("staffPanel")
         layout = QVBoxLayout(widget)
+        layout.setContentsMargins(15, 15, 15, 15)
+        layout.setSpacing(12)
         controls = QHBoxLayout()
         layout.addLayout(controls)
         refresh = QPushButton("Tải lại")
@@ -82,7 +86,11 @@ class AdminWindow(StaffWorkspace):
         return layout, controls
 
     def build_pages(self):
-        layout, _ = self.page("dashboard", "Tổng quan")
+        layout, controls = self.page("dashboard", "Tổng quan")
+        controls.addStretch()
+        self.dashboard_metrics = QHBoxLayout()
+        self.dashboard_metrics.setSpacing(12)
+        layout.addLayout(self.dashboard_metrics)
         self.dashboard = QLabel()
         self.dashboard.setWordWrap(True)
         self.dashboard.setTextFormat(Qt.TextFormat.PlainText)
@@ -105,14 +113,15 @@ class AdminWindow(StaffWorkspace):
             page["details"] = QLabel()
             page["details"].setWordWrap(True)
             page["details"].setTextFormat(Qt.TextFormat.PlainText)
-            if key == "settings" and "settings" in self.summary["permissions"]:
-                self.button(controls, "Sửa tham số", self.edit_setting)
+            if key == "settings":
+                self.button(controls, "Sửa tham số", lambda: self.edit_setting("settings"))
             layout.addWidget(page["details"])
             layout.addStretch()
             return
 
         if key == "accounts":
-            self.button(controls, "Thêm nhân viên", lambda: self.edit_account({}))
+            self.button(controls, "Thêm nhân viên", lambda: self.edit_account({})).setProperty("primary", True)
+            self.button(controls, "Ma trận quyền", self.show_matrix)
             self.button(controls, "Sửa tài khoản", lambda: self.edit_selected(key, self.edit_account))
             self.field(controls, page, "search", "Tên tài khoản hoặc email")
         elif key == "catalog":
@@ -125,6 +134,7 @@ class AdminWindow(StaffWorkspace):
                 self.field(controls, page, name, label)
         elif key == "sessions":
             self.button(controls, "Thu hồi phiên", self.revoke)
+            self.button(controls, "Chính sách bảo mật", lambda: self.edit_setting("security"))
         elif key == "backups":
             self.button(controls, "Tạo bản sao", lambda: self.start_backup("create_backup", {}))
             self.button(controls, "Phục hồi bản sao", self.restore)
@@ -135,6 +145,9 @@ class AdminWindow(StaffWorkspace):
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.verticalHeader().setVisible(False)
+        table.verticalHeader().setDefaultSectionSize(36)
+        table.setAlternatingRowColors(True)
         layout.addWidget(table)
         page["table"] = table
 
@@ -143,6 +156,7 @@ class AdminWindow(StaffWorkspace):
         button = QPushButton(label)
         button.clicked.connect(callback)
         layout.addWidget(button)
+        return button
 
     def field(self, controls, page, key, placeholder):
         entry = QLineEdit()
@@ -175,6 +189,7 @@ class AdminWindow(StaffWorkspace):
             self.summary = result
             self.render_dashboard()
         elif key == "settings":
+            result = {key: value for key, value in result.items() if key == "catalog_page_size"}
             page["values"] = result
             page["details"].setText("\n".join(
                 f"{SETTING_LABELS[name]}: {item['value']}" for name, item in result.items()
@@ -199,16 +214,42 @@ class AdminWindow(StaffWorkspace):
         )
 
     def render_dashboard(self):
-        labels = {"accounts": "Tổng tài khoản", "active_accounts": "Tài khoản hoạt động",
-                  "recent_errors": "Lỗi trong 24 giờ", "active_sessions": "Phiên đang hoạt động"}
-        lines = [f"{label}: {int(self.summary[key] or 0)}" for key, label in labels.items()
-                 if key in self.summary]
+        indicators = {
+            "accounts": ("Tài khoản", "Tổng số tài khoản"),
+            "active_accounts": ("Đang hoạt động", "Có quyền đăng nhập"),
+            "active_sessions": ("Phiên đăng nhập", "Phiên còn hiệu lực"),
+            "recent_errors": ("Lỗi hệ thống", "Trong 24 giờ gần nhất"),
+        }
+        metrics = [(label, int(self.summary[key] or 0), description)
+                   for key, (label, description) in indicators.items() if key in self.summary]
+        self.render_metrics(self.dashboard_metrics, metrics)
         health = self.health_text(self.summary)
-        if health:
-            lines.append(health)
-        if not lines:
-            lines.append("Tài khoản chưa được cấp quyền xem chỉ số tổng quan.")
-        self.dashboard.setText("\n".join(lines))
+        self.dashboard.setText(health or ("" if metrics else "Tài khoản chưa được cấp quyền xem chỉ số."))
+
+    def show_matrix(self):
+        result = self.call("role_matrix")
+        if result is None:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Ma trận quyền quản trị hệ thống")
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel("Quản trị gốc cấp quyền nhóm chức năng khi chỉnh sửa tài khoản."))
+        permissions = result["permissions"]
+        table = QTableWidget(len(result["rows"]), len(permissions) + 2)
+        table.setHorizontalHeaderLabels(["Tài khoản", "Hoạt động", *(
+            PERMISSION_LABELS[key] for key in permissions
+        )])
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        for i, row in enumerate(result["rows"]):
+            name = row["username"] + (" (gốc)" if row["is_superuser"] else "")
+            values = [name, "Có" if row["is_active"] else "Không"]
+            values.extend("Có" if key in row["permissions"] else "—" for key in permissions)
+            for j, value in enumerate(values):
+                table.setItem(i, j, QTableWidgetItem(value))
+        layout.addWidget(table)
+        dialog.resize(1050, 430)
+        dialog.exec()
 
     def fill_table(self, key, rows):
         page = self.pages[key]
@@ -317,8 +358,10 @@ class AdminWindow(StaffWorkspace):
         buttons.rejected.connect(dialog.reject)
         dialog.exec()
 
-    def edit_setting(self):
-        values = self.pages["settings"].get("values", {})
+    def edit_setting(self, page):
+        security = page == "security"
+        values = self.call("security") if security else self.pages["settings"].get("values", {})
+        values = values or {}
         keys = list(values)
         if not keys:
             return
@@ -328,7 +371,8 @@ class AdminWindow(StaffWorkspace):
             key = keys[labels.index(label)]
             item = values[key]
             value, ok = QInputDialog.getInt(self, "Cấu hình", label, item["value"], item["min"], item["max"])
-            if ok and self.call("save_setting", {"key": key, "value": value}) is not None:
+            action = "save_security_setting" if security else "save_setting"
+            if ok and self.call(action, {"key": key, "value": value}) is not None and not security:
                 self.refresh("settings")
 
     def revoke(self):

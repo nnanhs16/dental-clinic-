@@ -11,8 +11,8 @@ HR_ROLE = "HR_STAFF"
 REVIEW_ROLES = ("CLINIC_MANAGER", "CLINIC_OWNER")
 REVIEW_STATUSES = ("SUBMITTED", "APPROVED", "REJECTED")
 STATUSES = ("NEW", "SCHEDULED", "PASSED", "FAILED", *REVIEW_STATUSES)
-HR_ACTIONS = {"list", "create", "edit", "schedule", "result", "submit"}
-REVIEW_ACTIONS = {"review_queue", "review"}
+HR_ACTIONS = {"list", "history", "create", "edit", "schedule", "result", "submit"}
+REVIEW_ACTIONS = {"review_queue", "review", "history"}
 
 
 def list_candidates(cursor, data, reviewing):
@@ -35,7 +35,12 @@ def list_candidates(cursor, data, reviewing):
         (*statuses, before_id, before_id, query, query, query, query, query),
     )
     rows = cursor.fetchall()
-    return {"rows": rows[:100], "next_before_id": rows[99]["id"] if len(rows) > 100 else None}
+    cursor.execute(
+        f"SELECT status,COUNT(*) AS total FROM recruitment_candidates "
+        f"WHERE status IN ({', '.join(['%s'] * len(allowed))}) GROUP BY status", allowed,
+    )
+    return {"rows": rows[:100], "next_before_id": rows[99]["id"] if len(rows) > 100 else None,
+            "totals": {row["status"]: row["total"] for row in cursor.fetchall()}}
 
 
 def identity(data):
@@ -123,9 +128,28 @@ def dispatch(cursor, action, data, user_id):
             "INSERT INTO recruitment_candidates(full_name,email,phone,position) VALUES(%s,%s,%s,%s)",
             identity(data),
         )
-        return {"id": cursor.lastrowid}
+        candidate_id = cursor.lastrowid
+        record_event(cursor, candidate_id, user_id, action)
+        return {"id": candidate_id}
 
     candidate_id = integer(data, "id")
+    if action == "history":
+        cursor.execute("SELECT status FROM recruitment_candidates WHERE id=%s", (candidate_id,))
+        candidate = cursor.fetchone()
+        if not candidate or (role in REVIEW_ROLES and candidate["status"] not in REVIEW_STATUSES):
+            raise ValueError("Không tìm thấy hồ sơ phù hợp.")
+        actions = ("submit", "review") if role in REVIEW_ROLES else (
+            "create", "edit", "schedule", "result", "submit", "review",
+        )
+        placeholders = ", ".join(["%s"] * len(actions))
+        cursor.execute(
+            "SELECT e.occurred_at,e.action,e.status,u.username "
+            "FROM recruitment_candidate_events e JOIN users u ON u.id=e.actor_id "
+            f"WHERE e.candidate_id=%s AND e.action IN ({placeholders}) ORDER BY e.id DESC LIMIT 50",
+            (candidate_id, *actions),
+        )
+        return cursor.fetchall()
+
     revision = integer(data, "version")
     cursor.execute(
         "SELECT id,status,version,interview_at FROM recruitment_candidates WHERE id=%s FOR UPDATE",
@@ -137,4 +161,13 @@ def dispatch(cursor, action, data, user_id):
     if candidate["version"] != revision:
         raise ValueError("Hồ sơ đã thay đổi. Tải lại trước khi lưu.")
     transition(cursor, action, candidate, data, user_id)
+    record_event(cursor, candidate_id, user_id, action)
     return {"id": candidate_id}
+
+
+def record_event(cursor, candidate_id, user_id, action):
+    cursor.execute(
+        "INSERT INTO recruitment_candidate_events(candidate_id,actor_id,action,status) "
+        "SELECT id,%s,%s,status FROM recruitment_candidates WHERE id=%s",
+        (user_id, action, candidate_id),
+    )

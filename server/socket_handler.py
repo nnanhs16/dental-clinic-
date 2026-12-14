@@ -228,9 +228,11 @@ class SocketRequestHandler:
                             logged_user, datetime.now(timezone.utc) + timedelta(minutes=duration),
                         )
                 elif action.startswith("recruitment_") and action not in (
-                    "recruitment_list", "recruitment_review_queue",
+                    "recruitment_list", "recruitment_review_queue", "recruitment_history",
                 ):
                     target = result["data"]["id"]
+                elif action in ("admin_create_backup", "admin_restore_backup"):
+                    target = result["data"]["backup_id"]
                 elif action == "logout" and session_token:
                     with self.sessions_lock:
                         self.sessions.pop(session_token, None)
@@ -244,7 +246,7 @@ class SocketRequestHandler:
             result, outcome = _fail("Server không xử lý được yêu cầu. Kiểm tra kết nối và cấu hình cơ sở dữ liệu."), "ERROR"
 
         staff_mutation = staff_action and action not in (
-            "admin_audit", "recruitment_list", "recruitment_review_queue",
+            "admin_audit", "recruitment_list", "recruitment_review_queue", "recruitment_history",
         )
         legacy_mutation = logged_user and outcome == "OK" and action.startswith((
             "create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",

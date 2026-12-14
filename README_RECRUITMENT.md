@@ -1,6 +1,6 @@
 # MOD-10 — Nhân viên Nhân sự
 
-MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu tới Socket Server. Giao diện tuyển dụng dùng cùng thanh điều hướng với MOD-11.
+MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu tới Socket Server. Giao diện tuyển dụng dùng cùng thanh điều hướng với MOD-11. Nhân sự và quản lý mở cùng màn hình Hồ sơ tuyển dụng với bộ lọc và hành động tương ứng với quyền của họ.
 
 ## Cài đặt
 
@@ -15,6 +15,6 @@ MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu t�
 - Lịch phỏng vấn dùng khung 30 phút bắt đầu lúc :00 hoặc :30 theo giờ máy chủ. Mỗi nhân viên nhân sự có một lịch trong một khung giờ. Có thể ghi kết quả từ giờ bắt đầu phỏng vấn.
 - **Quản lý hoặc chủ phòng khám** chỉ thấy các hồ sơ đã chuyển duyệt và lịch sử quyết định. Màn hình cho phép duyệt hoặc từ chối. Khi từ chối cần ghi lý do.
 - **Quản trị hệ thống** làm việc trong MOD-11. Chỉ quản trị gốc được tạo, sửa hoặc đổi vai trò cho tài khoản quản trị, nhân sự và quản lý. Quyền MOD-11 được cấp theo nhóm chức năng và được kiểm tra trên máy chủ.
-- Nhật ký lưu người thực hiện, hành động, kết quả và mã hồ sơ. Nội dung hồ sơ không nằm trong nhật ký.
+- Nhật ký lưu người thực hiện, hành động, kết quả và mã hồ sơ. Nội dung hồ sơ không nằm trong nhật ký. Màn hình chi tiết đọc lịch sử chuyển trạng thái từ bảng `recruitment_candidate_events`. Chạy lại migration MOD-10 để bổ sung bảng này vào cơ sở dữ liệu đã cài. Hồ sơ cũ được giữ và lịch sử bắt đầu từ lần thao tác sau khi cập nhật.
 
 Màn hình **Duyệt hồ sơ tuyển dụng** được mở qua Client chung trên nhánh này. Nó phục vụ quy trình MOD-10, độc lập với các chức năng điều hành của MOD-07 và MOD-08.

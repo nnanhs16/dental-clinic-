@@ -18,3 +18,17 @@ CREATE TABLE IF NOT EXISTS recruitment_candidates (
     UNIQUE KEY uq_recruitment_interview (interviewer_id, interview_at),
     KEY idx_recruitment_status (status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS recruitment_candidate_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    candidate_id BIGINT NOT NULL,
+    actor_id BIGINT NOT NULL,
+    action VARCHAR(24) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    occurred_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    KEY idx_recruitment_event_candidate (candidate_id, id),
+    CONSTRAINT fk_recruitment_event_candidate FOREIGN KEY (candidate_id)
+        REFERENCES recruitment_candidates(id) ON DELETE CASCADE,
+    CONSTRAINT fk_recruitment_event_actor FOREIGN KEY (actor_id)
+        REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

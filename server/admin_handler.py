@@ -19,14 +19,16 @@ SETTINGS = {
     "catalog_page_size": (100, 10, 300),
     "password_min_length": (8, 8, 128),
 }
+SECURITY_SETTINGS = ("session_minutes", "password_min_length")
 PERMISSIONS = ("accounts", "settings", "catalog", "audit", "backups", "sessions", "health")
 REQUIRED = {
-    "accounts": "accounts", "save_account": "accounts",
+    "accounts": "accounts", "save_account": "accounts", "role_matrix": "accounts",
     "settings": "settings", "save_setting": "settings",
     "catalog": "catalog", "save_catalog": "catalog",
     "audit": "audit",
     "backups": "backups", "create_backup": "backups", "restore_backup": "backups",
     "sessions": "sessions", "revoke_sessions": "sessions",
+    "security": "sessions", "save_security_setting": "sessions",
     "health": "health",
 }
 
@@ -44,11 +46,16 @@ def policy(cursor, key):
 
 
 def record_event(user_id, action, outcome, target=None):
+    if not isinstance(target, int) and not (
+        action in ("admin_create_backup", "admin_restore_backup")
+        and isinstance(target, str) and admin_backup.BACKUP_ID.fullmatch(target)
+    ):
+        target = None
     try:
         with get_connection() as connection, connection.cursor() as cursor:
             cursor.execute(
                 "INSERT INTO admin_audit(user_id, action, outcome, target) VALUES(%s,%s,%s,%s)",
-                (user_id, action[:80], outcome, target if isinstance(target, int) else None),
+                (user_id, action[:80], outcome, target),
             )
             connection.commit()
     except ProgrammingError as exc:
@@ -267,15 +274,36 @@ def dispatch(cursor, handler, action, data, user_id, hash_password):
             "protected_roles": PROTECTED_ROLES,
             "permissions": PERMISSIONS,
         }
+    if action == "role_matrix":
+        cursor.execute(
+            "SELECT u.username,u.is_superuser,u.is_active,p.permission_code FROM users u "
+            "LEFT JOIN admin_permissions p ON p.user_id=u.id WHERE u.role=%s ORDER BY u.username",
+            (ADMIN_ROLE,),
+        )
+        rows = {}
+        for row in cursor.fetchall():
+            item = rows.setdefault(row["username"], {
+                "username": row["username"], "is_active": row["is_active"],
+                "is_superuser": row["is_superuser"], "permissions": [],
+            })
+            if row["permission_code"] in PERMISSIONS:
+                item["permissions"].append(row["permission_code"])
+        for row in rows.values():
+            if row["is_superuser"]:
+                row["permissions"] = list(PERMISSIONS)
+        return {"rows": list(rows.values()), "permissions": PERMISSIONS}
     if action == "save_account":
         return save_account(cursor, data, user_id, root, hash_password)
     if action == "settings":
         return {key: {"value": policy(cursor, key), "min": limits[1], "max": limits[2]}
                 for key, limits in SETTINGS.items()
                 if key == "catalog_page_size" or "sessions" in grants}
-    if action == "save_setting":
+    if action == "security":
+        return {key: {"value": policy(cursor, key), "min": SETTINGS[key][1], "max": SETTINGS[key][2]}
+                for key in SECURITY_SETTINGS}
+    if action in ("save_setting", "save_security_setting"):
         key = string(data, "key", 40)
-        if key not in SETTINGS:
+        if key not in SETTINGS or (action == "save_security_setting" and key not in SECURITY_SETTINGS):
             raise ValueError("Tham số không được hỗ trợ.")
         if key != "catalog_page_size" and "sessions" not in grants:
             raise PermissionError("Thay đổi chính sách cần quyền quản lý phiên và bảo mật.")
@@ -310,7 +338,17 @@ def dispatch(cursor, handler, action, data, user_id, hash_password):
     if action == "health":
         return health(cursor)
     if action == "backups":
-        return {"rows": admin_backup.list_backups(), "restore_database": os.getenv("DENTAL_RESTORE_DB", "")}
+        rows = admin_backup.list_backups()
+        cursor.execute(
+            "SELECT a.target,MAX(CASE WHEN a.action='admin_restore_backup' THEN a.occurred_at END) AS restored_at,"
+            "MAX(CASE WHEN a.action='admin_create_backup' THEN a.occurred_at END) AS created_at "
+            "FROM admin_audit a WHERE a.outcome='OK' "
+            "AND a.action IN ('admin_create_backup','admin_restore_backup') GROUP BY a.target"
+        )
+        timestamps = {row["target"]: row for row in cursor.fetchall()}
+        for row in rows:
+            row.update(timestamps.get(row["backup_id"], {}))
+        return {"rows": rows, "restore_database": os.getenv("DENTAL_RESTORE_DB", "")}
     if action == "create_backup":
         return admin_backup.create_backup()
     if action == "restore_backup":

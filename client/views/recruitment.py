@@ -2,9 +2,10 @@
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import QDateTime, Qt
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
-    QFormLayout, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+    QFormLayout, QFrame, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -15,6 +16,15 @@ STATUS = {
     "NEW": "Mới tiếp nhận", "SCHEDULED": "Đã xếp lịch", "PASSED": "Phỏng vấn đạt",
     "FAILED": "Phỏng vấn chưa đạt", "SUBMITTED": "Chờ phê duyệt",
     "APPROVED": "Đã duyệt", "REJECTED": "Từ chối",
+}
+EVENT_LABELS = {
+    "create": "Tạo hồ sơ", "edit": "Cập nhật hồ sơ", "schedule": "Xếp lịch phỏng vấn",
+    "result": "Ghi kết quả", "submit": "Chuyển phê duyệt", "review": "Quản lý quyết định",
+}
+STATUS_COLORS = {
+    "SCHEDULED": ("#DBEAFE", "#1D4ED8"), "PASSED": ("#D1FAE5", "#047857"),
+    "SUBMITTED": ("#FEF3C7", "#92400E"), "APPROVED": ("#D1FAE5", "#047857"),
+    "FAILED": ("#FEE2E2", "#991B1B"), "REJECTED": ("#FEE2E2", "#991B1B"),
 }
 COLUMNS = {
     "id": "Mã", "full_name": "Ứng viên", "position": "Vị trí", "status": "Trạng thái",
@@ -28,8 +38,7 @@ PROFILE_FIELDS = {
 
 class RecruitmentWindow(StaffWorkspace):
     def __init__(self, model, user, *, reviewing=False):
-        title = "Duyệt hồ sơ tuyển dụng" if reviewing else "Nhân sự - Tuyển dụng"
-        super().__init__(title, user)
+        super().__init__("MOD-10 · Tuyển dụng", user)
         self.model = model
         self.reviewing = reviewing
         self.rows = []
@@ -40,6 +49,17 @@ class RecruitmentWindow(StaffWorkspace):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        self.metrics = QHBoxLayout()
+        self.metrics.setSpacing(12)
+        layout.addLayout(self.metrics)
+
+        panel = QFrame()
+        panel.setObjectName("staffPanel")
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(14, 14, 14, 14)
+        panel_layout.setSpacing(10)
+        layout.addWidget(panel, 1)
         filters = QHBoxLayout()
         self.search = QLineEdit()
         self.search.setPlaceholderText("Tên, email, vị trí hoặc mã ứng viên")
@@ -56,20 +76,20 @@ class RecruitmentWindow(StaffWorkspace):
         self.status_filter.currentIndexChanged.connect(self.reload)
         filters.addWidget(self.status_filter)
         self.button(filters, "Tìm / Tải lại", self.reload)
-        layout.addLayout(filters)
+        panel_layout.addLayout(filters)
 
         toolbar = QHBoxLayout()
         if reviewing:
             self.row_action(toolbar, "Phê duyệt / Từ chối", self.review, {"SUBMITTED"})
         else:
-            self.button(toolbar, "Thêm ứng viên", self.edit)
+            self.button(toolbar, "Thêm ứng viên", self.edit).setProperty("primary", True)
             self.row_action(toolbar, "Sửa hồ sơ", self.edit, {"NEW", "SCHEDULED", "PASSED", "FAILED"})
             self.row_action(toolbar, "Xếp lịch", self.schedule, {"NEW", "SCHEDULED"})
             self.row_action(toolbar, "Ghi kết quả", self.result, {"SCHEDULED"})
             self.row_action(toolbar, "Chuyển phê duyệt", self.submit, {"PASSED"})
         self.row_action(toolbar, "Xem chi tiết", self.detail, set(STATUS))
         toolbar.addStretch()
-        layout.addLayout(toolbar)
+        panel_layout.addLayout(toolbar)
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(list(COLUMNS.values()))
@@ -80,15 +100,17 @@ class RecruitmentWindow(StaffWorkspace):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.itemSelectionChanged.connect(self.update_actions)
-        layout.addWidget(self.table, 1)
+        self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(36)
+        panel_layout.addWidget(self.table, 1)
         footer = QHBoxLayout()
         self.count = QLabel()
         footer.addWidget(self.count)
         footer.addStretch()
         self.previous = self.button(footer, "Trang trước", lambda: self.turn_page(False))
         self.next_page = self.button(footer, "Trang sau", lambda: self.turn_page(True))
-        layout.addLayout(footer)
-        self.add_workspace_page("recruitment", title, page)
+        panel_layout.addLayout(footer)
+        self.add_workspace_page("recruitment", "Hồ sơ tuyển dụng", page)
         self.reload()
 
     @staticmethod
@@ -139,6 +161,7 @@ class RecruitmentWindow(StaffWorkspace):
             self.rows = []
             self.table.setRowCount(0)
             self.count.clear()
+            self.render_metrics(self.metrics, [])
             self.previous.setEnabled(False)
             self.next_page.setEnabled(False)
             self.update_actions()
@@ -146,12 +169,25 @@ class RecruitmentWindow(StaffWorkspace):
         self.status.clear()
         self.history = history
         self.rows = data["rows"]
+        totals = data["totals"]
+        if self.reviewing:
+            metrics = [(STATUS[key], totals.get(key, 0), "Hồ sơ đã chuyển cho quản lý")
+                       for key in ("SUBMITTED", "APPROVED", "REJECTED")]
+        else:
+            metrics = [("Tổng hồ sơ", sum(totals.values()), "Toàn bộ ứng viên"),
+                       (STATUS["SCHEDULED"], totals.get("SCHEDULED", 0), "Hồ sơ có lịch phỏng vấn"),
+                       (STATUS["SUBMITTED"], totals.get("SUBMITTED", 0), "Đang chờ quản lý xử lý")]
+        self.render_metrics(self.metrics, metrics)
         self.next_cursor = data["next_before_id"]
         self.table.setRowCount(len(self.rows))
         for i, row in enumerate(self.rows):
             for j, key in enumerate(COLUMNS):
                 value = STATUS[row[key]] if key == "status" else row.get(key)
                 item = QTableWidgetItem(str(value) if value is not None else "")
+                if key == "status":
+                    bg, fg = STATUS_COLORS.get(row[key], ("#F1F5F9", "#475569"))
+                    item.setBackground(QBrush(QColor(bg)))
+                    item.setForeground(QBrush(QColor(fg)))
                 self.table.setItem(i, j, item)
         self.count.setText(f"Trang {len(history)} · {len(self.rows)} hồ sơ")
         self.previous.setEnabled(len(history) > 1)
@@ -172,10 +208,27 @@ class RecruitmentWindow(StaffWorkspace):
             text.setTextFormat(Qt.TextFormat.PlainText)
             text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             form.addRow(label, text)
+        history = self.request("history", self.row_data(row))
+        timeline = QTableWidget(0, 4)
+        timeline.setHorizontalHeaderLabels(["Thời gian", "Thao tác", "Người thực hiện", "Trạng thái"])
+        timeline.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        timeline.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        if history is None:
+            form.addRow(QLabel("Không tải được lịch sử thao tác."))
+        elif not history:
+            form.addRow(QLabel("Hồ sơ chưa có lịch sử thao tác được lưu."))
+        else:
+            timeline.setRowCount(len(history))
+            for i, event in enumerate(history):
+                values = (event["occurred_at"], EVENT_LABELS[event["action"]],
+                          event["username"], STATUS[event["status"]])
+                for j, value in enumerate(values):
+                    timeline.setItem(i, j, QTableWidgetItem(str(value)))
+            form.addRow("Lịch sử thao tác", timeline)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
-        dialog.resize(520, 400)
+        dialog.resize(740, 530)
         dialog.exec()
 
     def edit(self, row=None):

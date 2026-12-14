@@ -26,12 +26,12 @@ mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
 | Mã | Chức năng và vị trí trên Client |
 | --- | --- |
 | MOD-11-01 | Tài khoản. Tìm kiếm, tạo tài khoản nhân viên, sửa, đặt lại mật khẩu, khóa/mở khóa. |
-| MOD-11-02 | Vai trò và quyền. Quản trị gốc gán quyền MOD-11 theo từng tài khoản. Máy chủ kiểm tra quyền cho mỗi hành động. |
-| MOD-11-03 | Cấu hình. Số mục có thể tải trong danh mục và các tham số bảo mật có hiệu lực khi lưu. |
+| MOD-11-02 | Vai trò và quyền. Quản trị gốc gán quyền MOD-11 theo từng tài khoản. Ma trận quyền hiển thị quyền hiệu lực theo tài khoản. Máy chủ kiểm tra quyền cho mỗi hành động. |
+| MOD-11-03 | Cấu hình. Đặt số mục có thể tải trong danh mục. |
 | MOD-11-04 | Danh mục. Thêm, sửa, ngừng sử dụng. Client đã xác thực có thể đọc mục đang hoạt động theo nhóm bằng action `shared_catalog`. |
 | MOD-11-05 | Nhật ký. Lọc theo ngày, ID người dùng, hành động và kết quả. Nhật ký không lưu mật khẩu hay session token. |
-| MOD-11-06 | Sao lưu và phục hồi. Tạo bản sao SQL trên máy chủ và phục hồi vào cơ sở dữ liệu riêng, trống. |
-| MOD-11-07 | Phiên. Xem hạn phiên, thu hồi các phiên của một tài khoản và cập nhật chính sách. Thay đổi thời hạn áp dụng cho lần đăng nhập mới. |
+| MOD-11-06 | Sao lưu và phục hồi. Tạo bản sao SQL, xem thời điểm tạo và phục hồi gần nhất. Phục hồi vào cơ sở dữ liệu riêng, trống. |
+| MOD-11-07 | Phiên. Xem hạn phiên, thu hồi các phiên của một tài khoản và sửa thời hạn phiên và chiều dài mật khẩu tối thiểu. Thay đổi thời hạn áp dụng cho lần đăng nhập mới. |
 | MOD-11-08 | Vận hành. Hiển thị trạng thái kết nối, phiên bản và giờ MySQL/MariaDB, dung lượng ổ lưu bản sao. |
 | MOD-11-09 | Tổng quan. Số tài khoản, phiên, lỗi 24 giờ và thông tin vận hành theo quyền được cấp. |
 
