@@ -495,43 +495,193 @@ class MedicalRecordsPage(BasePage):
 
 
     def show_medical_record_detail(self, row, column):
-        """Hiển thị chi tiết bệnh án khi nhấn đúp vào một dòng."""
+        """Hiển thị chi tiết bệnh án bằng cửa sổ riêng, dễ đọc và đồng bộ giao diện."""
 
         first_item = self.table.item(row, 0)
-
         if not first_item:
             return
 
         record = first_item.data(Qt.ItemDataRole.UserRole)
-
         if not isinstance(record, dict):
             return
 
-        details = [
-            f"Mã hồ sơ: {record.get('id', '')}",
-            f"Mã lịch hẹn: {record.get('appointment_id', '')}",
-            f"Bệnh nhân: {record.get('patient_name', '')}",
-            f"Mã bệnh nhân: {record.get('patient_code', '')}",
-            f"Ngày khám: {record.get('examination_date', '')}",
-            f"Dịch vụ: {record.get('service_name', '')}",
-            "",
-            "TRIỆU CHỨNG / KẾT QUẢ KHÁM",
-            str(record.get('result') or "Không có thông tin"),
-            "",
-            "CHẨN ĐOÁN",
-            str(record.get('diagnosis') or "Không có thông tin"),
-            "",
-            "PHƯƠNG PHÁP ĐIỀU TRỊ",
-            str(record.get('treatment') or "Không có thông tin"),
-            "",
-            f"Ngày tái khám: {record.get('follow_up_date') or 'Không có'}",
-        ]
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Chi tiết hồ sơ bệnh án")
+        dialog.setMinimumSize(680, 620)
+        dialog.resize(760, 700)
+        dialog.setModal(True)
+        dialog.setStyleSheet("""
+            QDialog {
+                background: #F4F7FB;
+                font-family: "Segoe UI";
+                color: #243B53;
+            }
+            QLabel { background: transparent; }
+            QFrame#headerCard, QFrame#infoCard, QFrame#contentCard {
+                background: #FFFFFF;
+                border: 1px solid #E2E8F0;
+                border-radius: 12px;
+            }
+            QLabel#dialogTitle {
+                color: #183153;
+                font-size: 20px;
+                font-weight: 700;
+            }
+            QLabel#dialogSubtitle {
+                color: #64748B;
+                font-size: 11px;
+            }
+            QLabel#sectionTitle {
+                color: #183153;
+                font-size: 13px;
+                font-weight: 700;
+            }
+            QLabel#fieldLabel {
+                color: #64748B;
+                font-size: 10px;
+                font-weight: 600;
+            }
+            QLabel#fieldValue {
+                color: #243B53;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QLabel#bodyValue {
+                color: #334155;
+                font-size: 12px;
+            }
+            QPushButton {
+                background: #258F8A;
+                color: white;
+                border: none;
+                border-radius: 7px;
+                padding: 9px 25px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QPushButton:hover { background: #1D7773; }
+        """)
 
-        QMessageBox.information(
-            self,
-            "Chi tiết hồ sơ bệnh án",
-            "\n".join(details)
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(20, 18, 20, 18)
+        root.setSpacing(12)
+
+        # Tiêu đề
+        header = QFrame()
+        header.setObjectName("headerCard")
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(18, 15, 18, 15)
+        header_layout.setSpacing(4)
+
+        title = QLabel("CHI TIẾT HỒ SƠ BỆNH ÁN")
+        title.setObjectName("dialogTitle")
+        subtitle = QLabel("Thông tin thăm khám và kết quả điều trị của bệnh nhân")
+        subtitle.setObjectName("dialogSubtitle")
+        header_layout.addWidget(title)
+        header_layout.addWidget(subtitle)
+        root.addWidget(header)
+
+        def add_section_title(layout, text):
+            label = QLabel(text)
+            label.setObjectName("sectionTitle")
+            layout.addWidget(label)
+
+        def add_field(grid, label_text, value, row_index, column):
+            wrapper = QVBoxLayout()
+            wrapper.setSpacing(4)
+            label = QLabel(label_text.upper())
+            label.setObjectName("fieldLabel")
+            value_label = QLabel(text_value(value) or "Chưa có thông tin")
+            value_label.setObjectName("fieldValue")
+            value_label.setWordWrap(True)
+            wrapper.addWidget(label)
+            wrapper.addWidget(value_label)
+            grid.addLayout(wrapper, row_index, column)
+
+        # Thông tin hành chính
+        info_card = QFrame()
+        info_card.setObjectName("infoCard")
+        info_layout = QVBoxLayout(info_card)
+        info_layout.setContentsMargins(18, 15, 18, 16)
+        info_layout.setSpacing(13)
+        add_section_title(info_layout, "THÔNG TIN BỆNH NHÂN")
+
+        info_grid = QGridLayout()
+        info_grid.setHorizontalSpacing(28)
+        info_grid.setVerticalSpacing(15)
+        add_field(info_grid, "Mã hồ sơ",
+                  record.get("id") or record.get("record_id"), 0, 0)
+        add_field(info_grid, "Mã lịch hẹn", record.get("appointment_id"), 0, 1)
+        add_field(info_grid, "Bệnh nhân", record.get("patient_name")
+                  or record.get("patient"), 1, 0)
+        add_field(info_grid, "Mã bệnh nhân", record.get("patient_code"), 1, 1)
+        add_field(info_grid, "Ngày khám", record.get("examination_date")
+                  or record.get("visit_date") or record.get("created_at"), 2, 0)
+        add_field(info_grid, "Dịch vụ", record.get("service_name"), 2, 1)
+        info_layout.addLayout(info_grid)
+        root.addWidget(info_card)
+
+        # Nội dung chuyên môn
+        content_card = QFrame()
+        content_card.setObjectName("contentCard")
+        content_layout = QVBoxLayout(content_card)
+        content_layout.setContentsMargins(18, 15, 18, 16)
+        content_layout.setSpacing(11)
+        add_section_title(content_layout, "KẾT QUẢ THĂM KHÁM")
+
+        def add_text_block(label_text, value):
+            block = QVBoxLayout()
+            block.setSpacing(5)
+            label = QLabel(label_text)
+            label.setObjectName("fieldLabel")
+            value_label = QLabel(text_value(value) or "Không có thông tin")
+            value_label.setObjectName("bodyValue")
+            value_label.setWordWrap(True)
+            value_label.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            value_label.setStyleSheet(
+                "background:#F8FAFC; border:1px solid #E8EEF5; "
+                "border-radius:7px; padding:10px;"
+            )
+            block.addWidget(label)
+            block.addWidget(value_label)
+            content_layout.addLayout(block)
+
+        add_text_block("Triệu chứng / Kết quả khám", record.get("result"))
+        add_text_block("Chẩn đoán", record.get("diagnosis"))
+        add_text_block("Phương pháp điều trị", record.get("treatment"))
+
+        follow_up_card = QFrame()
+        follow_up_card.setStyleSheet(
+            "QFrame { background:#E8F5F3; border:1px solid #CBE9E4; "
+            "border-radius:8px; }"
         )
+        follow_layout = QHBoxLayout(follow_up_card)
+        follow_layout.setContentsMargins(12, 10, 12, 10)
+        follow_label = QLabel("LỊCH TÁI KHÁM")
+        follow_label.setObjectName("fieldLabel")
+        follow_value = QLabel(
+            text_value(record.get("follow_up_date")) or "Không cần tái khám"
+        )
+        follow_value.setStyleSheet(
+            "color:#176B66; font-size:12px; font-weight:700;"
+        )
+        follow_layout.addWidget(follow_label)
+        follow_layout.addStretch()
+        follow_layout.addWidget(follow_value)
+        content_layout.addWidget(follow_up_card)
+        root.addWidget(content_card)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        close_button = QPushButton("Đóng")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.clicked.connect(dialog.accept)
+        buttons.addWidget(close_button)
+        root.addLayout(buttons)
+
+        dialog.exec()
 
 
     def edit_selected_record(self):

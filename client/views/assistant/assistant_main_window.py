@@ -14,6 +14,10 @@ from client.views.assistant.dashboard_page import DashboardPage
 from client.views.assistant.preparation_page import PreparationPage
 from client.views.assistant.support_page import SupportPage
 
+from client.views.assistant.equipment_reports_page import EquipmentReportsPage
+from client.views.assistant.equipment_handover_page import EquipmentHandoverPage
+from client.views.assistant.supply_reports_page import SupplyReportsPage
+
 
 class AssistantMainWindow(QMainWindow):
     logout_requested = Signal()
@@ -31,10 +35,6 @@ class AssistantMainWindow(QMainWindow):
         self.setup_ui()
 
     def setup_ui(self):
-        # ==============================
-        # CENTRAL WIDGET
-        # ==============================
-
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
 
@@ -42,13 +42,9 @@ class AssistantMainWindow(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        # ==============================
         # SIDEBAR
-        # ==============================
-
         sidebar = QWidget()
         sidebar.setFixedWidth(245)
-
         sidebar.setStyleSheet("""
             QWidget {
                 background-color: #172B4D;
@@ -59,9 +55,7 @@ class AssistantMainWindow(QMainWindow):
         sidebar_layout.setContentsMargins(15, 22, 15, 15)
         sidebar_layout.setSpacing(8)
 
-        # Brand
         brand_label = QLabel("DENTAL CARE\nPHỤ TÁ")
-
         brand_label.setStyleSheet("""
             QLabel {
                 color: white;
@@ -74,41 +68,29 @@ class AssistantMainWindow(QMainWindow):
         sidebar_layout.addWidget(brand_label)
         sidebar_layout.addSpacing(25)
 
-        # ==============================
-        # NAVIGATION BUTTONS
-        # ==============================
-
-        self.dashboard_button = self.create_nav_button(
-            "Tổng quan"
-        )
-
-        self.preparation_button = self.create_nav_button(
-            "Chuẩn bị dụng cụ"
-        )
-
-        self.support_button = self.create_nav_button(
-            "Hỗ trợ bác sĩ"
-        )
+        # NAVIGATION
+        self.dashboard_button = self.create_nav_button("Tổng quan")
+        self.preparation_button = self.create_nav_button("Chuẩn bị dụng cụ")
+        self.support_button = self.create_nav_button("Hỗ trợ bác sĩ")
+        self.equipment_reports_button = self.create_nav_button("Báo cáo dụng cụ")
+        self.equipment_handover_button = self.create_nav_button("Bàn giao dụng cụ")
+        self.supply_reports_button = self.create_nav_button("Báo cáo vật tư")
 
         self.nav_buttons = [
             self.dashboard_button,
             self.preparation_button,
             self.support_button,
+            self.equipment_reports_button,
+            self.equipment_handover_button,
+            self.supply_reports_button,
         ]
 
         for button in self.nav_buttons:
             sidebar_layout.addWidget(button)
 
-        # ==============================
-        # ACCOUNT SECTION
-        # ==============================
-
         sidebar_layout.addStretch()
 
-        account_title = QLabel(
-            "♟  TÀI KHOẢN PHỤ TÁ"
-        )
-
+        account_title = QLabel("♟  TÀI KHOẢN PHỤ TÁ")
         account_title.setStyleSheet("""
             QLabel {
                 color: white;
@@ -118,25 +100,11 @@ class AssistantMainWindow(QMainWindow):
                 padding: 8px 4px;
             }
         """)
-
         sidebar_layout.addWidget(account_title)
 
-        # Không hiển thị tên tài khoản ở đây
-
-        # ==============================
-        # LOGOUT BUTTON
-        # ==============================
-
-        self.logout_button = QPushButton(
-            "↪   Đăng xuất"
-        )
-
-        self.logout_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-
+        self.logout_button = QPushButton("↪   Đăng xuất")
+        self.logout_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.logout_button.setMinimumHeight(42)
-
         self.logout_button.setStyleSheet("""
             QPushButton {
                 color: white;
@@ -147,20 +115,14 @@ class AssistantMainWindow(QMainWindow):
                 background: transparent;
                 font-size: 13px;
             }
-
             QPushButton:hover {
                 background-color: #29466F;
             }
         """)
-
         sidebar_layout.addWidget(self.logout_button)
 
-        # ==============================
         # MAIN CONTENT
-        # ==============================
-
         content_widget = QWidget()
-
         content_widget.setStyleSheet("""
             QWidget {
                 background-color: #F4F6F9;
@@ -168,96 +130,65 @@ class AssistantMainWindow(QMainWindow):
         """)
 
         content_layout = QVBoxLayout(content_widget)
-        content_layout.setContentsMargins(
-            25, 20, 25, 25
-        )
+        content_layout.setContentsMargins(25, 20, 25, 25)
         content_layout.setSpacing(15)
 
-        # Không thêm header_label ở đây,
-        # vì mỗi page đã có tiêu đề riêng.
-
-        # ==============================
-        # STACKED WIDGET
-        # ==============================
-
         self.stack = QStackedWidget()
-
         content_layout.addWidget(self.stack)
 
-        # ==============================
-        # PAGES
-        # ==============================
+        # EXISTING PAGES
+        self.dashboard_page = DashboardPage(self.assistant_controller)
+        self.preparation_page = PreparationPage(self.assistant_controller)
+        self.support_page = SupportPage(self.assistant_controller)
 
-        self.dashboard_page = DashboardPage(
+        # NEW PAGES
+        self.equipment_reports_page = EquipmentReportsPage(
             self.assistant_controller
         )
 
-        self.preparation_page = PreparationPage(
+        self.equipment_handover_page = EquipmentHandoverPage(
             self.assistant_controller
         )
 
-        # Đồng bộ lịch hẹn đang chọn giữa hai trang
+        self.supply_reports_page = SupplyReportsPage(
+            self.assistant_controller
+        )
+
+        # Sync selected appointment
         self.dashboard_page.appointment_selected.connect(
             self.preparation_page.set_selected_appointment
         )
 
-        self.support_page = SupportPage(
-            self.assistant_controller
-        )
+        # Add pages in navigation order
+        self.pages = [
+            self.dashboard_page,
+            self.preparation_page,
+            self.support_page,
+            self.equipment_reports_page,
+            self.equipment_handover_page,
+            self.supply_reports_page,
+        ]
 
-        self.stack.addWidget(
-            self.dashboard_page
-        )
+        for page in self.pages:
+            self.stack.addWidget(page)
 
-        self.stack.addWidget(
-            self.preparation_page
-        )
-
-        self.stack.addWidget(
-            self.support_page
-        )
-
-        # ==============================
-        # ADD TO MAIN LAYOUT
-        # ==============================
-
+        # MAIN LAYOUT
         main_layout.addWidget(sidebar)
         main_layout.addWidget(content_widget, 1)
 
-        # ==============================
         # NAVIGATION EVENTS
-        # ==============================
+        for index, button in enumerate(self.nav_buttons):
+            button.clicked.connect(
+                lambda checked=False, i=index: self.switch_page(i)
+            )
 
-        self.dashboard_button.clicked.connect(
-            lambda: self.switch_page(0)
-        )
+        self.logout_button.clicked.connect(self.logout)
 
-        self.preparation_button.clicked.connect(
-            lambda: self.switch_page(1)
-        )
-
-        self.support_button.clicked.connect(
-            lambda: self.switch_page(2)
-        )
-
-        self.logout_button.clicked.connect(
-            self.logout
-        )
-
-        # Mặc định mở Tổng quan
         self.switch_page(0)
-
-    # ==============================
-    # CREATE NAVIGATION BUTTON
-    # ==============================
 
     def create_nav_button(self, text):
         button = QPushButton(text)
-
-        button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setMinimumHeight(42)
         button.setCheckable(True)
 
@@ -271,24 +202,20 @@ class AssistantMainWindow(QMainWindow):
                 background: transparent;
                 font-size: 13px;
             }
-
             QPushButton:hover {
                 background-color: #29466F;
             }
-
             QPushButton:checked {
                 background-color: #258F8A;
                 font-weight: bold;
             }
         """)
-
         return button
 
-    # ==============================
-    # SWITCH PAGE
-    # ==============================
-
     def switch_page(self, index):
+        if index < 0 or index >= self.stack.count():
+            return
+
         self.stack.setCurrentIndex(index)
 
         for i, button in enumerate(self.nav_buttons):
@@ -297,20 +224,15 @@ class AssistantMainWindow(QMainWindow):
         page = self.stack.widget(index)
 
         if index == 1:
-            # Truyền lịch hẹn đang chọn sang trang chuẩn bị
             appointment_id = (
                 self.dashboard_page.selected_appointment_id
             )
-
             self.preparation_page.set_selected_appointment(
                 appointment_id
             )
 
-        elif hasattr(page, "load_data"):
+        if hasattr(page, "load_data"):
             page.load_data()
-    # ==============================
-    # LOGOUT
-    # ==============================
 
     def logout(self):
         self.logout_requested.emit()

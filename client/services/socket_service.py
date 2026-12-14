@@ -432,6 +432,44 @@ class SocketService:
     def get_assistant_support_history(self):
         return self._call("assistant_support_history")
 
+
+    # ==================== BÁO CÁO DỤNG CỤ ====================
+
+    def get_assistant_equipment_reports(self):
+        """Lấy danh sách báo cáo dụng cụ thiếu hoặc hư hỏng."""
+        return self._call("assistant_equipment_reports")
+
+    def create_assistant_equipment_report(self, data):
+        """Tạo báo cáo dụng cụ thiếu hoặc hư hỏng."""
+        return self._call("assistant_create_equipment_report", data)
+
+    # ==================== BÀN GIAO DỤNG CỤ ====================
+
+    def get_assistant_equipment_handovers(self):
+        """Lấy danh sách bàn giao dụng cụ."""
+        return self._call("assistant_equipment_handovers")
+
+    def create_assistant_equipment_handover(self, data):
+        """Tạo phiếu bàn giao dụng cụ."""
+        return self._call("assistant_create_equipment_handover", data)
+
+    def confirm_assistant_equipment_handover(self, handover_id):
+        """Xác nhận phiếu bàn giao dụng cụ."""
+        return self._call(
+            "assistant_confirm_equipment_handover",
+            {"handover_id": handover_id},
+        )
+
+    # ==================== BÁO CÁO VẬT TƯ ====================
+
+    def get_assistant_supply_reports(self):
+        """Lấy danh sách báo cáo vật tư y tế."""
+        return self._call("assistant_supply_reports")
+
+    def create_assistant_supply_report(self, data):
+        """Tạo báo cáo vật tư y tế."""
+        return self._call("assistant_create_supply_report", data)
+
     def get_mgmt_dashboard_overview(self):
         return self._call("mgmt_dashboard_overview")
 

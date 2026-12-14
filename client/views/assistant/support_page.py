@@ -13,6 +13,9 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QHBoxLayout,
+    QDialog,
+    QFrame,
+    QGridLayout,
 )
 from PySide6.QtCore import Qt
 
@@ -559,20 +562,164 @@ class SupportPage(QWidget):
     # ==============================
 
     def show_history_detail(self, item):
+        """Hiển thị chi tiết lịch sử hỗ trợ bằng hộp thoại thiết kế riêng."""
         row = item.row()
 
-        appointment_id = self.history_table.item(row, 0).text()
-        patient_name = self.history_table.item(row, 1).text()
-        support_type = self.history_table.item(row, 2).text()
-        content = self.history_table.item(row, 3).text()
-        created_at = self.history_table.item(row, 4).text()
+        def cell_text(column):
+            cell = self.history_table.item(row, column)
+            return cell.text().strip() if cell else "—"
 
-        QMessageBox.information(
-            self,
-            "Chi tiết hỗ trợ bác sĩ",
-            f"Mã lịch hẹn: {appointment_id}\n"
-            f"Bệnh nhân: {patient_name}\n"
-            f"Loại hỗ trợ: {support_type}\n"
-            f"Thời gian: {created_at}\n\n"
-            f"Nội dung:\n{content}"
+        appointment_id = cell_text(0)
+        patient_name = cell_text(1)
+        support_type = cell_text(2)
+        content = cell_text(3)
+        created_at = cell_text(4)
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Chi tiết hỗ trợ bác sĩ · Lịch hẹn #{appointment_id}")
+        dialog.setMinimumSize(680, 520)
+        dialog.resize(760, 590)
+        dialog.setModal(True)
+        dialog.setObjectName("supportDetailDialog")
+        dialog.setStyleSheet("""
+            QDialog#supportDetailDialog {
+                background: #F1F5F9;
+                font-family: "Segoe UI";
+            }
+            QLabel { background: transparent; border: none; }
+            QFrame#detailHeader {
+                background: #142D4E;
+                border: 1px solid #234B70;
+                border-radius: 14px;
+            }
+            QLabel#headerEyebrow {
+                color: #8FE3D5; font-size: 11px; font-weight: 700;
+                letter-spacing: 1px;
+            }
+            QLabel#headerTitle {
+                color: #FFFFFF; font-size: 23px; font-weight: 800;
+            }
+            QLabel#headerSubtitle {
+                color: #D5E5F2; font-size: 12px;
+            }
+            QFrame#infoCard, QFrame#contentCard {
+                background: #FFFFFF;
+                border: 1px solid #D7E2ED;
+                border-radius: 12px;
+            }
+            QLabel#sectionHeading {
+                color: #173B5E; font-size: 14px; font-weight: 800;
+            }
+            QLabel#fieldCaption {
+                color: #64748B; font-size: 11px; font-weight: 700;
+            }
+            QLabel#fieldValue {
+                color: #172B4D; font-size: 14px; font-weight: 700;
+            }
+            QLabel#supportTypeValue {
+                color: #087F78; font-size: 14px; font-weight: 800;
+                background: #DDF6F1; border-radius: 8px; padding: 8px 12px;
+            }
+            QLabel#contentText {
+                color: #26384D; font-size: 14px;
+                background: #F8FAFC; border: 1px solid #E2EAF2;
+                border-radius: 9px; padding: 14px;
+            }
+            QPushButton#closeDetailButton {
+                background: #168F88; color: #FFFFFF; border: none;
+                border-radius: 8px; padding: 10px 26px;
+                font-size: 13px; font-weight: 800;
+            }
+            QPushButton#closeDetailButton:hover { background: #0F766E; }
+        """)
+
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(20, 20, 20, 18)
+        root.setSpacing(14)
+
+        header = QFrame()
+        header.setObjectName("detailHeader")
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(22, 18, 22, 18)
+        header_layout.setSpacing(6)
+
+        eyebrow = QLabel("DENTAL CARE  /  ASSISTANT SUPPORT")
+        eyebrow.setObjectName("headerEyebrow")
+        title = QLabel(f"Chi tiết hỗ trợ · #{appointment_id}")
+        title.setObjectName("headerTitle")
+        title.setWordWrap(True)
+        subtitle = QLabel("Thông tin ghi nhận công việc hỗ trợ bác sĩ")
+        subtitle.setObjectName("headerSubtitle")
+
+        header_layout.addWidget(eyebrow)
+        header_layout.addWidget(title)
+        header_layout.addWidget(subtitle)
+        root.addWidget(header)
+
+        info_card = QFrame()
+        info_card.setObjectName("infoCard")
+        info_layout = QVBoxLayout(info_card)
+        info_layout.setContentsMargins(18, 16, 18, 18)
+        info_layout.setSpacing(12)
+
+        info_heading = QLabel("THÔNG TIN GHI NHẬN")
+        info_heading.setObjectName("sectionHeading")
+        info_layout.addWidget(info_heading)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(22)
+        grid.setVerticalSpacing(14)
+
+        def add_info(caption, value, r, c, special=False):
+            cell = QVBoxLayout()
+            cell.setSpacing(5)
+            cap = QLabel(caption.upper())
+            cap.setObjectName("fieldCaption")
+            val = QLabel(value or "—")
+            val.setObjectName("supportTypeValue" if special else "fieldValue")
+            val.setWordWrap(True)
+            cell.addWidget(cap)
+            cell.addWidget(val)
+            grid.addLayout(cell, r, c)
+
+        add_info("Mã lịch hẹn", appointment_id, 0, 0)
+        add_info("Bệnh nhân", patient_name, 0, 1)
+        add_info("Loại hỗ trợ", support_type, 1, 0, True)
+        add_info("Thời gian ghi nhận", created_at, 1, 1)
+        info_layout.addLayout(grid)
+        root.addWidget(info_card)
+
+        content_card = QFrame()
+        content_card.setObjectName("contentCard")
+        content_layout = QVBoxLayout(content_card)
+        content_layout.setContentsMargins(18, 16, 18, 18)
+        content_layout.setSpacing(10)
+
+        content_heading = QLabel("NỘI DUNG CÔNG VIỆC")
+        content_heading.setObjectName("sectionHeading")
+        content_layout.addWidget(content_heading)
+
+        content_label = QLabel(content or "Không có nội dung ghi nhận.")
+        content_label.setObjectName("contentText")
+        content_label.setWordWrap(True)
+        content_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
         )
+        content_label.setMinimumHeight(110)
+        content_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
+        content_layout.addWidget(content_label)
+        root.addWidget(content_card, 1)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        close_button = QPushButton("Đóng")
+        close_button.setObjectName("closeDetailButton")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.clicked.connect(dialog.accept)
+        footer.addWidget(close_button)
+        root.addLayout(footer)
+
+        dialog.exec()
+
