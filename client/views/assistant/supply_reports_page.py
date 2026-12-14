@@ -93,7 +93,7 @@ class SupplyReportsPage(QWidget):
 
         # Số lượng đề nghị
         self.requested_quantity_input = QSpinBox()
-        self.requested_quantity_input.setRange(0, 999999)
+        self.requested_quantity_input.setRange(1, 999999)
         self.requested_quantity_input.setValue(10)
         self.requested_quantity_input.setMinimumHeight(38)
 
@@ -193,7 +193,7 @@ class SupplyReportsPage(QWidget):
         history_layout.addLayout(history_header)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(8)
+        self.table.setColumnCount(9)
         self.table.setHorizontalHeaderLabels([
             "Mã",
             "Tên vật tư",
@@ -202,7 +202,8 @@ class SupplyReportsPage(QWidget):
             "Đề nghị",
             "Đơn vị",
             "Loại báo cáo",
-            "Trạng thái"
+            "Trạng thái",
+            "Ghi chú xử lý",
         ])
 
         self.table.horizontalHeader().setSectionResizeMode(
@@ -503,7 +504,8 @@ class SupplyReportsPage(QWidget):
                 row.get("requested_quantity", ""),
                 row.get("unit", ""),
                 report_type_labels.get(report_type, report_type),
-                status_labels.get(status, status)
+                status_labels.get(status, status),
+                row.get("resolution_note") or "",
             ]
 
             for col, value in enumerate(values):

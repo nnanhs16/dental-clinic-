@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from client.views.management.admin_announcements_page import AdminAnnouncementsPage
+from client.views.management.assistant_reports_page import AssistantReportsPage
 from client.views.management.employees_schedule_page import EmployeesSchedulePage
 from client.views.management.hr_reports_page import HrReportsPage
 from client.views.management.manager_dashboard_page import ManagerDashboardPage
@@ -141,6 +142,8 @@ class ManagementMainWindow(QMainWindow):
             specs.append(("Danh mục dịch vụ & Giá", ServicesCatalogPage))
         specs.append(("Theo dõi hoạt động & CV", OperationsTrackingPage))
         specs.append(("Vật tư & Đề xuất mua sắm", SuppliesProcurementPage))
+        if self.role in {"CLINIC_OWNER", "CLINIC_MANAGER"}:
+            specs.append(("Báo cáo phụ tá", AssistantReportsPage))
         specs.append(("Báo cáo nhân sự & ĐH", HrReportsPage))
         specs.append(("Hồ sơ HC & Thông báo", AdminAnnouncementsPage))
         return specs
