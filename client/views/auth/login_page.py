@@ -1,11 +1,12 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QLineEdit,
-    QComboBox, QPushButton, QMessageBox, QFrame, QInputDialog
+    QPushButton, QMessageBox, QFrame, QInputDialog
 )
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 
 from client.config.login_roles import LOGIN_ROLES
+from client.views.components.click_combo_box import ClickComboBox
 
 
 class LoginPage(QWidget):
@@ -197,7 +198,7 @@ class LoginPage(QWidget):
         )
 
         self.layout.addWidget(self.password_input)
-        self.role_selector = QComboBox()
+        self.role_selector = ClickComboBox()
         self.role_selector.setAccessibleName("Vai trò đăng nhập")
         self.role_selector.setPlaceholderText("Chọn vai trò đăng nhập")
         for role, label, _ in LOGIN_ROLES:

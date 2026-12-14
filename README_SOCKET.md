@@ -8,74 +8,50 @@ Bản chuyển giao tiếp mạng sang **TCP Socket trực tiếp**. Client khô
 
 Mỗi gói tin có định dạng: 4 byte độ dài (network byte order) + nội dung JSON UTF-8. Server dùng `bind()`, `listen()`, `accept()` và xử lý từng client bằng thread. Sau đăng nhập, Server cấp session token; các request nghiệp vụ dùng token để Server xác định tài khoản, không tin user ID do Client tự gửi.
 
-## 1. Chuẩn bị MySQL
+## 1. Database dùng chung
 
-1. Mở XAMPP, bật MySQL.
-2. Vào phpMyAdmin, tạo database `dental_clinic` nếu chưa có.
-3. Import [file SQL chung của nhóm](database/dental_clinic%20%282%29.sql) vào database trống đó. File chứa các bảng cho quản lý, phụ tá, tuyển dụng và quản trị hệ thống.
+Nhóm chọn một máy chạy Socket Server và một database chung. Database có thể
+ở cùng máy với Socket Server hoặc trên máy chủ database riêng. Mỗi máy Client
+chỉ cần kết nối Socket Server.
 
-Với database đã có dữ liệu, áp dụng các migration còn thiếu theo [hướng dẫn MOD-10 và MOD-11](README_RECRUITMENT.md), đồng thời chạy `database/migrations/assistant_management_reports.sql` nếu database chưa có các bảng báo cáo/bàn giao phụ tá.
+- Nếu đã có database của nhóm, giữ dữ liệu hiện có và chạy một lần các
+  migration còn thiếu trong `database/`. Ưu tiên áp dụng
+  `mod02_mod04_migration.sql`, `mod07_mod09_management.sql`,
+  `mod10_recruitment.sql`, `mod11_admin.sql` và
+  `migrations/assistant_management_reports.sql` nếu chưa chạy.
+- Nếu tạo database trống mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%282%29.sql)
+  một lần trên máy chủ. Các máy Client dùng ngay dữ liệu được lưu tại đây.
+- Git chứa file SQL và migration để cài đặt. Database đang chạy, bản sao
+  lưu và thông tin kết nối thật nằm trên máy của nhóm.
 
-## 2. Cấu hình Server
+## 2. Máy chạy Socket Server
 
-Tạo file `.env` ở thư mục gốc bằng cách copy `.env.example`, rồi sửa DB_USER/DB_PASSWORD cho MySQL của máy Server.
-
-Cài thư viện (dùng venv của project):
+Sao chép `.env.server.example` thành `.env` tại thư mục gốc. Điền host, cổng,
+tên database dùng chung, tài khoản và mật khẩu đã được cấp cho Socket Server.
+Nếu các máy khác cần truy cập, cho phép TCP cổng Socket trên mạng nội bộ.
 
 ```bash
 pip install -r requirements.txt
-```
-
-Chạy tại thư mục gốc project:
-
-```bash
 python -m server.socket_server
 ```
 
-Trên Windows có thể chạy `run_socket_server.bat`.
+## 3. Máy chạy Client
 
-Server sẽ in IP IPv4, port 5000, trạng thái chờ kết nối, client IP, action/gói tin nhận được và response.
-
-## 3. Chạy Client
-
-Mở màn hình đăng nhập chung bằng `python -m client.main` từ thư mục gốc.
-Chọn vai trò khớp với tài khoản rồi nhập tên đăng nhập và mật khẩu. Máy chủ
-đối chiếu vai trò với dữ liệu tài khoản trước khi cấp phiên. Các lệnh Client
-cũ cũng mở màn hình chung.
-
-Để thử đủ các vai trò, tạo một database cục bộ riêng có tên kết thúc bằng
-`_demo`, nhập file SQL chung vào đó, đặt `DB_NAME` trỏ vào database demo rồi
-chạy `python -m server.setup_demo_accounts`. Lệnh in danh sách tài khoản
-mẫu. Mật khẩu chung của bộ demo là `dental123`. Các tài khoản sẵn có được
-kiểm tra và giữ nguyên; nếu trùng tên hoặc mật khẩu, dùng một database demo
-mới.
-
-Với database đang dùng, chạy các migration còn thiếu. Để bật các trang Lễ
-tân và Điều dưỡng, áp dụng `database/mod02_mod04_migration.sql`. Các tài
-khoản thật tiếp tục dùng mật khẩu đã được cấp.
-
-
-Mở terminal thứ hai tại thư mục gốc:
+Sao chép `.env.client.example` thành `.env`. Đặt `DENTAL_SERVER_HOST` thành IP
+của **máy chạy Socket Server** và đặt cổng cho khớp. Client không cần cài
+MySQL/MariaDB, nhập SQL hoặc biết mật khẩu database.
 
 ```bash
-python -m client.patient_main
+pip install -r requirements.txt
+python -m client.main
 ```
 
-Trên Windows có thể chạy `run_patient_client.bat`.
+Chọn vai trò khớp với tài khoản đã được cấp. Máy chủ kiểm tra vai trò trước
+khi cấp phiên đăng nhập. Các Client trỏ cùng Socket Server sẽ thấy dữ liệu
+mới khi tải lại màn hình.
 
-### Chạy Client ở máy khác trong cùng mạng LAN
-
-1. Trên máy Server xem IP IPv4 bằng `ipconfig` (ví dụ `192.168.1.20`).
-2. Trên máy Client tạo `.env` tại thư mục gốc hoặc đặt biến môi trường:
-
-```cmd
-set DENTAL_SERVER_HOST=192.168.1.20
-set DENTAL_SERVER_PORT=5000
-python -m client.patient_main
-```
-
-3. Cho phép TCP port 5000 qua Windows Firewall trên máy Server.
-4. Server phải bind `0.0.0.0` (mặc định), không bind `127.0.0.1` nếu client là máy khác.
+Bộ tài khoản mẫu `dental123` dành cho database cục bộ riêng có hậu tố
+`_demo`; có thể tạo bằng `python -m server.setup_demo_accounts` trên máy demo.
 
 ## Các phân hệ đã tích hợp
 

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from client.views.components.click_combo_box import ClickComboBox
 from client.views.staff_theme import staff_dialog
 from client.views.staff_workspace import StaffWorkspace
 
@@ -35,23 +36,6 @@ PROFILE_FIELDS = {
     "full_name": ("Họ tên", 120), "email": ("Email", 254),
     "phone": ("Điện thoại", 25), "position": ("Vị trí ứng tuyển", 100),
 }
-
-
-class StatusFilter(QComboBox):
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.setFocus(Qt.FocusReason.MouseFocusReason)
-            event.accept()
-            return
-        super().mousePressEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            event.accept()
-            if self.rect().contains(event.position().toPoint()):
-                self.showPopup()
-            return
-        super().mouseReleaseEvent(event)
 
 
 class RecruitmentWindow(StaffWorkspace):
@@ -107,7 +91,7 @@ class RecruitmentPage(QWidget):
         self.search.setMaxLength(120)
         self.search.returnPressed.connect(self.reload)
         filters.addWidget(self.search, 1)
-        self.status_filter = StatusFilter()
+        self.status_filter = ClickComboBox()
         self.status_filter.addItem("Tất cả trạng thái", "")
         statuses = tuple(STATUS)
         if reviewing:
@@ -437,7 +421,7 @@ class RecruitmentPage(QWidget):
             field = QLineEdit(value)
             field.setMaxLength(length)
             if key == "position" and options["positions"]:
-                choices = StatusFilter()
+                choices = ClickComboBox()
                 values = list(options["positions"])
                 if value and value not in values:
                     values.insert(0, value)
@@ -467,12 +451,12 @@ class RecruitmentPage(QWidget):
         options = self.request("options", {})
         if not options:
             return
-        location = StatusFilter()
+        location = ClickComboBox()
         location.setEditable(True)
         location.lineEdit().setMaxLength(160)
         location.addItems(options["rooms"])
         location.setEditText(row.get("interview_location") or "")
-        interviewer = StatusFilter()
+        interviewer = ClickComboBox()
         for person in options["interviewers"]:
             interviewer.addItem(person["username"], person["id"])
         index = interviewer.findData(row.get("interviewer_id"))
