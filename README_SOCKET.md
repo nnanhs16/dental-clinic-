@@ -12,9 +12,13 @@ Mỗi gói tin có định dạng: 4 byte độ dài (network byte order) + nộ
 
 1. Mở XAMPP, bật MySQL.
 2. Vào phpMyAdmin, tạo database `dental_clinic` nếu chưa có.
-3. Import `database/dental_clinic.sql` vào database đó.
+3. Import [file SQL chung](database/dental_clinic%20%285%29.sql) vào database trống đó.
 
-Nếu đã có database dữ liệu hiện tại thì không import lại vì có thể trùng bảng/dữ liệu.
+Với database đã có dữ liệu, chạy các migration cần thiết để bổ sung bảng:
+`database/mod07_mod09_management.sql` cho Quản lý,
+`database/mod10_recruitment.sql` cho Tuyển dụng và
+`database/mod11_admin.sql` cho Quản trị hệ thống.
+Các migration dùng `CREATE TABLE IF NOT EXISTS` và giữ nguyên bản ghi hiện có.
 
 ## 2. Cấu hình Server
 
