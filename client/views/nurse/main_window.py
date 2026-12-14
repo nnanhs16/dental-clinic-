@@ -2,7 +2,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
     QPushButton, QStackedWidget, QLabel, QFrame
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 
 from client.models.nurse.nurse_appointment_model import NurseAppointmentModel
 from client.models.nurse.preparation_model import PreparationModel
@@ -18,6 +18,8 @@ from client.views.nurse.pages.medical_record_page import NurseMedicalRecordPage
 
 
 class NurseMainWindow(QMainWindow):
+    logout_requested = Signal()
+
 
     def __init__(self, socket_service=None, user_data=None):
         super().__init__()
@@ -199,6 +201,10 @@ class NurseMainWindow(QMainWindow):
             }
         """)
         sidebar.addWidget(logout_label)
+        logout = QPushButton("Đăng xuất")
+        logout.setStyleSheet("QPushButton { color: white; padding: 8px; }")
+        logout.clicked.connect(self.logout_requested.emit)
+        sidebar.addWidget(logout)
 
         # CONTENT
         self.stack = QStackedWidget()

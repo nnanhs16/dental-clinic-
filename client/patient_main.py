@@ -38,6 +38,8 @@ from client.views.reception.main_window import ReceptionMainWindow
 
 # Nurse
 from client.views.nurse.main_window import NurseMainWindow
+
+
 class PatientLoginWindow(QMainWindow):
 
     def __init__(self, *, allowed_roles=None, module_name=None):
@@ -73,7 +75,7 @@ class PatientLoginWindow(QMainWindow):
         # ==============================================
 
         self.login_page = LoginPage(
-            self.auth_controller
+            self.auth_controller, allowed_roles=allowed_roles,
         )
 
         if allowed_roles is not None:
@@ -236,6 +238,7 @@ class PatientLoginWindow(QMainWindow):
             self.active_window.close()
             self.active_window = None
 
+        self.login_page.password_input.clear()
         self.show()
         self.raise_()
         self.activateWindow()
@@ -251,8 +254,7 @@ def main(*, allowed_roles=None, module_name=None):
 
     app.setStyle("Fusion")
 
-    if allowed_roles is not None:
-        app.setPalette(staff_palette(app.palette()))
+    app.setPalette(staff_palette(app.palette()))
 
     window = PatientLoginWindow(allowed_roles=allowed_roles, module_name=module_name)
 

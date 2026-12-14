@@ -11,8 +11,10 @@ class AuthModel:
     # ĐĂNG NHẬP
     # ==============================
 
-    def login(self, username, password):
-        return self.socket_service.login(username, password)
+    def login(self, username, password, expected_role=None):
+        if expected_role is None:
+            return self.socket_service.login(username, password)
+        return self.socket_service.login(username, password, expected_role)
 
     # ==============================
     # ĐĂNG KÝ

@@ -38,6 +38,23 @@ Server sẽ in IP IPv4, port 5000, trạng thái chờ kết nối, client IP, a
 
 ## 3. Chạy Client
 
+Mở màn hình đăng nhập chung bằng `python -m client.main` từ thư mục gốc.
+Chọn vai trò khớp với tài khoản rồi nhập tên đăng nhập và mật khẩu. Máy chủ
+đối chiếu vai trò với dữ liệu tài khoản trước khi cấp phiên. Các lệnh Client
+cũ cũng mở màn hình chung.
+
+Để thử đủ các vai trò, tạo một database cục bộ riêng có tên kết thúc bằng
+`_demo`, nhập file SQL chung vào đó, đặt `DB_NAME` trỏ vào database demo rồi
+chạy `python -m server.setup_demo_accounts`. Lệnh in danh sách tài khoản
+mẫu. Mật khẩu chung của bộ demo là `dental123`. Các tài khoản sẵn có được
+kiểm tra và giữ nguyên; nếu trùng tên hoặc mật khẩu, dùng một database demo
+mới.
+
+Với database đang dùng, chạy các migration còn thiếu. Để bật các trang Lễ
+tân và Điều dưỡng, áp dụng `database/mod02_mod04_migration.sql`. Các tài
+khoản thật tiếp tục dùng mật khẩu đã được cấp.
+
+
 Mở terminal thứ hai tại thư mục gốc:
 
 ```bash

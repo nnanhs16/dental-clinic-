@@ -2917,6 +2917,12 @@ class SocketRequestHandler:
             return _fail(invalid)
         if guard:
             cursor.execute("DELETE FROM admin_login_guard WHERE user_id=%s", (account_id,))
+        expected_role = data.get("expected_role")
+        if expected_role is not None and (
+            not isinstance(expected_role, str)
+            or expected_role.strip().upper() != user["role"]
+        ):
+            return _fail("Tài khoản không có vai trò đã chọn.")
         return _ok(_user_dict(user), "Đăng nhập thành công.")
 
     def _register(self, cursor, connection, data):

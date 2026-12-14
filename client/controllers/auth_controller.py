@@ -7,7 +7,7 @@ class AuthController:
     # ĐĂNG NHẬP
     # ==============================
 
-    def login(self, username, password):
+    def login(self, username, password, expected_role=None):
         username = username.strip()
 
         if not username or not password:
@@ -16,7 +16,8 @@ class AuthController:
                 "message": "Vui lòng nhập tên đăng nhập và mật khẩu."
             }
 
-        result = self.auth_model.login(username, password)
+        result = (self.auth_model.login(username, password, expected_role)
+                  if expected_role is not None else self.auth_model.login(username, password))
 
         if not result.get("success"):
             return {

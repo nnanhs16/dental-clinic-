@@ -1,18 +1,21 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QLineEdit,
-    QPushButton, QMessageBox, QFrame, QInputDialog
+    QComboBox, QPushButton, QMessageBox, QFrame, QInputDialog
 )
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
+
+from client.config.login_roles import LOGIN_ROLES
 
 
 class LoginPage(QWidget):
     login_success = Signal(object)
 
-    def __init__(self, auth_controller):
+    def __init__(self, auth_controller, allowed_roles=None):
         super().__init__()
 
         self.auth_controller = auth_controller
+        self.allowed_roles = allowed_roles
         self.is_register_mode = False
 
         self.setStyleSheet("""
@@ -30,7 +33,7 @@ class LoginPage(QWidget):
                 border-radius: 14px;
             }
 
-            QLineEdit {
+            QLineEdit, QComboBox {
                 border: 1px solid #D9DEE7;
                 border-radius: 7px;
                 padding: 12px;
@@ -39,7 +42,14 @@ class LoginPage(QWidget):
                 color: #172B4D;
             }
 
-            QLineEdit:focus {
+            QComboBox QAbstractItemView {
+                background: white;
+                color: #172B4D;
+                selection-background-color: #D6E4FD;
+                selection-color: #172B4D;
+            }
+
+            QLineEdit:focus, QComboBox:focus {
                 border: 1px solid #2563EB;
             }
 
@@ -114,7 +124,7 @@ class LoginPage(QWidget):
         self.title.setStyleSheet("color: #2563EB;")
 
         self.subtitle = QLabel(
-            "Đăng nhập tài khoản bệnh nhân"
+            "Chọn vai trò và đăng nhập"
         )
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.subtitle.setStyleSheet(
@@ -187,6 +197,16 @@ class LoginPage(QWidget):
         )
 
         self.layout.addWidget(self.password_input)
+        self.role_selector = QComboBox()
+        self.role_selector.setAccessibleName("Vai trò đăng nhập")
+        self.role_selector.setPlaceholderText("Chọn vai trò đăng nhập")
+        for role, label, _ in LOGIN_ROLES:
+            if self.allowed_roles is None or role in self.allowed_roles:
+                self.role_selector.addItem(label, role)
+        self.role_selector.setCurrentIndex(-1)
+        if self.role_selector.count() == 1:
+            self.role_selector.setCurrentIndex(0)
+        self.layout.addWidget(self.role_selector)
 
         # ==============================
         # XÁC NHẬN MẬT KHẨU
@@ -292,6 +312,7 @@ class LoginPage(QWidget):
         self.email_input.show()
         self.phone_input.show()
         self.confirm_password_input.show()
+        self.role_selector.hide()
 
         self.submit_button.setText(
             "ĐĂNG KÝ"
@@ -312,13 +333,14 @@ class LoginPage(QWidget):
         self.is_register_mode = False
 
         self.subtitle.setText(
-            "Đăng nhập tài khoản bệnh nhân"
+            "Chọn vai trò và đăng nhập"
         )
 
         self.fullname_input.hide()
         self.email_input.hide()
         self.phone_input.hide()
         self.confirm_password_input.hide()
+        self.role_selector.show()
 
         self.submit_button.setText(
             "ĐĂNG NHẬP"
@@ -357,6 +379,12 @@ class LoginPage(QWidget):
             )
             return
 
+        role = self.role_selector.currentData()
+        if not role:
+            QMessageBox.warning(self, "Chọn vai trò", "Vui lòng chọn vai trò đăng nhập.")
+            self.role_selector.setFocus()
+            return
+
         self.submit_button.setEnabled(False)
         self.submit_button.setText(
             "ĐANG ĐĂNG NHẬP..."
@@ -365,7 +393,8 @@ class LoginPage(QWidget):
         try:
             result = self.auth_controller.login(
                 username,
-                password
+                password,
+                role,
             )
 
             if result.get("success"):

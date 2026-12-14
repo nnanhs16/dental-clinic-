@@ -1,18 +1,5 @@
-import sys
-
-from PySide6.QtWidgets import QApplication
-from client.views.main_window import MainWindow
-
-
-def main():
-    app = QApplication(sys.argv)
-
-    app.setStyle("Fusion")
-
-    window = MainWindow()
-    window.show()
-
-    sys.exit(app.exec())
+"""Compatibility entry point for the unified Dental Care sign-in."""
+from client.patient_main import main
 
 
 if __name__ == "__main__":

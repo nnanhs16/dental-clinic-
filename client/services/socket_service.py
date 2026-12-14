@@ -122,17 +122,13 @@ class SocketService:
     # ==================== TÀI KHOẢN ====================
 
     
-    def login(self, username, password):
+    def login(self, username, password, expected_role=None):
         """Đăng nhập và lưu thông tin phiên người dùng."""
 
-        result = self._call(
-            "login",
-            {
-                "username": username,
-                "password": password,
-            },
-            authenticated=False,
-        )
+        credentials = {"username": username, "password": password}
+        if expected_role is not None:
+            credentials["expected_role"] = expected_role
+        result = self._call("login", credentials, authenticated=False)
 
         if not result.get("success"):
             return result

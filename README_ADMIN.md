@@ -17,7 +17,7 @@ mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
    `python -m server.setup_admin admin`. Để tạo quản trị gốc mới, truyền tên tài
    khoản mới và `--email`. Công cụ nhập mật khẩu ẩn trên máy chủ.
 4. Chạy `python -m server.socket_server`, mở Client bằng
-   `python -m client.admin_main`. Client này chỉ dùng tài khoản quản trị hệ thống.
+   `python -m client.main` và chọn vai trò **Quản trị hệ thống**.
    Dùng localhost hoặc tunnel được mã hóa khi quản trị qua máy khác. Giao
    thức TCP của dự án không có TLS tích hợp.
 

@@ -13,7 +13,7 @@ MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu t�
    Các migration tạo bảng còn thiếu. Để có hồ sơ hiển thị trong hàng chờ, nhân sự
    tạo ứng viên, ghi kết quả đạt và chuyển hồ sơ cho quản lý.
 3. Thiết lập tài khoản quản trị gốc theo [README_ADMIN.md](README_ADMIN.md). Từ **Tài khoản và vai trò**, tạo tài khoản **HR_STAFF** và **CLINIC_MANAGER** hoặc **CLINIC_OWNER**.
-4. Chạy `python -m server.socket_server` và `python -m client.recruitment_main`. Client này dùng tài khoản nhân sự, quản lý hoặc chủ phòng khám.
+4. Chạy `python -m server.socket_server` và `python -m client.main` và chọn vai trò Nhân sự tuyển dụng, Quản lý hoặc Chủ phòng khám theo tài khoản.
 
 ## Quy trình
 
