@@ -558,6 +558,35 @@ class SocketService:
             },
         )
 
+    def get_mgmt_assistant_equipment_reports(self):
+        return self._call("mgmt_assistant_equipment_reports")
+
+    def update_mgmt_assistant_equipment_report(self, report_id, status, resolution_note=""):
+        return self._call(
+            "mgmt_update_assistant_equipment_report",
+            {
+                "report_id": report_id,
+                "status": status,
+                "resolution_note": resolution_note,
+            },
+        )
+
+    def get_mgmt_assistant_equipment_handovers(self):
+        return self._call("mgmt_assistant_equipment_handovers")
+
+    def get_mgmt_assistant_supply_reports(self):
+        return self._call("mgmt_assistant_supply_reports")
+
+    def update_mgmt_assistant_supply_report(self, report_id, status, resolution_note=""):
+        return self._call(
+            "mgmt_update_assistant_supply_report",
+            {
+                "report_id": report_id,
+                "status": status,
+                "resolution_note": resolution_note,
+            },
+        )
+
     def get_mgmt_hr_report(self):
         return self._call("mgmt_hr_report")
 

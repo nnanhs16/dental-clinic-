@@ -4,7 +4,7 @@ MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu t�
 
 ## Cài đặt
 
-1. Nếu cài mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%285%29.sql)
+1. Nếu cài mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%282%29.sql)
    vào một cơ sở dữ liệu trống. File đã có bảng Quản lý, Tuyển dụng và Quản trị hệ thống.
 2. Nếu đã có dữ liệu, chạy các migration cần thiết vào cơ sở dữ liệu hiện có:
    `database/mod07_mod09_management.sql` cho cửa sổ Quản lý,

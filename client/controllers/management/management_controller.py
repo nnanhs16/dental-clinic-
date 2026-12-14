@@ -119,6 +119,30 @@ class ManagementController:
     def review_purchase_request(self, request_id, status, review_note=""):
         return self._normalize(self.model.review_purchase_request(request_id, status, review_note), default_data={})
 
+    def get_assistant_equipment_reports(self):
+        return self._normalize(self.model.get_assistant_equipment_reports(), default_data=[])
+
+    def update_assistant_equipment_report(self, report_id, status, resolution_note=""):
+        return self._normalize(
+            self.model.update_assistant_equipment_report(report_id, status, resolution_note),
+            default_data={},
+        )
+
+    def get_assistant_equipment_handovers(self):
+        return self._normalize(
+            self.model.get_assistant_equipment_handovers(),
+            default_data=[],
+        )
+
+    def get_assistant_supply_reports(self):
+        return self._normalize(self.model.get_assistant_supply_reports(), default_data=[])
+
+    def update_assistant_supply_report(self, report_id, status, resolution_note=""):
+        return self._normalize(
+            self.model.update_assistant_supply_report(report_id, status, resolution_note),
+            default_data={},
+        )
+
     def get_hr_report(self):
         return self._normalize(self.model.get_hr_report(), default_data={})
 

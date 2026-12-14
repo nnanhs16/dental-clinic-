@@ -9,7 +9,7 @@ mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
 
 ## Cài đặt và chạy
 
-1. Với cơ sở dữ liệu mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%285%29.sql)
+1. Với cơ sở dữ liệu mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%282%29.sql)
    vào cơ sở dữ liệu trống. Với cơ sở dữ liệu hiện có, áp dụng
    `database/mod11_admin.sql` để tạo các bảng quản trị còn thiếu.
 2. Cấu hình thông số kết nối MySQL trong `.env` và cài thư viện bằng `pip install -r requirements.txt`.

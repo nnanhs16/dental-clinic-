@@ -80,6 +80,25 @@ class ManagementModel:
     def review_purchase_request(self, request_id, status, review_note=""):
         return self.socket_service.review_mgmt_purchase_request(request_id, status, review_note)
 
+    def get_assistant_equipment_reports(self):
+        return self.socket_service.get_mgmt_assistant_equipment_reports()
+
+    def update_assistant_equipment_report(self, report_id, status, resolution_note=""):
+        return self.socket_service.update_mgmt_assistant_equipment_report(
+            report_id, status, resolution_note
+        )
+
+    def get_assistant_equipment_handovers(self):
+        return self.socket_service.get_mgmt_assistant_equipment_handovers()
+
+    def get_assistant_supply_reports(self):
+        return self.socket_service.get_mgmt_assistant_supply_reports()
+
+    def update_assistant_supply_report(self, report_id, status, resolution_note=""):
+        return self.socket_service.update_mgmt_assistant_supply_report(
+            report_id, status, resolution_note
+        )
+
     def get_hr_report(self):
         return self.socket_service.get_mgmt_hr_report()
 
