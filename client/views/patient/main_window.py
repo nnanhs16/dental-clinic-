@@ -30,6 +30,7 @@ from client.views.patient.pages.history_page import HistoryPage
 from client.views.patient.pages.account_page import AccountPage
 from client.views.patient.pages.reviews_page import ReviewsPage
 from client.views.patient.pages.doctor_reviews_page import DoctorReviewsPage
+from client.views.patient.pages.doctor_public_reviews_page import DoctorPublicReviewsPage
 from client.views.patient.pages.benefits_page import BenefitsPage
 
 
@@ -244,7 +245,7 @@ class PatientMainWindow(QMainWindow):
         )
 
         self.doctors_page.doctor_review_requested.connect(
-            self.open_doctor_reviews
+            self.open_doctor_public_reviews
         )
 
         self.register_page(
@@ -354,6 +355,21 @@ class PatientMainWindow(QMainWindow):
             "doctor_reviews",
             self.doctor_reviews_page,
             "Đánh giá bác sĩ"
+        )
+
+        # ==================================================
+        # TRANG ĐÁNH GIÁ CÔNG KHAI CỦA MỘT BÁC SĨ
+        # Chỉ xem đánh giá, không có form gửi/sửa đánh giá.
+        # ==================================================
+
+        self.doctor_public_reviews_page = DoctorPublicReviewsPage(
+            review_controller=self.review_controller
+        )
+
+        self.register_page(
+            "doctor_public_reviews",
+            self.doctor_public_reviews_page,
+            "Đánh giá của khách hàng"
         )
 
         self.benefits_page = BenefitsPage(self.socket_service)
@@ -498,12 +514,11 @@ class PatientMainWindow(QMainWindow):
     # MỞ TRANG ĐÁNH GIÁ BÁC SĨ
     # ======================================================
 
-    def open_doctor_reviews(self, doctor=None):
+    def open_doctor_public_reviews(self, doctor=None):
 
-        # Trang đánh giá tự tải các lịch khám đủ điều kiện.
-        # Không gọi set_doctor() vì trang không sử dụng hàm này.
-
-        self.navigate_to("doctor_reviews")
+        # Mở trang chỉ đọc và chỉ tải đánh giá của bác sĩ vừa được chọn.
+        self.doctor_public_reviews_page.set_doctor(doctor or {})
+        self.navigate_to("doctor_public_reviews")
 
     # ======================================================
     # ĐĂNG XUẤT

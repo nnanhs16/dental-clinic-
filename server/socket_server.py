@@ -5,10 +5,13 @@ import os
 import socket
 import struct
 import threading
+import time
 from datetime import date, datetime
 from decimal import Decimal
 
 from server.socket_handler import SocketRequestHandler
+from server.database import get_connection
+from server.patient_features import refresh_reminders
 
 
 HOST = os.getenv("DENTAL_SOCKET_BIND", "0.0.0.0")
@@ -111,6 +114,7 @@ class DentalSocketServer:
 
         # Dùng để in log đồng bộ giữa các Client.
         self.log_lock = threading.Lock()
+        self.reminder_thread = None
 
     def log(self, message):
         """In log an toàn khi nhiều Client cùng kết nối."""
@@ -128,6 +132,41 @@ class DentalSocketServer:
             f"[{event_name}] "
             f"{json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}"
         )
+
+    def reminder_scheduler(self):
+        """Mỗi phút kiểm tra lịch 24 giờ tới và tạo thông báo một lần/lịch."""
+        while self.running:
+            connection = None
+            try:
+                connection = get_connection()
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT DISTINCT patient_id FROM appointments "
+                        "WHERE UPPER(status) IN ('PENDING','CONFIRMED') "
+                        "AND appointment_datetime BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 24 HOUR)"
+                    )
+                    patient_ids = [row["patient_id"] for row in cursor.fetchall()]
+                    for patient_id in patient_ids:
+                        refresh_reminders(cursor, patient_id)
+                connection.commit()
+            except Exception as exc:
+                if connection:
+                    try:
+                        connection.rollback()
+                    except Exception:
+                        pass
+                self.log(f"[REMINDER SCHEDULER ERROR] {exc}")
+            finally:
+                if connection:
+                    try:
+                        connection.close()
+                    except Exception:
+                        pass
+            # Kiểm tra mỗi 60 giây; dừng nhanh khi server tắt.
+            for _ in range(60):
+                if not self.running:
+                    break
+                time.sleep(1)
 
     def start(self):
         """Khởi động TCP Socket Server."""
@@ -147,6 +186,12 @@ class DentalSocketServer:
         self.server_socket.bind((self.host, self.port))
         self.server_socket.listen(50)
         self.running = True
+
+        # Tự tạo thông báo nhắc lịch nền, không cần bệnh nhân mở ứng dụng.
+        self.reminder_thread = threading.Thread(
+            target=self.reminder_scheduler, daemon=True, name="patient-reminder-scheduler"
+        )
+        self.reminder_thread.start()
 
         self.log("=" * 60)
         self.log(" DENTAL CLINIC - TCP SOCKET SERVER")

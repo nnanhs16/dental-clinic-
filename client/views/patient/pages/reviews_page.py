@@ -189,8 +189,8 @@ class ReviewsPage(QWidget):
         """)
 
         subtitle = QLabel(
-            "Chia sẻ trải nghiệm của bạn để giúp phòng khám "
-            "nâng cao chất lượng dịch vụ."
+            "Chỉ những dịch vụ thuộc lịch khám đã hoàn thành và chưa được "
+            "đánh giá mới xuất hiện tại đây."
         )
 
         subtitle.setWordWrap(True)
@@ -494,8 +494,7 @@ class ReviewsPage(QWidget):
         self.comment_input = QTextEdit()
 
         self.comment_input.setPlaceholderText(
-            "Hãy chia sẻ trải nghiệm của bạn về dịch vụ, "
-            "bác sĩ hoặc chất lượng chăm sóc..."
+            "Hãy chia sẻ trải nghiệm thực tế của bạn về dịch vụ đã sử dụng..."
         )
 
         self.comment_input.setMinimumHeight(
@@ -733,49 +732,39 @@ class ReviewsPage(QWidget):
     # ==================================================
 
     def load_services(self):
-
-        result = self.review_controller.get_services()
-
-        if not result.get("success"):
-
-            self.show_error(
-                "Không thể tải dịch vụ",
-                result
-            )
-
+        """Tải các lịch khám đã hoàn thành và chưa được đánh giá dịch vụ."""
+        if not self.review_controller:
             return
 
-        self.services = result.get(
-            "data",
-            []
-        )
+        try:
+            result = self.review_controller.get_reviewable_service_appointments()
+        except Exception as exc:
+            self.show_error("Không thể tải lịch khám", {"message": str(exc)})
+            return
 
+        if not isinstance(result, dict) or not result.get("success"):
+            self.show_error("Không thể tải lịch khám đủ điều kiện", result)
+            return
+
+        self.services = result.get("data", []) or []
         self.service_combo.clear()
 
-        for service in self.services:
+        if not self.services:
+            self.service_combo.addItem("Không có lịch khám nào đủ điều kiện đánh giá", None)
+            self.service_combo.setEnabled(False)
+            return
 
-            if not service.get(
-                "is_active",
-                True
-            ):
-                continue
-
-            service_id = service.get(
-                "id"
+        self.service_combo.setEnabled(True)
+        for appointment in self.services:
+            appointment_id = appointment.get("appointment_id", appointment.get("id"))
+            service_name = appointment.get("service_name") or "Dịch vụ"
+            doctor_name = appointment.get("doctor_name") or "Chưa có thông tin bác sĩ"
+            appointment_date = appointment.get("appointment_datetime") or ""
+            display_text = (
+                f"{service_name} | BS. {doctor_name} | "
+                f"{appointment_date} | Mã lịch: {appointment_id}"
             )
-
-            service_name = service.get(
-                "name",
-                service.get(
-                    "service_name",
-                    "Dịch vụ"
-                )
-            )
-
-            self.service_combo.addItem(
-                service_name,
-                service_id
-            )
+            self.service_combo.addItem(display_text, appointment_id)
 
     # ==================================================
     # LOAD REVIEWS
@@ -874,7 +863,7 @@ class ReviewsPage(QWidget):
         """)
 
         description = QLabel(
-            "Hãy gửi đánh giá đầu tiên về dịch vụ bạn đã sử dụng."
+            "Sau khi lịch khám hoàn thành, dịch vụ đủ điều kiện sẽ xuất hiện ở biểu mẫu phía trên."
         )
 
         description.setAlignment(
@@ -1097,13 +1086,29 @@ class ReviewsPage(QWidget):
         self.submit_button.setText("★  Gửi đánh giá")
 
     def edit_review(self, review):
-        self.editing_review_id = review.get("id")
-        service_id = review.get("service_id", review.get("service"))
+        appointment_id = review.get("appointment_id")
+        if appointment_id in (None, ""):
+            QMessageBox.information(
+                self,
+                "Không thể chỉnh sửa",
+                "Đánh giá cũ chưa gắn với mã lịch khám nên không thể chỉnh sửa "
+                "theo quy trình mới. Bạn vẫn có thể xóa đánh giá này."
+            )
+            return
 
-        if service_id is not None:
-            index = self.service_combo.findData(service_id)
-            if index >= 0:
-                self.service_combo.setCurrentIndex(index)
+        index = self.service_combo.findData(appointment_id)
+        if index < 0:
+            # Lịch đã được đánh giá nên không còn nằm trong danh sách chờ.
+            # Tạo tạm một lựa chọn để cho phép sửa đánh giá của chính mình.
+            self.service_combo.addItem(
+                f"{review.get('service_name', 'Dịch vụ')} | Lịch khám đã đánh giá",
+                appointment_id
+            )
+            index = self.service_combo.count() - 1
+
+        self.editing_review_id = review.get("id")
+        self.service_combo.setEnabled(True)
+        self.service_combo.setCurrentIndex(index)
 
         self.rating_input.setValue(
             max(1, min(5, int(review.get("rating", 5) or 5)))
@@ -1126,12 +1131,15 @@ class ReviewsPage(QWidget):
             })
             return
 
-        service_id = self.service_combo.currentData()
+        appointment_id = self.service_combo.currentData()
         comment = self.comment_input.toPlainText().strip()
         rating = self.rating_input.value()
 
-        if service_id is None:
-            QMessageBox.warning(self, "Thiếu thông tin", "Vui lòng chọn dịch vụ.")
+        if appointment_id is None:
+            QMessageBox.warning(
+                self, "Thiếu thông tin",
+                "Bạn chưa có lịch khám hoàn thành nào đủ điều kiện đánh giá dịch vụ."
+            )
             return
 
         if not comment:
@@ -1142,7 +1150,7 @@ class ReviewsPage(QWidget):
             return
 
         payload = {
-            "service_id": service_id,
+            "appointment_id": appointment_id,
             "rating": rating,
             "comment": comment,
         }
@@ -1180,6 +1188,7 @@ class ReviewsPage(QWidget):
             if self._is_success(result):
                 QMessageBox.information(self, success_title, success_message)
                 self.reset_form()
+                self.load_services()
                 self.load_reviews()
             else:
                 self.show_error(success_title, result)
@@ -1222,6 +1231,7 @@ class ReviewsPage(QWidget):
                     self, "Xóa đánh giá", "Đánh giá đã được xóa."
                 )
                 self.load_reviews()
+                self.load_services()
             else:
                 self.show_error("Không thể xóa đánh giá", result)
         except Exception as exc:

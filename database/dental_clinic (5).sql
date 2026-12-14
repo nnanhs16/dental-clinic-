@@ -2,10 +2,10 @@
 -- version 5.2.1
 -- https://www.phpmyadmin.net/
 --
--- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 13, 2026 lúc 12:39 PM
--- Phiên bản máy phục vụ: 10.4.32-MariaDB
--- Phiên bản PHP: 8.1.25
+-- Host: 127.0.0.1
+-- Generation Time: Dec 14, 2026 at 05:29 AM
+-- Server version: 10.4.32-MariaDB
+-- PHP Version: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -18,13 +18,91 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Cơ sở dữ liệu: `dental_clinic`
+-- Database: `dental_clinic`
 --
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `appointments`
+-- Table structure for table `admin_audit`
+--
+
+CREATE TABLE `admin_audit` (
+  `id` bigint(20) NOT NULL,
+  `occurred_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `user_id` bigint(20) DEFAULT NULL,
+  `action` varchar(80) NOT NULL,
+  `outcome` varchar(10) NOT NULL,
+  `target` varchar(100) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `admin_audit`
+--
+
+INSERT INTO `admin_audit` (`id`, `occurred_at`, `user_id`, `action`, `outcome`, `target`) VALUES
+(1, '2026-12-14 09:00:50.230956', 8, 'login', 'OK', NULL),
+(2, '2026-12-14 09:01:32.749464', 8, 'logout', 'OK', NULL),
+(3, '2026-12-14 09:01:47.421986', 9, 'login', 'OK', NULL),
+(4, '2026-12-14 09:13:38.646306', 9, 'login', 'OK', NULL),
+(5, '2026-12-14 09:13:57.848726', 9, 'logout', 'OK', NULL),
+(6, '2026-12-14 09:14:03.697331', 7, 'login', 'OK', NULL),
+(7, '2026-12-14 10:43:12.497339', 9, 'login', 'OK', NULL),
+(8, '2026-12-14 10:43:19.533586', 9, 'logout', 'OK', NULL),
+(9, '2026-12-14 10:43:23.765458', 7, 'login', 'OK', NULL),
+(10, '2026-12-14 10:50:04.883413', 7, 'login', 'OK', NULL),
+(11, '2026-12-14 10:55:23.189054', 7, 'login', 'OK', NULL),
+(12, '2026-12-14 10:56:02.512495', 7, 'login', 'OK', NULL),
+(13, '2026-12-14 11:00:34.977944', 7, 'login', 'OK', NULL),
+(14, '2026-12-14 11:04:54.412396', 7, 'login', 'OK', NULL),
+(15, '2026-12-14 11:07:09.187953', 7, 'login', 'OK', NULL),
+(16, '2026-12-14 11:11:20.093992', 7, 'login', 'OK', NULL),
+(17, '2026-12-14 11:15:39.697684', 7, 'login', 'OK', NULL),
+(18, '2026-12-14 11:16:55.247640', 7, 'login', 'OK', NULL),
+(19, '2026-12-14 11:25:54.398762', 7, 'login', 'OK', NULL),
+(20, '2026-12-14 11:27:05.810415', 7, 'login', 'OK', NULL),
+(21, '2026-12-14 11:27:27.989231', 7, 'create_review', 'OK', NULL),
+(22, '2026-12-14 11:28:50.188146', 7, 'login', 'OK', NULL);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `admin_catalog`
+--
+
+CREATE TABLE `admin_catalog` (
+  `id` int(11) NOT NULL,
+  `category` varchar(40) NOT NULL,
+  `label` varchar(100) NOT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `admin_permissions`
+--
+
+CREATE TABLE `admin_permissions` (
+  `user_id` bigint(20) NOT NULL,
+  `permission_code` varchar(30) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `admin_settings`
+--
+
+CREATE TABLE `admin_settings` (
+  `setting_key` varchar(40) NOT NULL,
+  `setting_value` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `appointments`
 --
 
 CREATE TABLE `appointments` (
@@ -40,7 +118,7 @@ CREATE TABLE `appointments` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `appointments`
+-- Dumping data for table `appointments`
 --
 
 INSERT INTO `appointments` (`id`, `service_name`, `appointment_datetime`, `reason`, `status`, `created_at`, `updated_at`, `doctor_id`, `patient_id`) VALUES
@@ -60,15 +138,15 @@ INSERT INTO `appointments` (`id`, `service_name`, `appointment_datetime`, `reaso
 (14, 'Khám răng tổng quát', '2026-12-14 09:00:00.000000', 'đau răng', 'PENDING', '2026-12-13 02:31:09.553267', '2026-12-13 05:04:07.967568', 3, 5),
 (15, 'Khám răng tổng quát', '2026-12-14 08:00:00.000000', 'đau răng', 'CANCELLED', '2026-12-13 05:04:13.623053', '2026-12-13 05:04:23.109694', 3, 5),
 (16, 'Khám răng tổng quát', '2026-12-14 08:00:00.000000', 'dau răng', 'PENDING', '2026-12-13 05:04:34.361186', '2026-12-13 05:04:34.361186', 3, 5),
-(20, 'Khám răng tổng quát', '2026-12-14 10:00:00.000000', 'đau răng', 'PENDING', '2026-12-13 13:25:04.317097', '2026-12-13 13:25:04.317097', 3, 5),
-(21, 'Khám răng tổng quát', '2026-12-14 10:00:00.000000', 'Đau răng', 'CANCELLED', '2026-12-13 13:25:28.889848', '2026-12-13 14:54:38.468908', 8, 5),
+(20, 'Khám răng tổng quát', '2026-12-15 08:17:52.837000', 'đau răng', 'PENDING', '2026-12-13 22:00:53.324346', '2026-12-14 08:17:57.500802', 3, 6),
+(21, 'Khám răng tổng quát', '2026-12-15 08:00:00.000000', 'đau răng', 'PENDING', '2026-12-14 08:18:34.637568', '2026-12-14 08:18:34.637568', 8, 6),
 (22, 'Tẩy trắng răng', '2026-12-14 08:00:00.000000', 'lấy cao răng', 'COMPLETED', '2026-12-13 14:56:40.289805', '2026-12-13 15:03:00.894639', 8, 5),
 (23, 'Khám răng tổng quát', '2026-12-16 08:00:00.000000', 'Đau răng', 'COMPLETED', '2026-12-13 15:35:21.036360', '2026-12-13 15:35:52.097892', 8, 5);
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `assistant_appointment_assignments`
+-- Table structure for table `assistant_appointment_assignments`
 --
 
 CREATE TABLE `assistant_appointment_assignments` (
@@ -79,17 +157,17 @@ CREATE TABLE `assistant_appointment_assignments` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `assistant_appointment_assignments`
+-- Dumping data for table `assistant_appointment_assignments`
 --
 
 INSERT INTO `assistant_appointment_assignments` (`id`, `assistant_id`, `appointment_id`, `assigned_at`) VALUES
-(1, 10, 1, '2026-12-08 02:58:19.401991'),
+(1, 4, 1, '2026-12-08 02:58:19.401991'),
 (2, 10, 16, '2026-12-13 17:44:05.905774');
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `assistant_preparation_tasks`
+-- Table structure for table `assistant_preparation_tasks`
 --
 
 CREATE TABLE `assistant_preparation_tasks` (
@@ -104,14 +182,14 @@ CREATE TABLE `assistant_preparation_tasks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `assistant_preparation_tasks`
+-- Dumping data for table `assistant_preparation_tasks`
 --
 
 INSERT INTO `assistant_preparation_tasks` (`id`, `assistant_id`, `appointment_id`, `task_name`, `status`, `note`, `created_at`, `updated_at`) VALUES
-(1, 10, 1, 'Kiểm tra vệ sinh phòng khám', 'COMPLETED', 'Đã vệ sinh ghế nha khoa, lau khử khuẩn bề mặt,\nvệ sinh sàn và kiểm tra khu vực phòng khám.', '2026-12-08 02:58:32.444264', '2026-12-13 17:27:04.530594'),
-(2, 10, 1, 'Chuẩn bị khay dụng cụ', 'COMPLETED', '', '2026-12-08 02:58:32.444264', '2026-12-13 17:27:51.932804'),
-(3, 10, 1, 'Kiểm tra vật tư cần thiết', 'COMPLETED', '', '2026-12-08 02:58:32.444264', '2026-12-13 17:27:44.136862'),
-(4, 10, 1, 'Xác nhận phòng khám đã sẵn sàng', 'COMPLETED', '', '2026-12-08 02:58:32.444264', '2026-12-13 17:28:02.061344'),
+(1, 4, 1, 'Kiểm tra vệ sinh phòng khám', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
+(2, 4, 1, 'Chuẩn bị khay dụng cụ', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
+(3, 4, 1, 'Kiểm tra vật tư cần thiết', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
+(4, 4, 1, 'Xác nhận phòng khám đã sẵn sàng', 'PENDING', NULL, '2026-12-08 02:58:32.444264', '2026-12-08 02:58:32.444264'),
 (5, 10, 16, 'Kiểm tra vệ sinh phòng khám', 'PENDING', NULL, '2026-12-13 18:30:10.222092', '2026-12-13 18:30:10.222092'),
 (6, 10, 16, 'Chuẩn bị khay dụng cụ', 'PENDING', NULL, '2026-12-13 18:30:10.222092', '2026-12-13 18:30:10.222092'),
 (7, 10, 16, 'Kiểm tra vật tư cần thiết', 'PENDING', NULL, '2026-12-13 18:30:10.222092', '2026-12-13 18:30:10.222092'),
@@ -120,7 +198,7 @@ INSERT INTO `assistant_preparation_tasks` (`id`, `assistant_id`, `appointment_id
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `assistant_support_logs`
+-- Table structure for table `assistant_support_logs`
 --
 
 CREATE TABLE `assistant_support_logs` (
@@ -133,7 +211,7 @@ CREATE TABLE `assistant_support_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `assistant_support_logs`
+-- Dumping data for table `assistant_support_logs`
 --
 
 INSERT INTO `assistant_support_logs` (`id`, `appointment_id`, `assistant_id`, `support_type`, `content`, `created_at`) VALUES
@@ -143,7 +221,7 @@ INSERT INTO `assistant_support_logs` (`id`, `appointment_id`, `assistant_id`, `s
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `auth_group`
+-- Table structure for table `auth_group`
 --
 
 CREATE TABLE `auth_group` (
@@ -154,7 +232,7 @@ CREATE TABLE `auth_group` (
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `auth_group_permissions`
+-- Table structure for table `auth_group_permissions`
 --
 
 CREATE TABLE `auth_group_permissions` (
@@ -166,7 +244,7 @@ CREATE TABLE `auth_group_permissions` (
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `auth_permission`
+-- Table structure for table `auth_permission`
 --
 
 CREATE TABLE `auth_permission` (
@@ -177,7 +255,7 @@ CREATE TABLE `auth_permission` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `auth_permission`
+-- Dumping data for table `auth_permission`
 --
 
 INSERT INTO `auth_permission` (`id`, `name`, `content_type_id`, `codename`) VALUES
@@ -229,7 +307,7 @@ INSERT INTO `auth_permission` (`id`, `name`, `content_type_id`, `codename`) VALU
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `django_admin_log`
+-- Table structure for table `django_admin_log`
 --
 
 CREATE TABLE `django_admin_log` (
@@ -244,7 +322,7 @@ CREATE TABLE `django_admin_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `django_admin_log`
+-- Dumping data for table `django_admin_log`
 --
 
 INSERT INTO `django_admin_log` (`id`, `action_time`, `object_id`, `object_repr`, `action_flag`, `change_message`, `content_type_id`, `user_id`) VALUES
@@ -260,7 +338,7 @@ INSERT INTO `django_admin_log` (`id`, `action_time`, `object_id`, `object_repr`,
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `django_content_type`
+-- Table structure for table `django_content_type`
 --
 
 CREATE TABLE `django_content_type` (
@@ -270,7 +348,7 @@ CREATE TABLE `django_content_type` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `django_content_type`
+-- Dumping data for table `django_content_type`
 --
 
 INSERT INTO `django_content_type` (`id`, `app_label`, `model`) VALUES
@@ -289,7 +367,7 @@ INSERT INTO `django_content_type` (`id`, `app_label`, `model`) VALUES
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `django_migrations`
+-- Table structure for table `django_migrations`
 --
 
 CREATE TABLE `django_migrations` (
@@ -300,7 +378,7 @@ CREATE TABLE `django_migrations` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `django_migrations`
+-- Dumping data for table `django_migrations`
 --
 
 INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES
@@ -333,7 +411,7 @@ INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `django_session`
+-- Table structure for table `django_session`
 --
 
 CREATE TABLE `django_session` (
@@ -343,7 +421,7 @@ CREATE TABLE `django_session` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `django_session`
+-- Dumping data for table `django_session`
 --
 
 INSERT INTO `django_session` (`session_key`, `session_data`, `expire_date`) VALUES
@@ -352,7 +430,7 @@ INSERT INTO `django_session` (`session_key`, `session_data`, `expire_date`) VALU
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `doctor_profiles`
+-- Table structure for table `doctor_profiles`
 --
 
 CREATE TABLE `doctor_profiles` (
@@ -367,7 +445,7 @@ CREATE TABLE `doctor_profiles` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `doctor_profiles`
+-- Dumping data for table `doctor_profiles`
 --
 
 INSERT INTO `doctor_profiles` (`id`, `doctor_id`, `specialty`, `qualification`, `experience_years`, `bio`, `created_at`, `updated_at`) VALUES
@@ -377,7 +455,7 @@ INSERT INTO `doctor_profiles` (`id`, `doctor_id`, `specialty`, `qualification`, 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `doctor_reviews`
+-- Table structure for table `doctor_reviews`
 --
 
 CREATE TABLE `doctor_reviews` (
@@ -392,7 +470,7 @@ CREATE TABLE `doctor_reviews` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `doctor_reviews`
+-- Dumping data for table `doctor_reviews`
 --
 
 INSERT INTO `doctor_reviews` (`id`, `appointment_id`, `patient_id`, `doctor_id`, `rating`, `comment`, `created_at`, `updated_at`) VALUES
@@ -401,7 +479,7 @@ INSERT INTO `doctor_reviews` (`id`, `appointment_id`, `patient_id`, `doctor_id`,
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `doctor_services`
+-- Table structure for table `doctor_services`
 --
 
 CREATE TABLE `doctor_services` (
@@ -412,7 +490,7 @@ CREATE TABLE `doctor_services` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `doctor_services`
+-- Dumping data for table `doctor_services`
 --
 
 INSERT INTO `doctor_services` (`id`, `doctor_id`, `service_id`, `created_at`) VALUES
@@ -424,7 +502,7 @@ INSERT INTO `doctor_services` (`id`, `doctor_id`, `service_id`, `created_at`) VA
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `medical_records`
+-- Table structure for table `medical_records`
 --
 
 CREATE TABLE `medical_records` (
@@ -438,23 +516,24 @@ CREATE TABLE `medical_records` (
   `created_at` datetime(6) NOT NULL,
   `appointment_id` bigint(20) DEFAULT NULL,
   `doctor_id` bigint(20) NOT NULL,
-  `patient_id` bigint(20) NOT NULL
+  `patient_id` bigint(20) NOT NULL,
+  `is_visible_to_patient` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Bac si cho phep benh nhan xem ho so'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `medical_records`
+-- Dumping data for table `medical_records`
 --
 
-INSERT INTO `medical_records` (`id`, `examination_date`, `service_name`, `diagnosis`, `result`, `treatment`, `follow_up_date`, `created_at`, `appointment_id`, `doctor_id`, `patient_id`) VALUES
-(1, '2026-11-24 10:00:00.000000', 'Khám răng tổng quát', 'Răng có mảng bám', 'Chưa phát hiện vấn đề nghiêm trọng', 'Vệ sinh răng miệng định kỳ', '2027-01-24', '2026-11-24 16:02:07.538491', 1, 3, 1),
-(2, '2026-12-10 00:37:53.433334', 'Lấy cao răng', 'sâu răng', '', '', NULL, '2026-12-10 00:37:53.433334', 3, 4, 2),
-(3, '2026-12-13 13:49:26.134381', 'Khám răng tổng quát', 'tủy bị sâu', 'sâu răng', 'đục tủy', '2026-12-22', '2026-12-13 13:49:26.134381', 12, 8, 5),
-(4, '2026-12-13 15:17:16.875472', 'Tẩy trắng răng', 'cao răng', 'nhức, khó chịu', 'lấy cao', '2026-12-24', '2026-12-13 15:17:16.875472', 22, 8, 5);
+INSERT INTO `medical_records` (`id`, `examination_date`, `service_name`, `diagnosis`, `result`, `treatment`, `follow_up_date`, `created_at`, `appointment_id`, `doctor_id`, `patient_id`, `is_visible_to_patient`) VALUES
+(1, '2026-11-24 10:00:00.000000', 'Khám răng tổng quát', 'Răng có mảng bám', 'Chưa phát hiện vấn đề nghiêm trọng', 'Vệ sinh răng miệng định kỳ', '2027-01-24', '2026-11-24 16:02:07.538491', 1, 3, 1, 1),
+(2, '2026-12-10 00:37:53.433334', 'Lấy cao răng', 'sâu răng', '', '', NULL, '2026-12-10 00:37:53.433334', 3, 4, 2, 1),
+(3, '2026-12-13 13:49:26.134381', 'Khám răng tổng quát', 'tủy bị sâu', 'sâu răng', 'đục tủy', '2026-12-22', '2026-12-13 13:49:26.134381', 12, 8, 5, 1),
+(4, '2026-12-13 15:17:16.875472', 'Tẩy trắng răng', 'cao răng', 'nhức, khó chịu', 'lấy cao', '2026-12-24', '2026-12-13 15:17:16.875472', 22, 8, 5, 1);
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `patients`
+-- Table structure for table `patients`
 --
 
 CREATE TABLE `patients` (
@@ -471,7 +550,7 @@ CREATE TABLE `patients` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `patients`
+-- Dumping data for table `patients`
 --
 
 INSERT INTO `patients` (`id`, `patient_code`, `full_name`, `date_of_birth`, `gender`, `address`, `occupation`, `created_at`, `updated_at`, `user_id`) VALUES
@@ -485,83 +564,109 @@ INSERT INTO `patients` (`id`, `patient_code`, `full_name`, `date_of_birth`, `gen
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `patient_loyalty_accounts`
+-- Table structure for table `patient_email_logs`
+--
+
+CREATE TABLE `patient_email_logs` (
+  `id` bigint(20) NOT NULL,
+  `patient_id` bigint(20) NOT NULL,
+  `email_key` varchar(190) NOT NULL,
+  `recipient` varchar(255) NOT NULL,
+  `subject` varchar(255) NOT NULL,
+  `sent_at` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `patient_email_logs`
+--
+
+INSERT INTO `patient_email_logs` (`id`, `patient_id`, `email_key`, `recipient`, `subject`, `sent_at`) VALUES
+(1, 6, 'BOOKING-20', 'kimchingonqua38@gmail.com', 'Dental Care - Da tiep nhan yeu cau dat lich', '2026-12-13 22:01:00'),
+(2, 6, 'PATIENT-RESCHEDULE-20-20261215081752', 'kimchingonqua38@gmail.com', 'Dental Care - Lich kham da thay doi', '2026-12-14 08:18:02'),
+(3, 6, 'BOOKING-21', 'kimchingonqua38@gmail.com', 'Dental Care - Da tiep nhan yeu cau dat lich', '2026-12-14 08:18:39');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `patient_loyalty_accounts`
 --
 
 CREATE TABLE `patient_loyalty_accounts` (
-  `id` bigint(20) NOT NULL,
+  `id` bigint(20) UNSIGNED NOT NULL,
   `patient_id` bigint(20) NOT NULL,
   `points` int(11) NOT NULL DEFAULT 0,
   `tier` varchar(20) NOT NULL DEFAULT 'DONG',
-  `created_at` datetime DEFAULT current_timestamp(),
-  `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `updated_at` datetime(6) NOT NULL DEFAULT current_timestamp(6) ON UPDATE current_timestamp(6)
+) ;
 
 --
--- Đang đổ dữ liệu cho bảng `patient_loyalty_accounts`
+-- Dumping data for table `patient_loyalty_accounts`
 --
 
 INSERT INTO `patient_loyalty_accounts` (`id`, `patient_id`, `points`, `tier`, `created_at`, `updated_at`) VALUES
-(1, 5, 160, 'DONG', '2026-12-13 15:03:00', '2026-12-13 15:35:52');
+(1, 6, 0, 'DONG', '2026-12-13 20:42:49.932305', '2026-12-13 20:42:49.932305'),
+(4, 5, 160, 'DONG', '2026-12-13 21:06:11.094712', '2026-12-14 08:59:04.769049');
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `patient_loyalty_transactions`
+-- Table structure for table `patient_loyalty_transactions`
 --
 
 CREATE TABLE `patient_loyalty_transactions` (
-  `id` bigint(20) NOT NULL,
+  `id` bigint(20) UNSIGNED NOT NULL,
   `patient_id` bigint(20) NOT NULL,
   `appointment_id` bigint(20) NOT NULL,
-  `amount` decimal(15,2) NOT NULL DEFAULT 0.00,
+  `amount` decimal(12,2) NOT NULL DEFAULT 0.00,
   `points` int(11) NOT NULL DEFAULT 0,
-  `description` varchar(255) DEFAULT NULL,
-  `created_at` datetime DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `description` varchar(255) NOT NULL DEFAULT '',
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ;
 
 --
--- Đang đổ dữ liệu cho bảng `patient_loyalty_transactions`
+-- Dumping data for table `patient_loyalty_transactions`
 --
 
 INSERT INTO `patient_loyalty_transactions` (`id`, `patient_id`, `appointment_id`, `amount`, `points`, `description`, `created_at`) VALUES
-(1, 5, 22, 1500000.00, 150, 'Tích điểm sau khi hoàn thành lịch khám', '2026-12-13 15:03:00'),
-(2, 5, 23, 100000.00, 10, 'Tích điểm sau khi hoàn thành lịch khám', '2026-12-13 15:35:52');
+(1, 5, 22, 1500000.00, 150, 'Tích điểm sau khi hoàn thành lịch khám', '2026-12-13 15:03:00.000000'),
+(2, 5, 23, 100000.00, 10, 'Tích điểm sau khi hoàn thành lịch khám', '2026-12-13 15:35:52.000000');
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `patient_notifications`
+-- Table structure for table `patient_notifications`
 --
 
 CREATE TABLE `patient_notifications` (
-  `id` bigint(20) NOT NULL,
+  `id` bigint(20) UNSIGNED NOT NULL,
   `patient_id` bigint(20) NOT NULL,
-  `notification_key` varchar(150) NOT NULL,
+  `notification_key` varchar(190) NOT NULL,
   `title` varchar(255) NOT NULL,
   `content` text NOT NULL,
   `is_read` tinyint(1) NOT NULL DEFAULT 0,
-  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+  `created_at` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `patient_notifications`
+-- Dumping data for table `patient_notifications`
 --
 
 INSERT INTO `patient_notifications` (`id`, `patient_id`, `notification_key`, `title`, `content`, `is_read`, `created_at`) VALUES
-(1, 5, 'BOOKING-20', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Khám răng tổng quát đã được gửi và đang chờ xác nhận.', 0, '2026-12-13 13:25:04.000000'),
-(2, 5, 'BOOKING-21', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Khám răng tổng quát đã được gửi và đang chờ xác nhận.', 0, '2026-12-13 13:25:28.000000'),
-(3, 5, 'STATUS-21-CONFIRMED', 'Cập nhật lịch khám', 'Lịch Khám răng tổng quát của bạn đã được xác nhận.', 0, '2026-12-13 14:53:23.000000'),
-(6, 5, 'STATUS-21-CANCELLED', 'Cập nhật lịch khám', 'Lịch Khám răng tổng quát của bạn đã bị hủy.', 0, '2026-12-13 14:54:38.000000'),
-(7, 5, 'BOOKING-22', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Tẩy trắng răng đã được gửi và đang chờ xác nhận.', 0, '2026-12-13 14:56:40.000000'),
-(9, 5, 'STATUS-22-COMPLETED', 'Cập nhật lịch khám', 'Lịch Tẩy trắng răng của bạn đã hoàn thành.', 0, '2026-12-13 15:03:00.000000'),
-(10, 5, 'BOOKING-23', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Khám răng tổng quát đã được gửi và đang chờ xác nhận.', 0, '2026-12-13 15:35:21.000000'),
-(11, 5, 'STATUS-23-COMPLETED', 'Cập nhật lịch khám', 'Lịch Khám răng tổng quát của bạn đã hoàn thành.', 0, '2026-12-13 15:35:52.000000');
+(1, 6, 'BOOKING-20', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Khám răng tổng quát đã được gửi và đang chờ xác nhận.', 0, '2026-12-13 22:00:53'),
+(2, 6, 'PATIENT-RESCHEDULE-20-20261215081752', 'Lịch khám đã được thay đổi', 'Lịch Khám răng tổng quát của bạn đã được đổi sang 15/12/2026 08:17.', 0, '2026-12-14 08:17:57'),
+(3, 6, 'BOOKING-21', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Khám răng tổng quát đã được gửi và đang chờ xác nhận.', 0, '2026-12-14 08:18:34'),
+(4, 5, 'BOOKING-22', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Tẩy trắng răng đã được gửi và đang chờ xác nhận.', 1, '2026-12-13 14:56:40'),
+(5, 5, 'STATUS-22-COMPLETED', 'Cập nhật lịch khám', 'Lịch Tẩy trắng răng của bạn đã hoàn thành.', 0, '2026-12-13 15:03:00'),
+(6, 5, 'BOOKING-23', 'Đã tiếp nhận yêu cầu đặt lịch', 'Yêu cầu khám Khám răng tổng quát đã được gửi và đang chờ xác nhận.', 0, '2026-12-13 15:35:21'),
+(7, 5, 'STATUS-23-COMPLETED', 'Cập nhật lịch khám', 'Lịch Khám răng tổng quát của bạn đã hoàn thành.', 0, '2026-12-13 15:35:52'),
+(8, 6, 'REMINDER-20', 'Nhac lich kham', 'Ban co lich Khám răng tổng quát vao 2026-12-15 08:17:52.837000.', 0, '2026-12-14 10:49:37'),
+(9, 6, 'REMINDER-21', 'Nhac lich kham', 'Ban co lich Khám răng tổng quát vao 2026-12-15 08:00:00.', 0, '2026-12-14 10:49:37');
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `patient_otp_codes`
+-- Table structure for table `patient_otp_codes`
 --
 
 CREATE TABLE `patient_otp_codes` (
@@ -577,7 +682,7 @@ CREATE TABLE `patient_otp_codes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `patient_otp_codes`
+-- Dumping data for table `patient_otp_codes`
 --
 
 INSERT INTO `patient_otp_codes` (`id`, `user_id`, `channel`, `purpose`, `code_hash`, `salt`, `expires_at`, `used_at`, `created_at`) VALUES
@@ -586,7 +691,7 @@ INSERT INTO `patient_otp_codes` (`id`, `user_id`, `channel`, `purpose`, `code_ha
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `reviews`
+-- Table structure for table `reviews`
 --
 
 CREATE TABLE `reviews` (
@@ -596,20 +701,22 @@ CREATE TABLE `reviews` (
   `created_at` datetime(6) NOT NULL,
   `updated_at` datetime(6) NOT NULL,
   `patient_id` bigint(20) NOT NULL,
-  `service_id` bigint(20) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  `service_id` bigint(20) NOT NULL,
+  `appointment_id` int(11) DEFAULT NULL
+) ;
 
 --
--- Đang đổ dữ liệu cho bảng `reviews`
+-- Dumping data for table `reviews`
 --
 
-INSERT INTO `reviews` (`id`, `rating`, `comment`, `created_at`, `updated_at`, `patient_id`, `service_id`) VALUES
-(2, 5, 'bác sĩ tận tâm', '2026-11-28 18:32:09.976284', '2026-11-28 18:32:09.976284', 1, 1);
+INSERT INTO `reviews` (`id`, `rating`, `comment`, `created_at`, `updated_at`, `patient_id`, `service_id`, `appointment_id`) VALUES
+(2, 5, 'bác sĩ tận tâm', '2026-11-28 18:32:09.976284', '2026-11-28 18:32:09.976284', 1, 1, NULL),
+(3, 5, 'tốt', '2026-12-14 11:27:27.947419', '2026-12-14 11:27:27.947419', 5, 3, 22);
 
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `services`
+-- Table structure for table `services`
 --
 
 CREATE TABLE `services` (
@@ -625,7 +732,7 @@ CREATE TABLE `services` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `services`
+-- Dumping data for table `services`
 --
 
 INSERT INTO `services` (`id`, `name`, `category`, `description`, `price`, `duration`, `is_active`, `created_at`, `updated_at`) VALUES
@@ -636,7 +743,7 @@ INSERT INTO `services` (`id`, `name`, `category`, `description`, `price`, `durat
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `users`
+-- Table structure for table `users`
 --
 
 CREATE TABLE `users` (
@@ -660,7 +767,7 @@ CREATE TABLE `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Đang đổ dữ liệu cho bảng `users`
+-- Dumping data for table `users`
 --
 
 INSERT INTO `users` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `role`, `phone_number`, `created_at`, `updated_at`, `email_verified`, `phone_verified`) VALUES
@@ -678,7 +785,7 @@ INSERT INTO `users` (`id`, `password`, `last_login`, `is_superuser`, `username`,
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `users_groups`
+-- Table structure for table `users_groups`
 --
 
 CREATE TABLE `users_groups` (
@@ -690,7 +797,7 @@ CREATE TABLE `users_groups` (
 -- --------------------------------------------------------
 
 --
--- Cấu trúc bảng cho bảng `users_user_permissions`
+-- Table structure for table `users_user_permissions`
 --
 
 CREATE TABLE `users_user_permissions` (
@@ -700,11 +807,38 @@ CREATE TABLE `users_user_permissions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Chỉ mục cho các bảng đã đổ
+-- Indexes for dumped tables
 --
 
 --
--- Chỉ mục cho bảng `appointments`
+-- Indexes for table `admin_audit`
+--
+ALTER TABLE `admin_audit`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_admin_audit_time` (`occurred_at`),
+  ADD KEY `idx_admin_audit_actor` (`user_id`,`occurred_at`);
+
+--
+-- Indexes for table `admin_catalog`
+--
+ALTER TABLE `admin_catalog`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_admin_catalog_label` (`category`,`label`);
+
+--
+-- Indexes for table `admin_permissions`
+--
+ALTER TABLE `admin_permissions`
+  ADD PRIMARY KEY (`user_id`,`permission_code`);
+
+--
+-- Indexes for table `admin_settings`
+--
+ALTER TABLE `admin_settings`
+  ADD PRIMARY KEY (`setting_key`);
+
+--
+-- Indexes for table `appointments`
 --
 ALTER TABLE `appointments`
   ADD PRIMARY KEY (`id`),
@@ -712,7 +846,7 @@ ALTER TABLE `appointments`
   ADD KEY `appointments_patient_id_b2db55d3_fk_patients_id` (`patient_id`);
 
 --
--- Chỉ mục cho bảng `assistant_appointment_assignments`
+-- Indexes for table `assistant_appointment_assignments`
 --
 ALTER TABLE `assistant_appointment_assignments`
   ADD PRIMARY KEY (`id`),
@@ -720,7 +854,7 @@ ALTER TABLE `assistant_appointment_assignments`
   ADD KEY `fk_assignment_appointment` (`appointment_id`);
 
 --
--- Chỉ mục cho bảng `assistant_preparation_tasks`
+-- Indexes for table `assistant_preparation_tasks`
 --
 ALTER TABLE `assistant_preparation_tasks`
   ADD PRIMARY KEY (`id`),
@@ -728,7 +862,7 @@ ALTER TABLE `assistant_preparation_tasks`
   ADD KEY `fk_task_appointment` (`appointment_id`);
 
 --
--- Chỉ mục cho bảng `assistant_support_logs`
+-- Indexes for table `assistant_support_logs`
 --
 ALTER TABLE `assistant_support_logs`
   ADD PRIMARY KEY (`id`),
@@ -737,14 +871,14 @@ ALTER TABLE `assistant_support_logs`
   ADD KEY `idx_support_created_at` (`created_at`);
 
 --
--- Chỉ mục cho bảng `auth_group`
+-- Indexes for table `auth_group`
 --
 ALTER TABLE `auth_group`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `name` (`name`);
 
 --
--- Chỉ mục cho bảng `auth_group_permissions`
+-- Indexes for table `auth_group_permissions`
 --
 ALTER TABLE `auth_group_permissions`
   ADD PRIMARY KEY (`id`),
@@ -752,14 +886,14 @@ ALTER TABLE `auth_group_permissions`
   ADD KEY `auth_group_permissio_permission_id_84c5c92e_fk_auth_perm` (`permission_id`);
 
 --
--- Chỉ mục cho bảng `auth_permission`
+-- Indexes for table `auth_permission`
 --
 ALTER TABLE `auth_permission`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `auth_permission_content_type_id_codename_01ab375a_uniq` (`content_type_id`,`codename`);
 
 --
--- Chỉ mục cho bảng `django_admin_log`
+-- Indexes for table `django_admin_log`
 --
 ALTER TABLE `django_admin_log`
   ADD PRIMARY KEY (`id`),
@@ -767,34 +901,34 @@ ALTER TABLE `django_admin_log`
   ADD KEY `django_admin_log_user_id_c564eba6_fk_users_id` (`user_id`);
 
 --
--- Chỉ mục cho bảng `django_content_type`
+-- Indexes for table `django_content_type`
 --
 ALTER TABLE `django_content_type`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `django_content_type_app_label_model_76bd3d3b_uniq` (`app_label`,`model`);
 
 --
--- Chỉ mục cho bảng `django_migrations`
+-- Indexes for table `django_migrations`
 --
 ALTER TABLE `django_migrations`
   ADD PRIMARY KEY (`id`);
 
 --
--- Chỉ mục cho bảng `django_session`
+-- Indexes for table `django_session`
 --
 ALTER TABLE `django_session`
   ADD PRIMARY KEY (`session_key`),
   ADD KEY `django_session_expire_date_a5c62663` (`expire_date`);
 
 --
--- Chỉ mục cho bảng `doctor_profiles`
+-- Indexes for table `doctor_profiles`
 --
 ALTER TABLE `doctor_profiles`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `uq_doctor_profiles_doctor` (`doctor_id`);
 
 --
--- Chỉ mục cho bảng `doctor_reviews`
+-- Indexes for table `doctor_reviews`
 --
 ALTER TABLE `doctor_reviews`
   ADD PRIMARY KEY (`id`),
@@ -803,7 +937,7 @@ ALTER TABLE `doctor_reviews`
   ADD KEY `idx_doctor_reviews_patient` (`patient_id`);
 
 --
--- Chỉ mục cho bảng `doctor_services`
+-- Indexes for table `doctor_services`
 --
 ALTER TABLE `doctor_services`
   ADD PRIMARY KEY (`id`),
@@ -811,7 +945,7 @@ ALTER TABLE `doctor_services`
   ADD KEY `idx_doctor_services_service` (`service_id`);
 
 --
--- Chỉ mục cho bảng `medical_records`
+-- Indexes for table `medical_records`
 --
 ALTER TABLE `medical_records`
   ADD PRIMARY KEY (`id`),
@@ -820,7 +954,7 @@ ALTER TABLE `medical_records`
   ADD KEY `medical_records_patient_id_a9bed619_fk_patients_id` (`patient_id`);
 
 --
--- Chỉ mục cho bảng `patients`
+-- Indexes for table `patients`
 --
 ALTER TABLE `patients`
   ADD PRIMARY KEY (`id`),
@@ -828,59 +962,67 @@ ALTER TABLE `patients`
   ADD UNIQUE KEY `user_id` (`user_id`);
 
 --
--- Chỉ mục cho bảng `patient_loyalty_accounts`
+-- Indexes for table `patient_email_logs`
+--
+ALTER TABLE `patient_email_logs`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `email_key` (`email_key`),
+  ADD KEY `idx_patient_email_logs_patient` (`patient_id`);
+
+--
+-- Indexes for table `patient_loyalty_accounts`
 --
 ALTER TABLE `patient_loyalty_accounts`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uq_loyalty_patient` (`patient_id`);
+  ADD UNIQUE KEY `uq_patient_loyalty_patient` (`patient_id`);
 
 --
--- Chỉ mục cho bảng `patient_loyalty_transactions`
+-- Indexes for table `patient_loyalty_transactions`
 --
 ALTER TABLE `patient_loyalty_transactions`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uq_loyalty_appointment` (`appointment_id`),
-  ADD KEY `idx_loyalty_patient` (`patient_id`);
+  ADD UNIQUE KEY `uq_loyalty_transaction_appointment` (`appointment_id`),
+  ADD KEY `idx_loyalty_transactions_patient_created` (`patient_id`,`created_at`);
 
 --
--- Chỉ mục cho bảng `patient_notifications`
+-- Indexes for table `patient_notifications`
 --
 ALTER TABLE `patient_notifications`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uq_patient_notification_key` (`notification_key`),
-  ADD KEY `idx_patient_notifications_patient` (`patient_id`),
-  ADD KEY `idx_patient_notifications_created` (`created_at`);
+  ADD UNIQUE KEY `uq_patient_notification_key` (`patient_id`,`notification_key`),
+  ADD KEY `idx_patient_notifications_patient_created` (`patient_id`,`created_at`);
 
 --
--- Chỉ mục cho bảng `patient_otp_codes`
+-- Indexes for table `patient_otp_codes`
 --
 ALTER TABLE `patient_otp_codes`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_patient_otp_user_purpose` (`user_id`,`purpose`,`expires_at`);
 
 --
--- Chỉ mục cho bảng `reviews`
+-- Indexes for table `reviews`
 --
 ALTER TABLE `reviews`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `unique_patient_service_review` (`patient_id`,`service_id`),
+  ADD UNIQUE KEY `uq_reviews_appointment_id` (`appointment_id`),
   ADD KEY `reviews_service_id_00992c02_fk_services_id` (`service_id`);
 
 --
--- Chỉ mục cho bảng `services`
+-- Indexes for table `services`
 --
 ALTER TABLE `services`
   ADD PRIMARY KEY (`id`);
 
 --
--- Chỉ mục cho bảng `users`
+-- Indexes for table `users`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `username` (`username`);
 
 --
--- Chỉ mục cho bảng `users_groups`
+-- Indexes for table `users_groups`
 --
 ALTER TABLE `users_groups`
   ADD PRIMARY KEY (`id`),
@@ -888,7 +1030,7 @@ ALTER TABLE `users_groups`
   ADD KEY `users_groups_group_id_2f3517aa_fk_auth_group_id` (`group_id`);
 
 --
--- Chỉ mục cho bảng `users_user_permissions`
+-- Indexes for table `users_user_permissions`
 --
 ALTER TABLE `users_user_permissions`
   ADD PRIMARY KEY (`id`),
@@ -896,206 +1038,230 @@ ALTER TABLE `users_user_permissions`
   ADD KEY `users_user_permissio_permission_id_6d08dcd2_fk_auth_perm` (`permission_id`);
 
 --
--- AUTO_INCREMENT cho các bảng đã đổ
+-- AUTO_INCREMENT for dumped tables
 --
 
 --
--- AUTO_INCREMENT cho bảng `appointments`
+-- AUTO_INCREMENT for table `admin_audit`
+--
+ALTER TABLE `admin_audit`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
+
+--
+-- AUTO_INCREMENT for table `admin_catalog`
+--
+ALTER TABLE `admin_catalog`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `appointments`
 --
 ALTER TABLE `appointments`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
 
 --
--- AUTO_INCREMENT cho bảng `assistant_appointment_assignments`
+-- AUTO_INCREMENT for table `assistant_appointment_assignments`
 --
 ALTER TABLE `assistant_appointment_assignments`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
--- AUTO_INCREMENT cho bảng `assistant_preparation_tasks`
+-- AUTO_INCREMENT for table `assistant_preparation_tasks`
 --
 ALTER TABLE `assistant_preparation_tasks`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
--- AUTO_INCREMENT cho bảng `assistant_support_logs`
+-- AUTO_INCREMENT for table `assistant_support_logs`
 --
 ALTER TABLE `assistant_support_logs`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
--- AUTO_INCREMENT cho bảng `auth_group`
+-- AUTO_INCREMENT for table `auth_group`
 --
 ALTER TABLE `auth_group`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT cho bảng `auth_group_permissions`
+-- AUTO_INCREMENT for table `auth_group_permissions`
 --
 ALTER TABLE `auth_group_permissions`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT cho bảng `auth_permission`
+-- AUTO_INCREMENT for table `auth_permission`
 --
 ALTER TABLE `auth_permission`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=45;
 
 --
--- AUTO_INCREMENT cho bảng `django_admin_log`
+-- AUTO_INCREMENT for table `django_admin_log`
 --
 ALTER TABLE `django_admin_log`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
--- AUTO_INCREMENT cho bảng `django_content_type`
+-- AUTO_INCREMENT for table `django_content_type`
 --
 ALTER TABLE `django_content_type`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
--- AUTO_INCREMENT cho bảng `django_migrations`
+-- AUTO_INCREMENT for table `django_migrations`
 --
 ALTER TABLE `django_migrations`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=26;
 
 --
--- AUTO_INCREMENT cho bảng `doctor_profiles`
+-- AUTO_INCREMENT for table `doctor_profiles`
 --
 ALTER TABLE `doctor_profiles`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
--- AUTO_INCREMENT cho bảng `doctor_reviews`
+-- AUTO_INCREMENT for table `doctor_reviews`
 --
 ALTER TABLE `doctor_reviews`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
--- AUTO_INCREMENT cho bảng `doctor_services`
+-- AUTO_INCREMENT for table `doctor_services`
 --
 ALTER TABLE `doctor_services`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
--- AUTO_INCREMENT cho bảng `medical_records`
+-- AUTO_INCREMENT for table `medical_records`
 --
 ALTER TABLE `medical_records`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
--- AUTO_INCREMENT cho bảng `patients`
+-- AUTO_INCREMENT for table `patients`
 --
 ALTER TABLE `patients`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
--- AUTO_INCREMENT cho bảng `patient_loyalty_accounts`
+-- AUTO_INCREMENT for table `patient_email_logs`
+--
+ALTER TABLE `patient_email_logs`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+
+--
+-- AUTO_INCREMENT for table `patient_loyalty_accounts`
 --
 ALTER TABLE `patient_loyalty_accounts`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT cho bảng `patient_loyalty_transactions`
+-- AUTO_INCREMENT for table `patient_loyalty_transactions`
 --
 ALTER TABLE `patient_loyalty_transactions`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT cho bảng `patient_notifications`
+-- AUTO_INCREMENT for table `patient_notifications`
 --
 ALTER TABLE `patient_notifications`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
--- AUTO_INCREMENT cho bảng `patient_otp_codes`
+-- AUTO_INCREMENT for table `patient_otp_codes`
 --
 ALTER TABLE `patient_otp_codes`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
--- AUTO_INCREMENT cho bảng `reviews`
+-- AUTO_INCREMENT for table `reviews`
 --
 ALTER TABLE `reviews`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT cho bảng `services`
+-- AUTO_INCREMENT for table `services`
 --
 ALTER TABLE `services`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
--- AUTO_INCREMENT cho bảng `users`
+-- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
--- AUTO_INCREMENT cho bảng `users_groups`
+-- AUTO_INCREMENT for table `users_groups`
 --
 ALTER TABLE `users_groups`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT cho bảng `users_user_permissions`
+-- AUTO_INCREMENT for table `users_user_permissions`
 --
 ALTER TABLE `users_user_permissions`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- Các ràng buộc cho các bảng đã đổ
+-- Constraints for dumped tables
 --
 
 --
--- Các ràng buộc cho bảng `appointments`
+-- Constraints for table `admin_permissions`
+--
+ALTER TABLE `admin_permissions`
+  ADD CONSTRAINT `fk_admin_permission_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `appointments`
 --
 ALTER TABLE `appointments`
   ADD CONSTRAINT `appointments_doctor_id_96635781_fk_users_id` FOREIGN KEY (`doctor_id`) REFERENCES `users` (`id`),
   ADD CONSTRAINT `appointments_patient_id_b2db55d3_fk_patients_id` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 
 --
--- Các ràng buộc cho bảng `assistant_appointment_assignments`
+-- Constraints for table `assistant_appointment_assignments`
 --
 ALTER TABLE `assistant_appointment_assignments`
   ADD CONSTRAINT `fk_assignment_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
   ADD CONSTRAINT `fk_assignment_assistant` FOREIGN KEY (`assistant_id`) REFERENCES `users` (`id`);
 
 --
--- Các ràng buộc cho bảng `assistant_preparation_tasks`
+-- Constraints for table `assistant_preparation_tasks`
 --
 ALTER TABLE `assistant_preparation_tasks`
   ADD CONSTRAINT `fk_task_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
   ADD CONSTRAINT `fk_task_assistant` FOREIGN KEY (`assistant_id`) REFERENCES `users` (`id`);
 
 --
--- Các ràng buộc cho bảng `auth_group_permissions`
+-- Constraints for table `auth_group_permissions`
 --
 ALTER TABLE `auth_group_permissions`
   ADD CONSTRAINT `auth_group_permissio_permission_id_84c5c92e_fk_auth_perm` FOREIGN KEY (`permission_id`) REFERENCES `auth_permission` (`id`),
   ADD CONSTRAINT `auth_group_permissions_group_id_b120cbf9_fk_auth_group_id` FOREIGN KEY (`group_id`) REFERENCES `auth_group` (`id`);
 
 --
--- Các ràng buộc cho bảng `auth_permission`
+-- Constraints for table `auth_permission`
 --
 ALTER TABLE `auth_permission`
   ADD CONSTRAINT `auth_permission_content_type_id_2f476e4b_fk_django_co` FOREIGN KEY (`content_type_id`) REFERENCES `django_content_type` (`id`);
 
 --
--- Các ràng buộc cho bảng `django_admin_log`
+-- Constraints for table `django_admin_log`
 --
 ALTER TABLE `django_admin_log`
   ADD CONSTRAINT `django_admin_log_content_type_id_c4bce8eb_fk_django_co` FOREIGN KEY (`content_type_id`) REFERENCES `django_content_type` (`id`),
   ADD CONSTRAINT `django_admin_log_user_id_c564eba6_fk_users_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
 --
--- Các ràng buộc cho bảng `doctor_profiles`
+-- Constraints for table `doctor_profiles`
 --
 ALTER TABLE `doctor_profiles`
   ADD CONSTRAINT `fk_doctor_profiles_user` FOREIGN KEY (`doctor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
--- Các ràng buộc cho bảng `doctor_reviews`
+-- Constraints for table `doctor_reviews`
 --
 ALTER TABLE `doctor_reviews`
   ADD CONSTRAINT `fk_doctor_reviews_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE CASCADE,
@@ -1103,14 +1269,14 @@ ALTER TABLE `doctor_reviews`
   ADD CONSTRAINT `fk_doctor_reviews_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 
 --
--- Các ràng buộc cho bảng `doctor_services`
+-- Constraints for table `doctor_services`
 --
 ALTER TABLE `doctor_services`
   ADD CONSTRAINT `fk_doctor_services_service` FOREIGN KEY (`service_id`) REFERENCES `services` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_doctor_services_user` FOREIGN KEY (`doctor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
--- Các ràng buộc cho bảng `medical_records`
+-- Constraints for table `medical_records`
 --
 ALTER TABLE `medical_records`
   ADD CONSTRAINT `medical_records_appointment_id_3d2abcab_fk_appointments_id` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
@@ -1118,52 +1284,33 @@ ALTER TABLE `medical_records`
   ADD CONSTRAINT `medical_records_patient_id_a9bed619_fk_patients_id` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 
 --
--- Các ràng buộc cho bảng `patients`
+-- Constraints for table `patients`
 --
 ALTER TABLE `patients`
   ADD CONSTRAINT `patients_user_id_11c42fa7_fk_users_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
 --
--- Các ràng buộc cho bảng `patient_loyalty_accounts`
---
-ALTER TABLE `patient_loyalty_accounts`
-  ADD CONSTRAINT `fk_loyalty_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
-
---
--- Các ràng buộc cho bảng `patient_loyalty_transactions`
---
-ALTER TABLE `patient_loyalty_transactions`
-  ADD CONSTRAINT `fk_loyalty_transaction_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_loyalty_transaction_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
-
---
--- Các ràng buộc cho bảng `patient_notifications`
---
-ALTER TABLE `patient_notifications`
-  ADD CONSTRAINT `fk_patient_notifications_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
-
---
--- Các ràng buộc cho bảng `patient_otp_codes`
+-- Constraints for table `patient_otp_codes`
 --
 ALTER TABLE `patient_otp_codes`
   ADD CONSTRAINT `fk_patient_otp_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
--- Các ràng buộc cho bảng `reviews`
+-- Constraints for table `reviews`
 --
 ALTER TABLE `reviews`
   ADD CONSTRAINT `reviews_patient_id_0223ebbf_fk_patients_id` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`),
   ADD CONSTRAINT `reviews_service_id_00992c02_fk_services_id` FOREIGN KEY (`service_id`) REFERENCES `services` (`id`);
 
 --
--- Các ràng buộc cho bảng `users_groups`
+-- Constraints for table `users_groups`
 --
 ALTER TABLE `users_groups`
   ADD CONSTRAINT `users_groups_group_id_2f3517aa_fk_auth_group_id` FOREIGN KEY (`group_id`) REFERENCES `auth_group` (`id`),
   ADD CONSTRAINT `users_groups_user_id_f500bee5_fk_users_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
 --
--- Các ràng buộc cho bảng `users_user_permissions`
+-- Constraints for table `users_user_permissions`
 --
 ALTER TABLE `users_user_permissions`
   ADD CONSTRAINT `users_user_permissio_permission_id_6d08dcd2_fk_auth_perm` FOREIGN KEY (`permission_id`) REFERENCES `auth_permission` (`id`),

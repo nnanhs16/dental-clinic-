@@ -119,6 +119,7 @@ class PatientSidebar(QFrame):
             ("✚", "Dịch vụ nha khoa", "services"),
             ("♙", "Đội ngũ bác sĩ", "doctors"),
             ("▤", "Lịch sử khám", "history"),
+            ("♧", "Thông báo quyền lợi", "benefits"),
             ("♧", "Tài khoản cá nhân", "account"),
             ("☆", "Đánh giá dịch vụ", "reviews"),
             ("★", "Đánh giá bác sĩ", "doctor_reviews"),

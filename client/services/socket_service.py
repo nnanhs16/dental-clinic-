@@ -389,6 +389,10 @@ class SocketService:
 
     # ==================== ĐÁNH GIÁ ====================
 
+    def get_reviewable_service_appointments(self):
+        """Lấy lịch khám đã hoàn thành, chưa được đánh giá dịch vụ."""
+        return self._call("reviewable_service_appointments")
+
     def get_reviews(self):
         return self._call("reviews")
 
