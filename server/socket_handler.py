@@ -1,4 +1,4 @@
-"""Điều phối gói tin JSON nhận từ TCP Client và xử lý nghiệp vụ Dental Clinic."""
+﻿"""Äiá»u phá»‘i gÃ³i tin JSON nháº­n tá»« TCP Client vÃ  xá»­ lÃ½ nghiá»‡p vá»¥ Dental Clinic."""
 import base64
 import hashlib
 import hmac
@@ -10,7 +10,7 @@ from decimal import Decimal
 from server.database import get_connection
 
 
-def _ok(data=None, message="Thao tác thành công."):
+def _ok(data=None, message="Thao tÃ¡c thÃ nh cÃ´ng."):
     return {"success": True, "data": data, "message": message}
 
 
@@ -70,36 +70,36 @@ def _profile(cursor, user_id):
 
 def _require_patient(cursor, user_id):
     if not user_id:
-        raise PermissionError("Vui lòng đăng nhập để thực hiện chức năng này.")
+        raise PermissionError("Vui lÃ²ng Ä‘Äƒng nháº­p Ä‘á»ƒ thá»±c hiá»‡n chá»©c nÄƒng nÃ y.")
     cursor.execute("SELECT id, role, is_active FROM users WHERE id=%s", (user_id,))
     user = cursor.fetchone()
     if not user or not user["is_active"]:
-        raise PermissionError("Tài khoản không tồn tại hoặc đã bị khóa.")
+        raise PermissionError("TÃ i khoáº£n khÃ´ng tá»“n táº¡i hoáº·c Ä‘Ã£ bá»‹ khÃ³a.")
     if user["role"] != "PATIENT":
-        raise PermissionError("Chức năng này chỉ dành cho tài khoản bệnh nhân.")
+        raise PermissionError("Chá»©c nÄƒng nÃ y chá»‰ dÃ nh cho tÃ i khoáº£n bá»‡nh nhÃ¢n.")
     patient = _patient_for_user(cursor, user_id)
     if not patient:
-        raise PermissionError("Tài khoản chưa có hồ sơ bệnh nhân.")
+        raise PermissionError("TÃ i khoáº£n chÆ°a cÃ³ há»“ sÆ¡ bá»‡nh nhÃ¢n.")
     return patient
 
 
 def _require_doctor(cursor, user_id):
-    """Xác thực user hiện tại là bác sĩ đang hoạt động, dựa trên session ở Server."""
+    """XÃ¡c thá»±c user hiá»‡n táº¡i lÃ  bÃ¡c sÄ© Ä‘ang hoáº¡t Ä‘á»™ng, dá»±a trÃªn session á»Ÿ Server."""
     if not user_id:
-        raise PermissionError("Vui lòng đăng nhập để thực hiện chức năng này.")
+        raise PermissionError("Vui lÃ²ng Ä‘Äƒng nháº­p Ä‘á»ƒ thá»±c hiá»‡n chá»©c nÄƒng nÃ y.")
     cursor.execute("SELECT id, role, is_active FROM users WHERE id=%s", (user_id,))
     user = cursor.fetchone()
     if not user or not user["is_active"]:
-        raise PermissionError("Tài khoản không tồn tại hoặc đã bị khóa.")
+        raise PermissionError("TÃ i khoáº£n khÃ´ng tá»“n táº¡i hoáº·c Ä‘Ã£ bá»‹ khÃ³a.")
     if user["role"] != "DOCTOR":
-        raise PermissionError("Chức năng này chỉ dành cho tài khoản bác sĩ.")
+        raise PermissionError("Chá»©c nÄƒng nÃ y chá»‰ dÃ nh cho tÃ i khoáº£n bÃ¡c sÄ©.")
     return user
 
 def _require_assistant(cursor, user_id):
-    """Xác thực tài khoản phụ tá nha khoa đang hoạt động."""
+    """XÃ¡c thá»±c tÃ i khoáº£n phá»¥ tÃ¡ nha khoa Ä‘ang hoáº¡t Ä‘á»™ng."""
     if not user_id:
         raise PermissionError(
-            "Vui lòng đăng nhập để thực hiện chức năng này."
+            "Vui lÃ²ng Ä‘Äƒng nháº­p Ä‘á»ƒ thá»±c hiá»‡n chá»©c nÄƒng nÃ y."
         )
 
     cursor.execute(
@@ -110,21 +110,99 @@ def _require_assistant(cursor, user_id):
 
     if not user or not user["is_active"]:
         raise PermissionError(
-            "Tài khoản không tồn tại hoặc đã bị khóa."
+            "TÃ i khoáº£n khÃ´ng tá»“n táº¡i hoáº·c Ä‘Ã£ bá»‹ khÃ³a."
         )
 
     if user["role"] != "DENTAL_ASSISTANT":
         raise PermissionError(
-            "Chức năng này chỉ dành cho phụ tá nha khoa."
+            "Chá»©c nÄƒng nÃ y chá»‰ dÃ nh cho phá»¥ tÃ¡ nha khoa."
         )
 
     return user
 
+def _require_receptionist(cursor, user_id):
+    """XÃ¡c thá»±c tÃ i khoáº£n lá»… tÃ¢n Ä‘ang hoáº¡t Ä‘á»™ng."""
+    if not user_id:
+        raise PermissionError(
+            "Vui lÃ²ng Ä‘Äƒng nháº­p Ä‘á»ƒ thá»±c hiá»‡n chá»©c nÄƒng nÃ y."
+        )
+
+    cursor.execute(
+        "SELECT id, role, is_active FROM users WHERE id=%s",
+        (user_id,)
+    )
+    user = cursor.fetchone()
+
+    if not user or not user["is_active"]:
+        raise PermissionError(
+            "TÃ i khoáº£n khÃ´ng tá»“n táº¡i hoáº·c Ä‘Ã£ bá»‹ khÃ³a."
+        )
+
+    if user["role"] != "RECEPTIONIST":
+        raise PermissionError(
+            "Chá»©c nÄƒng nÃ y chá»‰ dÃ nh cho tÃ i khoáº£n lá»… tÃ¢n."
+        )
+
+    return user
+
+
+def _require_nurse(cursor, user_id):
+    """XÃ¡c thá»±c tÃ i khoáº£n y tÃ¡ Ä‘ang hoáº¡t Ä‘á»™ng."""
+    if not user_id:
+        raise PermissionError(
+            "Vui lÃ²ng Ä‘Äƒng nháº­p Ä‘á»ƒ thá»±c hiá»‡n chá»©c nÄƒng nÃ y."
+        )
+
+    cursor.execute(
+        "SELECT id, role, is_active FROM users WHERE id=%s",
+        (user_id,)
+    )
+    user = cursor.fetchone()
+
+    if not user or not user["is_active"]:
+        raise PermissionError(
+            "TÃ i khoáº£n khÃ´ng tá»“n táº¡i hoáº·c Ä‘Ã£ bá»‹ khÃ³a."
+        )
+
+    if user["role"] != "NURSE":
+        raise PermissionError(
+            "Chá»©c nÄƒng nÃ y chá»‰ dÃ nh cho tÃ i khoáº£n y tÃ¡."
+        )
+
+    return user
+
+
+def _require_nurse_assignment(cursor, nurse_id, appointment_id):
+    """Chá»‰ cho Nurse truy cáº­p ca khÃ¡m Ä‘Ã£ Ä‘Æ°á»£c phÃ¢n cÃ´ng."""
+    try:
+        appointment_id = int(appointment_id)
+    except (TypeError, ValueError):
+        raise ValueError("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+
+    cursor.execute(
+        """
+        SELECT id
+        FROM nurse_appointment_assignments
+        WHERE nurse_id = %s
+          AND appointment_id = %s
+          AND status = 'ASSIGNED'
+        LIMIT 1
+        """,
+        (nurse_id, appointment_id)
+    )
+
+    if not cursor.fetchone():
+        raise PermissionError(
+            "Báº¡n khÃ´ng Ä‘Æ°á»£c phÃ¢n cÃ´ng phá»¥ trÃ¡ch lá»‹ch háº¹n nÃ y."
+        )
+
+    return appointment_id
+
 def _as_mysql_datetime(value):
     if not value:
-        raise ValueError("Thiếu ngày giờ.")
+        raise ValueError("Thiáº¿u ngÃ y giá».")
     value = str(value).replace("T", " ")
-    # MySQL DATETIME không lưu timezone offset; giữ giờ được chọn trên giao diện.
+    # MySQL DATETIME khÃ´ng lÆ°u timezone offset; giá»¯ giá» Ä‘Æ°á»£c chá»n trÃªn giao diá»‡n.
     if "+" in value:
         value = value.split("+", 1)[0]
     if value.endswith("Z"):
@@ -145,17 +223,17 @@ class SocketRequestHandler:
 
     def handle(self, packet):
         if not isinstance(packet, dict):
-            return _fail("Gói tin không hợp lệ.")
+            return _fail("GÃ³i tin khÃ´ng há»£p lá»‡.")
         action = str(packet.get("action", "")).strip()
         data = packet.get("data") or {}
-        # User ID không lấy trực tiếp từ gói tin để tránh Client giả mạo ID.
+        # User ID khÃ´ng láº¥y trá»±c tiáº¿p tá»« gÃ³i tin Ä‘á»ƒ trÃ¡nh Client giáº£ máº¡o ID.
         public_actions = {"login", "register", "doctors", "services"}
         session_token = packet.get("session_token")
         user_id = None if action in public_actions else self._resolve_session(session_token)
         if action not in public_actions and not user_id:
-            return _fail("Phiên Socket không hợp lệ hoặc đã hết hiệu lực. Vui lòng đăng nhập lại.")
+            return _fail("PhiÃªn Socket khÃ´ng há»£p lá»‡ hoáº·c Ä‘Ã£ háº¿t hiá»‡u lá»±c. Vui lÃ²ng Ä‘Äƒng nháº­p láº¡i.")
         if not isinstance(data, dict):
-            return _fail("Trường data phải là JSON object.")
+            return _fail("TrÆ°á»ng data pháº£i lÃ  JSON object.")
         try:
             with get_connection() as connection:
                 with connection.cursor() as cursor:
@@ -175,15 +253,15 @@ class SocketRequestHandler:
         except ValueError as exc:
             return _fail(str(exc))
         except Exception as exc:
-            # Lỗi chi tiết được in ở Socket Server; không gửi SQL/credential cho Client.
+            # Lá»—i chi tiáº¿t Ä‘Æ°á»£c in á»Ÿ Socket Server; khÃ´ng gá»­i SQL/credential cho Client.
             print(f"[SERVER ERROR] action={action}: {exc}")
-            return _fail("Server không xử lý được yêu cầu. Kiểm tra dữ liệu hoặc kết nối database.")
+            return _fail("Server khÃ´ng xá»­ lÃ½ Ä‘Æ°á»£c yÃªu cáº§u. Kiá»ƒm tra dá»¯ liá»‡u hoáº·c káº¿t ná»‘i database.")
 
     def _dispatch(self, cursor, connection, action, data, user_id):
         if action == "login":
             return self._login(cursor, data)
         if action == "logout":
-            return _ok(None, "Đã đăng xuất khỏi Socket Server.")
+            return _ok(None, "ÄÃ£ Ä‘Äƒng xuáº¥t khá»i Socket Server.")
         if action == "register":
             return self._register(cursor, connection, data)
         if action == "doctors":
@@ -287,7 +365,7 @@ class SocketRequestHandler:
 
             return _ok(
                 doctors,
-                "Đã tải danh sách bác sĩ kèm chuyên môn và dịch vụ."
+                "ÄÃ£ táº£i danh sÃ¡ch bÃ¡c sÄ© kÃ¨m chuyÃªn mÃ´n vÃ  dá»‹ch vá»¥."
             )
 
         if action == "services":
@@ -302,22 +380,1074 @@ class SocketRequestHandler:
                 params.append(data["category"])
             sql += " ORDER BY name"
             cursor.execute(sql, params)
-            return _ok(cursor.fetchall(), "Đã tải danh sách dịch vụ.")
+            return _ok(cursor.fetchall(), "ÄÃ£ táº£i danh sÃ¡ch dá»‹ch vá»¥.")
         if action == "current_user":
             if not user_id:
-                return _fail("Phiên đăng nhập không hợp lệ.")
-            cursor.execute("SELECT * FROM users WHERE id=%s AND is_active=1", (user_id,))
+                return _fail("PhiÃªn Ä‘Äƒng nháº­p khÃ´ng há»£p lá»‡.")
+
+            cursor.execute(
+                "SELECT * FROM users WHERE id=%s AND is_active=1",
+                (user_id,)
+            )
             row = cursor.fetchone()
-            return _ok(_user_dict(row), "Đã lấy thông tin tài khoản.") if row else _fail("Không tìm thấy tài khoản.")
+
+            return (
+                _ok(_user_dict(row), "ÄÃ£ láº¥y thÃ´ng tin tÃ i khoáº£n.")
+                if row else _fail("KhÃ´ng tÃ¬m tháº¥y tÃ i khoáº£n.")
+            )
+        # ==================== NURSE ACTIONS ====================
+
+
+        if action == "nurse_appointments":
+            _require_nurse(cursor, user_id)
+
+            sql = """
+                SELECT
+                    a.id AS appointment_id,
+                    a.id AS appointment_code,
+                    a.patient_id,
+                    a.doctor_id,
+                    a.service_name,
+                    a.appointment_datetime,
+                    a.reason,
+                    a.status,
+                    p.patient_code,
+                    p.full_name AS patient_name,
+                    CONCAT_WS(' ', d.last_name, d.first_name)
+                        AS doctor_name,
+                    ri.preparation_status,
+                    na.status AS assignment_status
+                FROM nurse_appointment_assignments na
+                INNER JOIN appointments a
+                    ON a.id = na.appointment_id
+                INNER JOIN patients p
+                    ON p.id = a.patient_id
+                LEFT JOIN users d
+                    ON d.id = a.doctor_id
+                LEFT JOIN reception_intake ri
+                    ON ri.appointment_id = a.id
+                WHERE na.nurse_id = %s
+                AND na.status = 'ASSIGNED'
+            """
+
+            params = [user_id]
+
+            appointment_date = str(data.get("date", "")).strip()
+            status = str(data.get("status", "")).strip().upper()
+
+            if appointment_date:
+                sql += " AND DATE(a.appointment_datetime) = %s"
+                params.append(appointment_date)
+
+            if status:
+                sql += " AND a.status = %s"
+                params.append(status)
+
+            sql += """
+                ORDER BY a.appointment_datetime ASC
+                LIMIT 500
+            """
+
+            cursor.execute(sql, params)
+            appointments = cursor.fetchall() or []
+
+            return _ok(
+                appointments,
+                "ÄÃ£ táº£i danh sÃ¡ch lá»‹ch háº¹n Ä‘Æ°á»£c phÃ¢n cÃ´ng cho y tÃ¡."
+            )
+
+
+        # Láº¥y thÃ´ng tin tiáº¿p nháº­n cho Y tÃ¡
+        if action == "nurse_get_intake":
+            _require_nurse(cursor, user_id)
+
+            try:
+                appointment_id = int(data.get("appointment_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+            _require_nurse_assignment(cursor, user_id, appointment_id)
+            cursor.execute(
+                "SELECT id FROM appointments WHERE id=%s",
+                (appointment_id,)
+            )
+            if not cursor.fetchone():
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n.")
+
+            cursor.execute("SHOW COLUMNS FROM reception_intake")
+            columns = {
+                row["Field"] for row in cursor.fetchall()
+            }
+
+            note_col = (
+                "initial_note"
+                if "initial_note" in columns
+                else "vital_note"
+                if "vital_note" in columns
+                else None
+            )
+
+            cursor.execute(
+                "SELECT * FROM reception_intake WHERE appointment_id=%s",
+                (appointment_id,)
+            )
+            intake = cursor.fetchone()
+
+            if intake and note_col:
+                intake["initial_note"] = intake.get(note_col) or ""
+
+            return _ok(
+                intake or {},
+                "ÄÃ£ táº£i thÃ´ng tin tiáº¿p nháº­n."
+            )
+
+        # LÆ°u thÃ´ng tin ban Ä‘áº§u cá»§a bá»‡nh nhÃ¢n
+        if action == "nurse_save_intake":
+            _require_nurse(cursor, user_id)
+
+            try:
+                appointment_id = int(data.get("appointment_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+            _require_nurse_assignment(cursor, user_id, appointment_id)
+
+            temperature = str(data.get("temperature") or "").strip() or None
+            blood_pressure = str(data.get("blood_pressure") or "").strip() or None
+            initial_note = str(data.get("initial_note") or "").strip()
+
+            if not temperature and not blood_pressure:
+                return _fail("Vui lÃ²ng nháº­p Ã­t nháº¥t má»™t chá»‰ sá»‘ sinh hiá»‡u.")
+
+            if not initial_note:
+                return _fail("Vui lÃ²ng nháº­p ghi chÃº ban Ä‘áº§u.")
+
+            cursor.execute(
+                "SELECT id, status FROM appointments WHERE id=%s",
+                (appointment_id,)
+            )
+            appointment = cursor.fetchone()
+
+            if not appointment:
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n.")
+
+            if appointment["status"] != "CHECKED_IN":
+                return _fail(
+                    "Bá»‡nh nhÃ¢n cáº§n Ä‘Æ°á»£c Lá»… tÃ¢n tiáº¿p nháº­n trÆ°á»›c khi Y tÃ¡ ghi nháº­n."
+                )
+
+            cursor.execute("SHOW COLUMNS FROM reception_intake")
+            columns = {
+                row["Field"] for row in cursor.fetchall()
+            }
+
+            note_col = (
+                "initial_note"
+                if "initial_note" in columns
+                else "vital_note"
+                if "vital_note" in columns
+                else None
+            )
+
+            if not note_col:
+                return _fail(
+                    "Báº£ng reception_intake thiáº¿u cá»™t ghi chÃº ban Ä‘áº§u."
+                )
+
+            cursor.execute(
+                "SELECT id FROM reception_intake WHERE appointment_id=%s",
+                (appointment_id,)
+            )
+            existing = cursor.fetchone()
+
+            if existing:
+                cursor.execute(
+                    f"""
+                    UPDATE reception_intake
+                    SET temperature=%s,
+                        blood_pressure=%s,
+                        {note_col}=%s,
+                        recorded_by=%s,
+                        updated_at=NOW(6)
+                    WHERE appointment_id=%s
+                    """,
+                    (
+                        temperature,
+                        blood_pressure,
+                        initial_note,
+                        user_id,
+                        appointment_id
+                    )
+                )
+            else:
+                cursor.execute(
+                    f"""
+                    INSERT INTO reception_intake (
+                        appointment_id,
+                        preparation_status,
+                        temperature,
+                        blood_pressure,
+                        {note_col},
+                        recorded_by,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (%s, 'NOT_STARTED', %s, %s, %s, %s, NOW(6), NOW(6))
+                    """,
+                    (
+                        appointment_id,
+                        temperature,
+                        blood_pressure,
+                        initial_note,
+                        user_id
+                    )
+                )
+
+            return _ok(
+                {"appointment_id": appointment_id},
+                "ÄÃ£ lÆ°u thÃ´ng tin ban Ä‘áº§u cá»§a bá»‡nh nhÃ¢n."
+            )
+
+        # Cáº­p nháº­t tráº¡ng thÃ¡i chuáº©n bá»‹ khÃ¡m
+        if action == "nurse_update_preparation_status":
+            _require_nurse(cursor, user_id)
+
+            try:
+                appointment_id = int(data.get("appointment_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+            _require_nurse_assignment(cursor, user_id, appointment_id)
+
+            status = str(data.get("status") or "").strip().upper()
+
+            allowed_statuses = {
+                "NOT_STARTED",
+                "IN_PROGRESS",
+                "COMPLETED"
+            }
+
+            if status not in allowed_statuses:
+                return _fail("Tráº¡ng thÃ¡i chuáº©n bá»‹ khÃ´ng há»£p lá»‡.")
+
+            cursor.execute(
+                """
+                SELECT id, status
+                FROM appointments
+                WHERE id=%s
+                """,
+                (appointment_id,)
+            )
+            appointment = cursor.fetchone()
+
+            if not appointment:
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n.")
+
+            if appointment["status"] != "CHECKED_IN":
+                return _fail(
+                    "Bá»‡nh nhÃ¢n chÆ°a Ä‘Æ°á»£c Lá»… tÃ¢n tiáº¿p nháº­n."
+                )
+
+            cursor.execute(
+                "SELECT id FROM reception_intake WHERE appointment_id=%s",
+                (appointment_id,)
+            )
+
+            if not cursor.fetchone():
+                return _fail(
+                    "Vui lÃ²ng lÆ°u thÃ´ng tin tiáº¿p nháº­n trÆ°á»›c khi cáº­p nháº­t tráº¡ng thÃ¡i."
+                )
+
+            cursor.execute(
+                """
+                UPDATE reception_intake
+                SET preparation_status=%s,
+                    updated_at=NOW(6)
+                WHERE appointment_id=%s
+                """,
+                (status, appointment_id)
+            )
+
+            return _ok(
+                {
+                    "appointment_id": appointment_id,
+                    "preparation_status": status
+                },
+                "ÄÃ£ cáº­p nháº­t tráº¡ng thÃ¡i chuáº©n bá»‹ khÃ¡m."
+            )
+
+
+        # Nurse xem há»“ sÆ¡ khÃ¡m cá»§a ca Ä‘Æ°á»£c phÃ¢n cÃ´ng - MOD-04-06
+        if action == "nurse_medical_records":
+            _require_nurse(cursor, user_id)
+
+            try:
+                appointment_id = int(data.get("appointment_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+
+            # Chá»‰ Ä‘Æ°á»£c xem lá»‹ch Ä‘Ã£ phÃ¢n cÃ´ng cho y tÃ¡ Ä‘Äƒng nháº­p
+            _require_nurse_assignment(
+                cursor, user_id, appointment_id
+            )
+
+            cursor.execute(
+                """
+                SELECT
+                    a.id AS appointment_id,
+                    a.patient_id,
+                    a.doctor_id,
+
+                    a.service_name,
+
+                    a.appointment_datetime
+                        AS examination_date,
+
+                    CONCAT_WS(
+                        ' ',
+                        d.last_name,
+                        d.first_name
+                    ) AS doctor_name,
+
+                    p.patient_code,
+                    p.full_name AS patient_name,
+
+                    m.id AS medical_record_id,
+
+                    COALESCE(
+                        m.service_name,
+                        a.service_name
+                    ) AS medical_service_name,
+
+                    m.diagnosis,
+                    m.result,
+                    m.treatment,
+                    m.follow_up_date
+
+                FROM appointments a
+
+                INNER JOIN patients p
+                    ON p.id = a.patient_id
+
+                LEFT JOIN users d
+                    ON d.id = a.doctor_id
+
+                LEFT JOIN medical_records m
+                    ON m.appointment_id = a.id
+
+                WHERE a.id = %s
+
+                ORDER BY m.id DESC
+                LIMIT 1
+                """,
+                (appointment_id,)
+            )
+
+            record = cursor.fetchone()
+
+            if not record:
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n.")
+
+            # Æ¯u tiÃªn dá»‹ch vá»¥ Ä‘Æ°á»£c ghi trong há»“ sÆ¡ bÃ¡c sÄ©,
+            # náº¿u chÆ°a cÃ³ thÃ¬ láº¥y dá»‹ch vá»¥ tá»« lá»‹ch háº¹n.
+            record["service_name"] = (
+                record.get("medical_service_name")
+                or record.get("service_name")
+            )
+
+            return _ok(
+                record,
+                "ÄÃ£ táº£i thÃ´ng tin lá»‹ch háº¹n vÃ  há»“ sÆ¡ khÃ¡m."
+            )
+
+
+        # Nurse theo dÃµi chá»‰ Ä‘á»‹nh bÃ¡c sÄ© - MOD-04-07
+        if action == "nurse_get_doctor_instructions":
+            _require_nurse(cursor, user_id)
+
+            try:
+                appointment_id = int(data.get("appointment_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+
+            _require_nurse_assignment(cursor, user_id, appointment_id)
+
+            cursor.execute(
+                """
+                SELECT
+                    m.id AS medical_record_id,
+                    m.appointment_id,
+                    m.examination_date,
+                    m.diagnosis,
+                    m.result,
+                    m.treatment,
+                    m.follow_up_date,
+                    CONCAT_WS(' ', d.last_name, d.first_name)
+                        AS doctor_name,
+                    p.full_name AS patient_name,
+                    p.patient_code
+                FROM medical_records m
+                INNER JOIN patients p
+                    ON p.id = m.patient_id
+                LEFT JOIN users d
+                    ON d.id = m.doctor_id
+                WHERE m.appointment_id = %s
+                LIMIT 1
+                """,
+                (appointment_id,)
+            )
+
+            instructions = cursor.fetchone()
+
+            if not instructions:
+                return _ok(
+                    None,
+                    "BÃ¡c sÄ© chÆ°a láº­p há»“ sÆ¡ hoáº·c chá»‰ Ä‘á»‹nh cho ca khÃ¡m nÃ y."
+                )
+
+            return _ok(
+                instructions,
+                "ÄÃ£ táº£i thÃ´ng tin chá»‰ Ä‘á»‹nh cá»§a bÃ¡c sÄ©. Cháº¿ Ä‘á»™ chá»‰ xem."
+            )
+
+        if action == "reception_create_patient":
+            _require_receptionist(cursor, user_id)
+
+            full_name = str(data.get("full_name", "")).strip()
+            phone = str(data.get("phone_number", "")).strip()
+            email = str(data.get("email", "")).strip()
+            gender = str(data.get("gender", "")).strip().upper()
+            address = str(data.get("address", "")).strip()
+            occupation = str(data.get("occupation", "")).strip()
+            dob = str(data.get("date_of_birth", "")).strip()
+
+            if not full_name or not phone:
+                return _fail("Há» tÃªn vÃ  sá»‘ Ä‘iá»‡n thoáº¡i lÃ  báº¯t buá»™c.")
+
+            if not phone.replace("+", "").isdigit() or len(phone) > 15:
+                return _fail("Sá»‘ Ä‘iá»‡n thoáº¡i khÃ´ng há»£p lá»‡.")
+
+            if gender not in ("MALE", "FEMALE", "OTHER"):
+                return _fail("Giá»›i tÃ­nh khÃ´ng há»£p lá»‡.")
+
+            if email:
+                cursor.execute(
+                    "SELECT id FROM users WHERE email=%s LIMIT 1",
+                    (email,)
+                )
+                if cursor.fetchone():
+                    return _fail("Email Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng.")
+
+            cursor.execute(
+                "SELECT id FROM users WHERE phone_number=%s LIMIT 1",
+                (phone,)
+            )
+            if cursor.fetchone():
+                return _fail("Sá»‘ Ä‘iá»‡n thoáº¡i Ä‘Ã£ tá»“n táº¡i trong há»‡ thá»‘ng.")
+
+            birth_date = None
+            if dob:
+                try:
+                    birth_date = date.fromisoformat(dob)
+                except ValueError:
+                    return _fail("NgÃ y sinh khÃ´ng há»£p lá»‡.")
+
+            now = datetime.now()
+            patient_code = "BN" + secrets.token_hex(5).upper()
+
+            # Má»—i há»“ sÆ¡ cáº§n má»™t tÃ i khoáº£n liÃªn káº¿t trong báº£ng users.
+            username = "patient_" + secrets.token_hex(6)
+            account_email = email or (
+                phone.replace("+", "") + "_" +
+                secrets.token_hex(3) + "@patient.local"
+            )
+
+            temporary_password = secrets.token_urlsafe(24)
+
+            cursor.execute(
+                """
+                INSERT INTO users (
+                    password, last_login, is_superuser,
+                    username, first_name, last_name,
+                    email, is_staff, is_active, date_joined,
+                    role, phone_number, created_at, updated_at
+                )
+                VALUES (%s, NULL, 0, %s, '', '', %s,
+                        0, 1, %s, 'PATIENT', %s, %s, %s)
+                """,
+                (
+                    _hash_password(temporary_password),
+                    username,
+                    account_email,
+                    now,
+                    phone,
+                    now,
+                    now
+                )
+            )
+
+            user_id_new = cursor.lastrowid
+
+            cursor.execute(
+                """
+                INSERT INTO patients (
+                    patient_code, full_name, date_of_birth,
+                    gender, address, occupation,
+                    created_at, updated_at, user_id
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    patient_code,
+                    full_name,
+                    birth_date,
+                    gender,
+                    address,
+                    occupation,
+                    now,
+                    now,
+                    user_id_new
+                )
+            )
+
+            patient_id = cursor.lastrowid
+
+            return _ok(
+                {
+                    "patient_id": patient_id,
+                    "patient_code": patient_code,
+                    "full_name": full_name,
+                    "phone_number": phone,
+                    "email": account_email
+                },
+                "Táº¡o há»“ sÆ¡ bá»‡nh nhÃ¢n thÃ nh cÃ´ng."
+            )
+
+
+        if action == "reception_update_patient":
+            _require_receptionist(cursor, user_id)
+
+            try:
+                patient_id = int(data.get("patient_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ há»“ sÆ¡ bá»‡nh nhÃ¢n khÃ´ng há»£p lá»‡.")
+
+            full_name = str(data.get("full_name", "")).strip()
+            phone = str(data.get("phone_number", "")).strip()
+            email = str(data.get("email", "")).strip()
+            gender = str(data.get("gender", "")).strip().upper()
+            address = str(data.get("address", "")).strip()
+            occupation = str(data.get("occupation", "")).strip()
+            dob = str(data.get("date_of_birth", "")).strip()
+
+            if not full_name:
+                return _fail("Há» tÃªn khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng.")
+
+            if len(full_name) > 100:
+                return _fail("Há» tÃªn khÃ´ng Ä‘Æ°á»£c vÆ°á»£t quÃ¡ 100 kÃ½ tá»±.")
+
+            if not phone:
+                return _fail("Sá»‘ Ä‘iá»‡n thoáº¡i khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng.")
+
+            if not (
+                phone.isdigit()
+                or (phone.startswith("+") and phone[1:].isdigit())
+            ) or len(phone) > 15:
+                return _fail("Sá»‘ Ä‘iá»‡n thoáº¡i khÃ´ng há»£p lá»‡.")
+
+            if gender not in ("MALE", "FEMALE", "OTHER"):
+                return _fail("Giá»›i tÃ­nh khÃ´ng há»£p lá»‡.")
+
+            if len(email) > 254:
+                return _fail("Email quÃ¡ dÃ i.")
+
+            if email:
+                import re
+                if not re.fullmatch(
+                    r"[^@\s]+@[^@\s]+\.[^@\s]+", email
+                ):
+                    return _fail("Email khÃ´ng há»£p lá»‡.")
+
+            birth_date = None
+            if dob:
+                try:
+                    birth_date = date.fromisoformat(dob)
+                except ValueError:
+                    return _fail("NgÃ y sinh khÃ´ng há»£p lá»‡.")
+
+            # XÃ¡c Ä‘á»‹nh tÃ i khoáº£n liÃªn káº¿t vá»›i há»“ sÆ¡
+            cursor.execute(
+                """
+                SELECT p.id, p.user_id
+                FROM patients p
+                WHERE p.id = %s
+                FOR UPDATE
+                """,
+                (patient_id,)
+            )
+            patient = cursor.fetchone()
+
+            if not patient:
+                return _fail("KhÃ´ng tÃ¬m tháº¥y há»“ sÆ¡ bá»‡nh nhÃ¢n.")
+
+            linked_user_id = patient["user_id"]
+
+            # Kiá»ƒm tra sá»‘ Ä‘iá»‡n thoáº¡i trÃ¹ng tÃ i khoáº£n khÃ¡c
+            cursor.execute(
+                """
+                SELECT id FROM users
+                WHERE phone_number = %s
+                  AND id <> %s
+                LIMIT 1
+                """,
+                (phone, linked_user_id)
+            )
+
+            if cursor.fetchone():
+                return _fail("Sá»‘ Ä‘iá»‡n thoáº¡i Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng.")
+
+            # Kiá»ƒm tra email trÃ¹ng tÃ i khoáº£n khÃ¡c
+            if email:
+                cursor.execute(
+                    """
+                    SELECT id FROM users
+                    WHERE email = %s
+                      AND id <> %s
+                    LIMIT 1
+                    """,
+                    (email, linked_user_id)
+                )
+
+                if cursor.fetchone():
+                    return _fail("Email Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng.")
+
+            # Cáº­p nháº­t há»“ sÆ¡ bá»‡nh nhÃ¢n
+            cursor.execute(
+                """
+                UPDATE patients
+                SET full_name = %s,
+                    date_of_birth = %s,
+                    gender = %s,
+                    address = %s,
+                    occupation = %s,
+                    updated_at = NOW(6)
+                WHERE id = %s
+                """,
+                (
+                    full_name,
+                    birth_date,
+                    gender,
+                    address,
+                    occupation,
+                    patient_id
+                )
+            )
+
+            # Cáº­p nháº­t thÃ´ng tin liÃªn há»‡ cá»§a tÃ i khoáº£n
+            cursor.execute(
+                """
+                UPDATE users
+                SET phone_number = %s,
+                    email = %s,
+                    updated_at = NOW(6)
+                WHERE id = %s
+                """,
+                (phone, email, linked_user_id)
+            )
+
+            return _ok(
+                {
+                    "patient_id": patient_id,
+                    "full_name": full_name,
+                    "phone_number": phone,
+                    "email": email
+                },
+                "Cáº­p nháº­t thÃ´ng tin bá»‡nh nhÃ¢n thÃ nh cÃ´ng."
+            )
+
+        # ==================== RECEPTIONIST ACTIONS ====================
+
+        if action == "reception_search_patients":
+            _require_receptionist(cursor, user_id)
+
+            keyword = str(data.get("keyword", "")).strip()
+
+            sql = """
+                SELECT
+                    p.id AS patient_id,
+                    p.patient_code,
+                    p.full_name,
+                    p.date_of_birth,
+                    p.gender,
+                    p.address,
+                    p.occupation,
+                    u.id AS user_id,
+                    u.username,
+                    u.email,
+                    u.phone_number,
+                    (
+                        SELECT DATE_FORMAT(
+                            MAX(a.appointment_datetime),
+                            '%%d/%%m/%%Y'
+                        )
+                        FROM appointments a
+                        WHERE a.patient_id = p.id
+                          AND a.status = 'COMPLETED'
+                    ) AS last_examination_date
+
+                FROM patients p
+                INNER JOIN users u ON u.id = p.user_id
+
+                WHERE u.role = 'PATIENT'
+                  AND u.is_active = 1
+            """
+
+            params = []
+
+            if keyword:
+                search_term = f"%{keyword}%"
+
+                sql += """
+                    AND (
+                        p.patient_code LIKE %s
+                        OR p.full_name LIKE %s
+                        OR u.phone_number LIKE %s
+                        OR u.email LIKE %s
+                    )
+                """
+
+                params.extend([
+                    search_term,
+                    search_term,
+                    search_term,
+                    search_term
+                ])
+
+            sql += """
+                ORDER BY p.created_at DESC, p.id DESC
+            """
+
+            cursor.execute(sql, params)
+            patients = cursor.fetchall() or []
+
+            return _ok(
+                patients,
+                f"TÃ¬m tháº¥y {len(patients)} há»“ sÆ¡ bá»‡nh nhÃ¢n."
+            )
+
+
+        # ==================== RECEPTION - APPOINTMENTS / INTAKE / CARE ====================
+        if action == "reception_check_patient_duplicate":
+            _require_receptionist(cursor, user_id)
+            phone = str(data.get("phone_number", "")).strip()
+            email = str(data.get("email", "")).strip()
+            code = str(data.get("patient_code", "")).strip()
+            if not any((phone, email, code)):
+                return _fail("Nháº­p Ã­t nháº¥t má»™t thÃ´ng tin Ä‘á»ƒ kiá»ƒm tra trÃ¹ng.")
+            cursor.execute(
+                "SELECT p.id AS patient_id,p.patient_code,p.full_name,u.email,u.phone_number "
+                "FROM patients p JOIN users u ON u.id=p.user_id WHERE "
+                "(%s<>'' AND u.phone_number=%s) OR (%s<>'' AND u.email=%s) OR (%s<>'' AND p.patient_code=%s) LIMIT 20",
+                (phone, phone, email, email, code, code)
+            )
+            matches = cursor.fetchall() or []
+            return _ok({"duplicate": bool(matches), "matches": matches}, "ÄÃ£ kiá»ƒm tra thÃ´ng tin trÃ¹ng.")
+
+        if action == "reception_appointments":
+            _require_receptionist(cursor, user_id)
+            sql = ("SELECT a.id AS appointment_id,a.id AS appointment_code,a.service_name,"
+                   "a.appointment_datetime,a.reason,a.status,a.patient_id,p.patient_code,"
+                   "p.full_name AS patient_name,u.phone_number AS patient_phone,a.doctor_id,"
+                   "CONCAT_WS(' ',d.last_name,d.first_name) AS doctor_name "
+                   "FROM appointments a JOIN patients p ON p.id=a.patient_id "
+                   "JOIN users u ON u.id=p.user_id LEFT JOIN users d ON d.id=a.doctor_id WHERE 1=1")
+            params=[]; day=str(data.get("date", "")).strip(); status=str(data.get("status", "")).strip().upper(); doctor=data.get("doctor_id")
+            if day: sql += " AND DATE(a.appointment_datetime)=%s"; params.append(day)
+            if status: sql += " AND a.status=%s"; params.append(status)
+            if doctor: sql += " AND a.doctor_id=%s"; params.append(doctor)
+            keyword=str(data.get("keyword", "")).strip()
+            if keyword:
+                like=f"%{keyword}%"; sql += " AND (p.patient_code LIKE %s OR p.full_name LIKE %s OR u.phone_number LIKE %s)"; params.extend([like,like,like])
+            sql += " ORDER BY a.appointment_datetime ASC LIMIT 500"
+            cursor.execute(sql, params)
+            return _ok(cursor.fetchall() or [], "ÄÃ£ táº£i danh sÃ¡ch lá»‹ch háº¹n.")
+
+
+        if action == "reception_create_appointment":
+            _require_receptionist(cursor, user_id)
+
+            # Láº¥y dá»¯ liá»‡u tá»« Client
+            patient_id = data.get("patient_id")
+            doctor_id = data.get("doctor_id")
+            service_id = data.get("service_id")
+            reason = str(data.get("reason", "")).strip()
+
+            try:
+                patient_id = int(patient_id)
+                doctor_id = int(doctor_id)
+                service_id = int(service_id)
+                appointment_datetime = _as_mysql_datetime(
+                    data.get("appointment_datetime")
+                )
+            except (TypeError, ValueError):
+                return _fail("ThÃ´ng tin bá»‡nh nhÃ¢n, bÃ¡c sÄ©, dá»‹ch vá»¥ hoáº·c ngÃ y giá» khÃ´ng há»£p lá»‡.")
+
+            if not reason:
+                return _fail("Vui lÃ²ng nháº­p lÃ½ do khÃ¡m.")
+
+            # 1. Kiá»ƒm tra bá»‡nh nhÃ¢n Ä‘Ã£ tá»“n táº¡i vÃ  Ä‘ang hoáº¡t Ä‘á»™ng
+            cursor.execute(
+                """
+                SELECT p.id
+                FROM patients p
+                JOIN users u ON u.id = p.user_id
+                WHERE p.id = %s
+                  AND u.role = 'PATIENT'
+                  AND u.is_active = 1
+                LIMIT 1
+                """,
+                (patient_id,)
+            )
+            patient = cursor.fetchone()
+
+            if not patient:
+                return _fail("Bá»‡nh nhÃ¢n khÃ´ng tá»“n táº¡i hoáº·c tÃ i khoáº£n Ä‘Ã£ bá»‹ khÃ³a.")
+
+            # 2. Kiá»ƒm tra bÃ¡c sÄ© Ä‘ang hoáº¡t Ä‘á»™ng
+            cursor.execute(
+                """
+                SELECT id
+                FROM users
+                WHERE id = %s
+                  AND role = 'DOCTOR'
+                  AND is_active = 1
+                LIMIT 1
+                """,
+                (doctor_id,)
+            )
+
+            if not cursor.fetchone():
+                return _fail("BÃ¡c sÄ© khÃ´ng tá»“n táº¡i hoáº·c khÃ´ng hoáº¡t Ä‘á»™ng.")
+
+            # 3. Kiá»ƒm tra dá»‹ch vá»¥ cÃ³ Ä‘Æ°á»£c phÃ¢n cÃ´ng cho bÃ¡c sÄ©
+            cursor.execute(
+                """
+                SELECT s.id, s.name
+                FROM doctor_services ds
+                JOIN services s ON s.id = ds.service_id
+                WHERE ds.doctor_id = %s
+                  AND s.id = %s
+                  AND s.is_active = 1
+                LIMIT 1
+                """,
+                (doctor_id, service_id)
+            )
+
+            service = cursor.fetchone()
+
+            if not service:
+                return _fail(
+                    "Dá»‹ch vá»¥ khÃ´ng hoáº¡t Ä‘á»™ng hoáº·c khÃ´ng thuá»™c bÃ¡c sÄ© Ä‘Ã£ chá»n."
+                )
+
+            # 4. Táº¡o lá»‹ch háº¹n
+            cursor.execute(
+                """
+                INSERT INTO appointments (
+                    service_name,
+                    appointment_datetime,
+                    reason,
+                    status,
+                    created_at,
+                    updated_at,
+                    doctor_id,
+                    patient_id
+                )
+                VALUES (
+                    %s, %s, %s, 'PENDING',
+                    NOW(6), NOW(6), %s, %s
+                )
+                """,
+                (
+                    service["name"],
+                    appointment_datetime,
+                    reason,
+                    doctor_id,
+                    patient_id
+                )
+            )
+
+            return _ok(
+                {
+                    "id": cursor.lastrowid,
+                    "patient_id": patient_id,
+                    "doctor_id": doctor_id,
+                    "service_id": service["id"],
+                    "service_name": service["name"]
+                },
+                "Lá»… tÃ¢n táº¡o lá»‹ch háº¹n thÃ nh cÃ´ng."
+            )
+
+
+        if action == "reception_update_appointment_status":
+            _require_receptionist(cursor, user_id)
+
+            try:
+                appointment_id = int(data.get("appointment_id"))
+            except (TypeError, ValueError):
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+
+            new_status = str(data.get("status", "")).strip().upper()
+
+            allowed_transitions = {
+                "WAITING": {"CONFIRMED", "CANCELLED"},
+                "PENDING": {"CONFIRMED", "CANCELLED"},
+                "CONFIRMED": {"CHECKED_IN", "CANCELLED", "NO_SHOW"},
+                "CHECKED_IN": set(),
+                "COMPLETED": set(),
+                "CANCELLED": set(),
+                "NO_SHOW": set(),
+            }
+
+            cursor.execute(
+                "SELECT status FROM appointments WHERE id=%s FOR UPDATE",
+                (appointment_id,)
+            )
+            appointment = cursor.fetchone()
+
+            if not appointment:
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n.")
+
+            current_status = str(
+                appointment["status"]
+            ).strip().upper()
+
+            if new_status not in allowed_transitions.get(
+                current_status, set()
+            ):
+                return _fail(
+                    f"KhÃ´ng thá»ƒ chuyá»ƒn tráº¡ng thÃ¡i tá»« "
+                    f"{current_status} sang {new_status}."
+                )
+
+            cursor.execute(
+                """
+                UPDATE appointments
+                SET status=%s, updated_at=NOW(6)
+                WHERE id=%s
+                """,
+                (new_status, appointment_id)
+            )
+
+            cursor.execute(
+                """
+                INSERT INTO reception_activity_log
+                (actor_id, appointment_id, action, details, created_at)
+                VALUES (%s, %s, 'UPDATE_APPOINTMENT_STATUS', %s, NOW(6))
+                """,
+                (
+                    user_id,
+                    appointment_id,
+                    f"{current_status} -> {new_status}"
+                )
+            )
+
+            return _ok(
+                {
+                    "appointment_id": appointment_id,
+                    "old_status": current_status,
+                    "status": new_status
+                },
+                "ÄÃ£ cáº­p nháº­t tráº¡ng thÃ¡i lá»‹ch háº¹n."
+            )
+
+        if action == "reception_dashboard":
+            _require_receptionist(cursor, user_id)
+            day=str(data.get("date", "")).strip() or date.today().isoformat()
+            cursor.execute("SELECT COUNT(*) AS total,SUM(status='CHECKED_IN') AS checked_in,SUM(status IN ('PENDING','CONFIRMED')) AS waiting,SUM(status='NO_SHOW') AS no_show,SUM(status='COMPLETED') AS completed FROM appointments WHERE DATE(appointment_datetime)=%s", (day,))
+            row=cursor.fetchone() or {}
+            return _ok({k:int(v or 0) for k,v in row.items()}, "ÄÃ£ táº£i thá»‘ng kÃª tá»•ng quan.")
+
+        if action == "reception_check_in":
+            _require_receptionist(cursor, user_id)
+            try: appointment_id=int(data.get("appointment_id"))
+            except (TypeError,ValueError): return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+            cursor.execute("SELECT id,status FROM appointments WHERE id=%s", (appointment_id,)); appointment=cursor.fetchone()
+            if not appointment: return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n.")
+            if appointment["status"] not in ("CONFIRMED","CHECKED_IN"):
+                return _fail("Chá»‰ tiáº¿p nháº­n lá»‹ch Ä‘Ã£ xÃ¡c nháº­n hoáº·c Ä‘ang tiáº¿p nháº­n.")
+            cursor.execute("SHOW COLUMNS FROM reception_intake")
+            columns={row.get("Field") for row in (cursor.fetchall() or [])}
+            note_col="initial_note" if "initial_note" in columns else ("vital_note" if "vital_note" in columns else None)
+            if not note_col: return _fail("Báº£ng reception_intake thiáº¿u cá»™t ghi chÃº ban Ä‘áº§u.")
+            temperature=str(data.get("temperature", "")).strip() or None
+            pressure=str(data.get("blood_pressure", "")).strip() or None
+            note=str(data.get("vital_note", "")).strip()
+            cursor.execute("SELECT id FROM reception_intake WHERE appointment_id=%s", (appointment_id,)); exists=cursor.fetchone()
+            if exists:
+                cursor.execute(f"UPDATE reception_intake SET temperature=%s,blood_pressure=%s,{note_col}=%s,recorded_by=%s,updated_at=NOW(6) WHERE appointment_id=%s", (temperature,pressure,note,user_id,appointment_id))
+            else:
+                cursor.execute(f"INSERT INTO reception_intake(appointment_id,preparation_status,temperature,blood_pressure,{note_col},recorded_by,created_at,updated_at) VALUES(%s,'NOT_STARTED',%s,%s,%s,%s,NOW(6),NOW(6))", (appointment_id,temperature,pressure,note,user_id))
+            cursor.execute("UPDATE appointments SET status='CHECKED_IN',updated_at=NOW(6) WHERE id=%s", (appointment_id,))
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details,created_at) VALUES(%s,%s,'CHECK_IN',%s,NOW(6))", (user_id,appointment_id,"Lá»… tÃ¢n xÃ¡c nháº­n bá»‡nh nhÃ¢n Ä‘Ã£ Ä‘áº¿n."))
+            return _ok({"appointment_id":appointment_id}, "ÄÃ£ ghi nháº­n bá»‡nh nhÃ¢n Ä‘áº¿n phÃ²ng khÃ¡m.")
+
+        if action == "reception_get_intake":
+            _require_receptionist(cursor, user_id)
+            try: appointment_id=int(data.get("appointment_id"))
+            except (TypeError,ValueError): return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+            cursor.execute("SELECT * FROM reception_intake WHERE appointment_id=%s", (appointment_id,))
+            return _ok(cursor.fetchone(), "ÄÃ£ táº£i thÃ´ng tin tiáº¿p nháº­n.")
+
+        if action == "reception_update_intake":
+            _require_receptionist(cursor, user_id)
+            try: appointment_id=int(data.get("appointment_id"))
+            except (TypeError,ValueError): return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
+            prep=str(data.get("preparation_status","NOT_STARTED")).strip().upper()
+            if prep not in {"NOT_STARTED","IN_PROGRESS","COMPLETED"}: return _fail("Tráº¡ng thÃ¡i chuáº©n bá»‹ khÃ´ng há»£p lá»‡.")
+            cursor.execute("SELECT id FROM reception_intake WHERE appointment_id=%s", (appointment_id,))
+            if not cursor.fetchone(): return _fail("ChÆ°a cÃ³ thÃ´ng tin tiáº¿p nháº­n cho lá»‹ch háº¹n nÃ y.")
+            cursor.execute("SHOW COLUMNS FROM reception_intake")
+            columns={row.get("Field") for row in (cursor.fetchall() or [])}
+            note_col="initial_note" if "initial_note" in columns else "vital_note"
+            cursor.execute(f"UPDATE reception_intake SET preparation_status=%s,temperature=%s,blood_pressure=%s,{note_col}=%s,updated_at=NOW(6) WHERE appointment_id=%s", (prep,str(data.get("temperature","")).strip() or None,str(data.get("blood_pressure","")).strip() or None,str(data.get("vital_note","")).strip(),appointment_id))
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details,created_at) VALUES(%s,%s,'UPDATE_INTAKE',%s,NOW(6))", (user_id,appointment_id,f"Cáº­p nháº­t chuáº©n bá»‹: {prep}"))
+            return _ok(None, "ÄÃ£ cáº­p nháº­t thÃ´ng tin tiáº¿p nháº­n.")
+
+        if action == "reception_reviews":
+            _require_receptionist(cursor, user_id)
+            cursor.execute("SELECT r.id,r.rating,r.comment,r.created_at,p.id AS patient_id,p.patient_code,p.full_name AS patient_name,s.name AS service_name,u.phone_number FROM reviews r JOIN patients p ON p.id=r.patient_id JOIN users u ON u.id=p.user_id LEFT JOIN services s ON s.id=r.service_id ORDER BY r.created_at DESC LIMIT 300")
+            return _ok(cursor.fetchall() or [], "ÄÃ£ táº£i pháº£n há»“i khÃ¡ch hÃ ng.")
+
+        if action == "reception_contact_logs":
+            _require_receptionist(cursor, user_id)
+            patient_id=data.get("patient_id")
+            sql="SELECT id,actor_id,appointment_id,action,details,created_at FROM reception_activity_log WHERE action='CUSTOMER_CONTACT'"
+            params=[]
+            if patient_id:
+                sql += " AND details LIKE %s"; params.append(f"%patient_id={patient_id}%")
+            sql += " ORDER BY created_at DESC LIMIT 300"
+            cursor.execute(sql,params)
+            return _ok(cursor.fetchall() or [], "ÄÃ£ táº£i lá»‹ch sá»­ chÄƒm sÃ³c khÃ¡ch hÃ ng.")
+
+        if action == "reception_create_contact_log":
+            _require_receptionist(cursor, user_id)
+            try: patient_id=int(data.get("patient_id"))
+            except (TypeError,ValueError): return _fail("Vui lÃ²ng chá»n bá»‡nh nhÃ¢n há»£p lá»‡.")
+            contact_type=str(data.get("contact_type","")).strip(); content=str(data.get("content","")).strip(); outcome=str(data.get("result","")).strip()
+            if not contact_type or not content: return _fail("Loáº¡i liÃªn há»‡ vÃ  ná»™i dung khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng.")
+            cursor.execute("SELECT id FROM patients WHERE id=%s",(patient_id,))
+            if not cursor.fetchone(): return _fail("KhÃ´ng tÃ¬m tháº¥y bá»‡nh nhÃ¢n.")
+            details=f"patient_id={patient_id}; type={contact_type}; content={content}; result={outcome}"
+            cursor.execute("INSERT INTO reception_activity_log(actor_id,appointment_id,action,details,created_at) VALUES(%s,NULL,'CUSTOMER_CONTACT',%s,NOW(6))",(user_id,details))
+            return _ok({"id":cursor.lastrowid},"ÄÃ£ lÆ°u lá»‹ch sá»­ chÄƒm sÃ³c khÃ¡ch hÃ ng.")
+
         if action == "patient_profile":
             patient = _require_patient(cursor, user_id)
             profile = _profile(cursor, user_id)
-            return _ok(profile, "Đã lấy hồ sơ bệnh nhân.")
+            return _ok(profile, "ÄÃ£ láº¥y há»“ sÆ¡ bá»‡nh nhÃ¢n.")
         if action == "update_patient_profile":
             patient = _require_patient(cursor, user_id)
             full_name = data.get("full_name", patient.get("full_name"))
             if not str(full_name or "").strip():
-                return _fail("Họ và tên không được để trống.")
+                return _fail("Há» vÃ  tÃªn khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng.")
             cursor.execute(
                 "UPDATE patients SET full_name=%s,date_of_birth=%s,gender=%s,address=%s,occupation=%s,updated_at=NOW(6) WHERE id=%s",
                 (full_name, data.get("date_of_birth") or None, data.get("gender", patient.get("gender", "")),
@@ -325,9 +1455,9 @@ class SocketRequestHandler:
             )
             cursor.execute("UPDATE users SET email=%s,phone_number=%s,updated_at=NOW(6) WHERE id=%s",
                            (data.get("email", ""), data.get("phone_number", ""), user_id))
-            return _ok(_profile(cursor, user_id), "Cập nhật hồ sơ thành công.")
+            return _ok(_profile(cursor, user_id), "Cáº­p nháº­t há»“ sÆ¡ thÃ nh cÃ´ng.")
         # ======================================================
-        # DOCTOR ACTIONS - dùng user_id lấy từ session Socket
+        # DOCTOR ACTIONS - dÃ¹ng user_id láº¥y tá»« session Socket
         # ======================================================
         if action == "doctor_appointments":
             _require_doctor(cursor, user_id)
@@ -342,7 +1472,7 @@ class SocketRequestHandler:
                 "ORDER BY a.appointment_datetime ASC",
                 (user_id,),
             )
-            return _ok(cursor.fetchall(), "Đã tải lịch hẹn được phân công cho bác sĩ.")
+            return _ok(cursor.fetchall(), "ÄÃ£ táº£i lá»‹ch háº¹n Ä‘Æ°á»£c phÃ¢n cÃ´ng cho bÃ¡c sÄ©.")
 
         if action == "doctor_update_appointment_status":
             _require_doctor(cursor, user_id)
@@ -350,22 +1480,22 @@ class SocketRequestHandler:
             new_status = str(data.get("status", "")).strip().upper()
             allowed_statuses = {"CONFIRMED", "COMPLETED", "CANCELLED"}
             if not appointment_id or new_status not in allowed_statuses:
-                return _fail("Mã lịch hẹn hoặc trạng thái không hợp lệ.")
+                return _fail("MÃ£ lá»‹ch háº¹n hoáº·c tráº¡ng thÃ¡i khÃ´ng há»£p lá»‡.")
             cursor.execute(
                 "SELECT id, status FROM appointments WHERE id=%s AND doctor_id=%s",
                 (appointment_id, user_id),
             )
             appointment = cursor.fetchone()
             if not appointment:
-                return _fail("Không tìm thấy lịch hẹn được phân công cho bác sĩ này.")
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n Ä‘Æ°á»£c phÃ¢n cÃ´ng cho bÃ¡c sÄ© nÃ y.")
             if appointment["status"] in ("CANCELLED", "COMPLETED"):
-                return _fail("Lịch hẹn đã hủy hoặc hoàn thành, không thể đổi trạng thái.")
+                return _fail("Lá»‹ch háº¹n Ä‘Ã£ há»§y hoáº·c hoÃ n thÃ nh, khÃ´ng thá»ƒ Ä‘á»•i tráº¡ng thÃ¡i.")
             cursor.execute(
                 "UPDATE appointments SET status=%s, updated_at=NOW(6) "
                 "WHERE id=%s AND doctor_id=%s",
                 (new_status, appointment_id, user_id),
             )
-            return _ok(None, "Đã cập nhật trạng thái lịch hẹn.")
+            return _ok(None, "ÄÃ£ cáº­p nháº­t tráº¡ng thÃ¡i lá»‹ch háº¹n.")
 
         if action == "doctor_medical_records":
             _require_doctor(cursor, user_id)
@@ -378,7 +1508,7 @@ class SocketRequestHandler:
                 "WHERE m.doctor_id=%s ORDER BY m.examination_date DESC",
                 (user_id,),
             )
-            return _ok(cursor.fetchall(), "Đã tải hồ sơ khám do bác sĩ lập.")
+            return _ok(cursor.fetchall(), "ÄÃ£ táº£i há»“ sÆ¡ khÃ¡m do bÃ¡c sÄ© láº­p.")
 
         if action == "doctor_create_medical_record":
             _require_doctor(cursor, user_id)
@@ -388,7 +1518,7 @@ class SocketRequestHandler:
             treatment = str(data.get("treatment", "")).strip()
             follow_up_date = data.get("follow_up_date") or None
             if not appointment_id or not diagnosis:
-                return _fail("Vui lòng chọn lịch hẹn và nhập chẩn đoán.")
+                return _fail("Vui lÃ²ng chá»n lá»‹ch háº¹n vÃ  nháº­p cháº©n Ä‘oÃ¡n.")
             cursor.execute(
                 "SELECT id, patient_id, service_name, status FROM appointments "
                 "WHERE id=%s AND doctor_id=%s",
@@ -396,15 +1526,15 @@ class SocketRequestHandler:
             )
             appointment = cursor.fetchone()
             if not appointment:
-                return _fail("Lịch hẹn không thuộc bác sĩ đang đăng nhập.")
+                return _fail("Lá»‹ch háº¹n khÃ´ng thuá»™c bÃ¡c sÄ© Ä‘ang Ä‘Äƒng nháº­p.")
             if appointment["status"] != "COMPLETED":
-                return _fail("Chỉ lập hồ sơ cho lịch hẹn đã hoàn thành.")
+                return _fail("Chá»‰ láº­p há»“ sÆ¡ cho lá»‹ch háº¹n Ä‘Ã£ hoÃ n thÃ nh.")
             cursor.execute(
                 "SELECT id FROM medical_records WHERE appointment_id=%s",
                 (appointment_id,),
             )
             if cursor.fetchone():
-                return _fail("Lịch hẹn này đã có hồ sơ khám.")
+                return _fail("Lá»‹ch háº¹n nÃ y Ä‘Ã£ cÃ³ há»“ sÆ¡ khÃ¡m.")
             cursor.execute(
                 "INSERT INTO medical_records "
                 "(examination_date, service_name, diagnosis, result, treatment, follow_up_date, "
@@ -421,7 +1551,7 @@ class SocketRequestHandler:
                     appointment["patient_id"]
                 )
             )
-            return _ok({"id": cursor.lastrowid}, "Đã tạo hồ sơ khám bệnh.")
+            return _ok({"id": cursor.lastrowid}, "ÄÃ£ táº¡o há»“ sÆ¡ khÃ¡m bá»‡nh.")
 
         if action == "assistant_appointments":
             assistant = _require_assistant(cursor, user_id)
@@ -453,7 +1583,7 @@ class SocketRequestHandler:
 
             return _ok(
                 cursor.fetchall(),
-                "Đã tải các ca khám được phân công."
+                "ÄÃ£ táº£i cÃ¡c ca khÃ¡m Ä‘Æ°á»£c phÃ¢n cÃ´ng."
             )
 
         if action == "assistant_preparation_tasks":
@@ -478,7 +1608,7 @@ class SocketRequestHandler:
 
             return _ok(
                 cursor.fetchall(),
-                "Đã tải danh sách công việc chuẩn bị."
+                "ÄÃ£ táº£i danh sÃ¡ch cÃ´ng viá»‡c chuáº©n bá»‹."
             )
 
         if action == "assistant_update_preparation_status":
@@ -494,10 +1624,10 @@ class SocketRequestHandler:
             }
 
             if not task_id:
-                return _fail("Thiếu mã công việc.")
+                return _fail("Thiáº¿u mÃ£ cÃ´ng viá»‡c.")
 
             if status not in allowed_statuses:
-                return _fail("Trạng thái công việc không hợp lệ.")
+                return _fail("Tráº¡ng thÃ¡i cÃ´ng viá»‡c khÃ´ng há»£p lá»‡.")
 
             cursor.execute(
                 """
@@ -511,7 +1641,7 @@ class SocketRequestHandler:
 
             if not cursor.fetchone():
                 return _fail(
-                    "Không tìm thấy công việc được giao cho tài khoản này."
+                    "KhÃ´ng tÃ¬m tháº¥y cÃ´ng viá»‡c Ä‘Æ°á»£c giao cho tÃ i khoáº£n nÃ y."
                 )
 
             cursor.execute(
@@ -527,32 +1657,32 @@ class SocketRequestHandler:
 
             return _ok(
                 None,
-                "Cập nhật trạng thái công việc thành công."
+                "Cáº­p nháº­t tráº¡ng thÃ¡i cÃ´ng viá»‡c thÃ nh cÃ´ng."
             )
 
         if action == "assistant_create_support_log":
             assistant = _require_assistant(cursor, user_id)
 
-            # Kiểm tra và chuẩn hóa dữ liệu đầu vào
+            # Kiá»ƒm tra vÃ  chuáº©n hÃ³a dá»¯ liá»‡u Ä‘áº§u vÃ o
             try:
                 appointment_id = int(data.get("appointment_id"))
             except (TypeError, ValueError):
-                return _fail("Mã lịch hẹn không hợp lệ.")
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
 
             support_type = str(data.get("support_type", "")).strip()
             content = str(data.get("content", "")).strip()
 
             if appointment_id <= 0:
-                return _fail("Mã lịch hẹn không hợp lệ.")
+                return _fail("MÃ£ lá»‹ch háº¹n khÃ´ng há»£p lá»‡.")
 
             if not support_type:
-                return _fail("Vui lòng nhập loại hỗ trợ.")
+                return _fail("Vui lÃ²ng nháº­p loáº¡i há»— trá»£.")
 
             if not content:
-                return _fail("Vui lòng nhập nội dung hỗ trợ.")
+                return _fail("Vui lÃ²ng nháº­p ná»™i dung há»— trá»£.")
 
-            # Chỉ cho phép phụ tá ghi nhận hỗ trợ
-            # đối với lịch hẹn được phân công cho mình
+            # Chá»‰ cho phÃ©p phá»¥ tÃ¡ ghi nháº­n há»— trá»£
+            # Ä‘á»‘i vá»›i lá»‹ch háº¹n Ä‘Æ°á»£c phÃ¢n cÃ´ng cho mÃ¬nh
             cursor.execute(
                 """
                 SELECT appointment_id
@@ -567,10 +1697,10 @@ class SocketRequestHandler:
 
             if not assignment:
                 return _fail(
-                    "Lịch hẹn không được phân công cho phụ tá này."
+                    "Lá»‹ch háº¹n khÃ´ng Ä‘Æ°á»£c phÃ¢n cÃ´ng cho phá»¥ tÃ¡ nÃ y."
                 )
 
-            # Lưu ghi nhận hỗ trợ vào database
+            # LÆ°u ghi nháº­n há»— trá»£ vÃ o database
             cursor.execute(
                 """
                 INSERT INTO assistant_support_logs (
@@ -592,7 +1722,7 @@ class SocketRequestHandler:
 
             return _ok(
                 {"id": cursor.lastrowid},
-                "Đã lưu ghi nhận hỗ trợ bác sĩ thành công."
+                "ÄÃ£ lÆ°u ghi nháº­n há»— trá»£ bÃ¡c sÄ© thÃ nh cÃ´ng."
             )
 
         if action == "appointments":
@@ -603,7 +1733,7 @@ class SocketRequestHandler:
                 "FROM appointments a JOIN users d ON d.id=a.doctor_id "
                 "WHERE a.patient_id=%s ORDER BY a.appointment_datetime DESC", (patient["id"],)
             )
-            return _ok(cursor.fetchall(), "Đã tải lịch hẹn.")
+            return _ok(cursor.fetchall(), "ÄÃ£ táº£i lá»‹ch háº¹n.")
         if action == "create_appointment":
             patient = _require_patient(cursor, user_id)
 
@@ -617,13 +1747,13 @@ class SocketRequestHandler:
 
             if not doctor_id or (not service_id and not service_name) or not reason:
                 return _fail(
-                    "Vui lòng chọn bác sĩ, dịch vụ và nhập lý do khám."
+                    "Vui lÃ²ng chá»n bÃ¡c sÄ©, dá»‹ch vá»¥ vÃ  nháº­p lÃ½ do khÃ¡m."
                 )
 
             try:
                 doctor_id = int(doctor_id)
             except (TypeError, ValueError):
-                return _fail("Mã bác sĩ không hợp lệ.")
+                return _fail("MÃ£ bÃ¡c sÄ© khÃ´ng há»£p lá»‡.")
 
             cursor.execute(
                 """
@@ -636,14 +1766,14 @@ class SocketRequestHandler:
                 (doctor_id,)
             )
             if not cursor.fetchone():
-                return _fail("Bác sĩ không tồn tại hoặc không hoạt động.")
+                return _fail("BÃ¡c sÄ© khÃ´ng tá»“n táº¡i hoáº·c khÃ´ng hoáº¡t Ä‘á»™ng.")
 
             # Bat buoc dich vu phai duoc gan cho bac si trong doctor_services.
             if service_id:
                 try:
                     service_id = int(service_id)
                 except (TypeError, ValueError):
-                    return _fail("Mã dịch vụ không hợp lệ.")
+                    return _fail("MÃ£ dá»‹ch vá»¥ khÃ´ng há»£p lá»‡.")
 
                 cursor.execute(
                     """
@@ -674,8 +1804,8 @@ class SocketRequestHandler:
             assigned_service = cursor.fetchone()
             if not assigned_service:
                 return _fail(
-                    "Dịch vụ đã chọn không thuộc phạm vi thực hiện "
-                    "của bác sĩ này. Vui lòng chọn lại bác sĩ hoặc dịch vụ."
+                    "Dá»‹ch vá»¥ Ä‘Ã£ chá»n khÃ´ng thuá»™c pháº¡m vi thá»±c hiá»‡n "
+                    "cá»§a bÃ¡c sÄ© nÃ y. Vui lÃ²ng chá»n láº¡i bÃ¡c sÄ© hoáº·c dá»‹ch vá»¥."
                 )
 
             # Dung ten dich vu lay tu database, khong tin ten tu Client gui len.
@@ -710,7 +1840,7 @@ class SocketRequestHandler:
                     "service_id": assigned_service["id"],
                     "service_name": service_name,
                 },
-                "Đặt lịch khám thành công."
+                "Äáº·t lá»‹ch khÃ¡m thÃ nh cÃ´ng."
             )
 
         if action in ("update_appointment", "cancel_appointment"):
@@ -719,12 +1849,12 @@ class SocketRequestHandler:
             cursor.execute("SELECT id,status FROM appointments WHERE id=%s AND patient_id=%s", (appointment_id, patient["id"]))
             appointment = cursor.fetchone()
             if not appointment:
-                return _fail("Không tìm thấy lịch hẹn của bệnh nhân.")
+                return _fail("KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n cá»§a bá»‡nh nhÃ¢n.")
             if appointment["status"] in ("CANCELLED", "COMPLETED"):
-                return _fail("Không thể thay đổi lịch hẹn đã hủy hoặc hoàn thành.")
+                return _fail("KhÃ´ng thá»ƒ thay Ä‘á»•i lá»‹ch háº¹n Ä‘Ã£ há»§y hoáº·c hoÃ n thÃ nh.")
             if action == "cancel_appointment":
                 cursor.execute("UPDATE appointments SET status='CANCELLED',updated_at=NOW(6) WHERE id=%s", (appointment_id,))
-                return _ok(None, "Đã hủy lịch hẹn.")
+                return _ok(None, "ÄÃ£ há»§y lá»‹ch háº¹n.")
             fields, values = [], []
             if data.get("appointment_datetime"):
                 fields.append("appointment_datetime=%s")
@@ -736,15 +1866,15 @@ class SocketRequestHandler:
                 doctor_id = data.get("doctor") or data.get("doctor_id")
                 cursor.execute("SELECT id FROM users WHERE id=%s AND role='DOCTOR' AND is_active=1", (doctor_id,))
                 if not cursor.fetchone():
-                    return _fail("Bác sĩ không hợp lệ.")
+                    return _fail("BÃ¡c sÄ© khÃ´ng há»£p lá»‡.")
                 fields.append("doctor_id=%s")
                 values.append(doctor_id)
             if not fields:
-                return _fail("Không có dữ liệu cần cập nhật.")
+                return _fail("KhÃ´ng cÃ³ dá»¯ liá»‡u cáº§n cáº­p nháº­t.")
             fields.append("updated_at=NOW(6)")
             values.append(appointment_id)
             cursor.execute(f"UPDATE appointments SET {', '.join(fields)} WHERE id=%s", values)
-            return _ok(None, "Cập nhật lịch hẹn thành công.")
+            return _ok(None, "Cáº­p nháº­t lá»‹ch háº¹n thÃ nh cÃ´ng.")
         if action in ("medical_records", "medical_record_detail"):
             patient = _require_patient(cursor, user_id)
             sql = (
@@ -760,8 +1890,8 @@ class SocketRequestHandler:
             cursor.execute(sql, params)
             rows = cursor.fetchall()
             if action == "medical_record_detail":
-                return _ok(rows[0], "Đã lấy hồ sơ khám.") if rows else _fail("Không tìm thấy hồ sơ khám.")
-            return _ok(rows, "Đã tải lịch sử khám.")
+                return _ok(rows[0], "ÄÃ£ láº¥y há»“ sÆ¡ khÃ¡m.") if rows else _fail("KhÃ´ng tÃ¬m tháº¥y há»“ sÆ¡ khÃ¡m.")
+            return _ok(rows, "ÄÃ£ táº£i lá»‹ch sá»­ khÃ¡m.")
         if action == "reviews":
             patient = _require_patient(cursor, user_id)
             cursor.execute(
@@ -769,44 +1899,44 @@ class SocketRequestHandler:
                 "FROM reviews r JOIN services s ON s.id=r.service_id WHERE r.patient_id=%s ORDER BY r.created_at DESC",
                 (patient["id"],),
             )
-            return _ok(cursor.fetchall(), "Đã tải đánh giá.")
+            return _ok(cursor.fetchall(), "ÄÃ£ táº£i Ä‘Ã¡nh giÃ¡.")
         if action == "create_review":
             patient = _require_patient(cursor, user_id)
             service_id, rating = data.get("service_id") or data.get("service"), int(data.get("rating", 0))
             comment = str(data.get("comment", "")).strip()
             if not service_id or not 1 <= rating <= 5 or not comment:
-                return _fail("Vui lòng chọn dịch vụ, số sao từ 1 đến 5 và nhập nội dung.")
+                return _fail("Vui lÃ²ng chá»n dá»‹ch vá»¥, sá»‘ sao tá»« 1 Ä‘áº¿n 5 vÃ  nháº­p ná»™i dung.")
             cursor.execute("SELECT id FROM services WHERE id=%s AND is_active=1", (service_id,))
             if not cursor.fetchone():
-                return _fail("Dịch vụ không tồn tại hoặc không hoạt động.")
+                return _fail("Dá»‹ch vá»¥ khÃ´ng tá»“n táº¡i hoáº·c khÃ´ng hoáº¡t Ä‘á»™ng.")
             cursor.execute("INSERT INTO reviews(rating,comment,created_at,updated_at,patient_id,service_id) VALUES(%s,%s,NOW(6),NOW(6),%s,%s)",
                            (rating, comment, patient["id"], service_id))
-            return _ok({"id": cursor.lastrowid}, "Gửi đánh giá thành công.")
+            return _ok({"id": cursor.lastrowid}, "Gá»­i Ä‘Ã¡nh giÃ¡ thÃ nh cÃ´ng.")
         if action == "update_review":
             patient = _require_patient(cursor, user_id)
             review_id = data.get("review_id")
             rating = int(data.get("rating", 0))
             comment = str(data.get("comment", "")).strip()
             if not 1 <= rating <= 5 or not comment:
-                return _fail("Số sao phải từ 1 đến 5 và nội dung không được trống.")
+                return _fail("Sá»‘ sao pháº£i tá»« 1 Ä‘áº¿n 5 vÃ  ná»™i dung khÃ´ng Ä‘Æ°á»£c trá»‘ng.")
             cursor.execute("UPDATE reviews SET rating=%s,comment=%s,updated_at=NOW(6) WHERE id=%s AND patient_id=%s",
                            (rating, comment, review_id, patient["id"]))
-            return _ok(None, "Cập nhật đánh giá thành công.") if cursor.rowcount else _fail("Không tìm thấy đánh giá.")
+            return _ok(None, "Cáº­p nháº­t Ä‘Ã¡nh giÃ¡ thÃ nh cÃ´ng.") if cursor.rowcount else _fail("KhÃ´ng tÃ¬m tháº¥y Ä‘Ã¡nh giÃ¡.")
         if action == "delete_review":
             patient = _require_patient(cursor, user_id)
             cursor.execute("DELETE FROM reviews WHERE id=%s AND patient_id=%s", (data.get("review_id"), patient["id"]))
-            return _ok(None, "Đã xóa đánh giá.") if cursor.rowcount else _fail("Không tìm thấy đánh giá.")
-        return _fail(f"Chức năng chưa được hỗ trợ: {action}")
+            return _ok(None, "ÄÃ£ xÃ³a Ä‘Ã¡nh giÃ¡.") if cursor.rowcount else _fail("KhÃ´ng tÃ¬m tháº¥y Ä‘Ã¡nh giÃ¡.")
+        return _fail(f"Chá»©c nÄƒng chÆ°a Ä‘Æ°á»£c há»— trá»£: {action}")
 
     def _login(self, cursor, data):
         username, password = str(data.get("username", "")).strip(), str(data.get("password", ""))
         if not username or not password:
-            return _fail("Vui lòng nhập tên đăng nhập và mật khẩu.")
+            return _fail("Vui lÃ²ng nháº­p tÃªn Ä‘Äƒng nháº­p vÃ  máº­t kháº©u.")
         cursor.execute("SELECT * FROM users WHERE username=%s AND is_active=1", (username,))
         user = cursor.fetchone()
         if not user or not _check_password(password, user.get("password", "")):
-            return _fail("Tên đăng nhập hoặc mật khẩu không đúng.")
-        return _ok(_user_dict(user), "Đăng nhập thành công.")
+            return _fail("TÃªn Ä‘Äƒng nháº­p hoáº·c máº­t kháº©u khÃ´ng Ä‘Ãºng.")
+        return _ok(_user_dict(user), "ÄÄƒng nháº­p thÃ nh cÃ´ng.")
 
     def _register(self, cursor, connection, data):
         username = str(data.get("username", "")).strip()
@@ -815,10 +1945,10 @@ class SocketRequestHandler:
         email = str(data.get("email", "")).strip()
         phone = str(data.get("phone_number", "")).strip()
         if len(username) < 4 or not full_name or len(password) < 8 or not email:
-            return _fail("Thông tin đăng ký chưa hợp lệ.")
+            return _fail("ThÃ´ng tin Ä‘Äƒng kÃ½ chÆ°a há»£p lá»‡.")
         cursor.execute("SELECT id FROM users WHERE username=%s OR email=%s OR phone_number=%s", (username, email, phone))
         if cursor.fetchone():
-            return _fail("Tên đăng nhập, email hoặc số điện thoại đã được sử dụng.")
+            return _fail("TÃªn Ä‘Äƒng nháº­p, email hoáº·c sá»‘ Ä‘iá»‡n thoáº¡i Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng.")
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
         cursor.execute(
             "INSERT INTO users(password,last_login,is_superuser,username,first_name,last_name,email,is_staff,is_active,date_joined,role,phone_number,created_at,updated_at) "
@@ -832,4 +1962,4 @@ class SocketRequestHandler:
             "VALUES(%s,%s,NULL,'','','',%s,%s,%s)",
             (patient_code, full_name, now, now, user_id),
         )
-        return _ok({"id": user_id, "username": username, "full_name": full_name, "role": "PATIENT"}, "Đăng ký tài khoản thành công.")
+        return _ok({"id": user_id, "username": username, "full_name": full_name, "role": "PATIENT"}, "ÄÄƒng kÃ½ tÃ i khoáº£n thÃ nh cÃ´ng.")

@@ -25,7 +25,11 @@ from client.models.assistant.assistant_model import AssistantModel
 from client.controllers.assistant.assistant_controller import AssistantController
 from client.views.assistant.assistant_main_window import AssistantMainWindow
 
+# Receptionist
+from client.views.reception.main_window import ReceptionMainWindow
 
+# Nurse
+from client.views.nurse.main_window import NurseMainWindow
 class PatientLoginWindow(QMainWindow):
 
     def __init__(self):
@@ -113,7 +117,7 @@ class PatientLoginWindow(QMainWindow):
                 doctor_controller
             )
 
-                # ==========================================
+        # ==========================================
         # DENTAL ASSISTANT - PHẦN PHỤ TÁ
         # ==========================================
 
@@ -131,7 +135,27 @@ class PatientLoginWindow(QMainWindow):
                 assistant_controller,
                 user=user_data
             )
+        # ==========================================
+        # RECEPTIONIST - PHẦN LỄ TÂN
+        # ==========================================
 
+        elif role == "RECEPTIONIST":
+
+            window = ReceptionMainWindow(
+                socket_service=self.socket_service,
+                user_data=user_data
+            )
+
+        # ==========================================
+        # NURSE - PHẦN Y TÁ
+        # ==========================================
+
+        elif role == "NURSE":
+
+            window = NurseMainWindow(
+                socket_service=self.socket_service,
+                user_data=user_data
+            )
         # ==========================================
         # UNSUPPORTED ROLE
         # ==========================================

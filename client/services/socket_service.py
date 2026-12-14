@@ -338,4 +338,146 @@ class SocketService:
     def delete_review(self, review_id):
         return self._call("delete_review", {"review_id": review_id})
 
+    # ==================== CHỨC NĂNG LỄ TÂN ====================
+    def search_reception_patients(self, keyword="", examination_date=""):
+        return self._call(
+            "reception_search_patients",
+            {
+                "keyword": keyword,
+                "examination_date": examination_date
+            }
+        )
+
+    def update_reception_patient(self, patient_id, data):
+        return self._call(
+            "reception_update_patient",
+            {
+                "patient_id": patient_id,
+                **data
+            }
+        )
+    def create_reception_patient(self, data):
+        return self._call(
+            "reception_create_patient",
+            data
+        )
+    # ==================== LỄ TÂN - HỒ SƠ BỆNH NHÂN ====================
+
+    def check_reception_patient_duplicate(
+        self,
+        phone_number="",
+        email="",
+        patient_code=""
+    ):
+        return self._call(
+            "reception_check_patient_duplicate",
+            {
+                "phone_number": phone_number,
+                "email": email,
+                "patient_code": patient_code,
+            }
+        )
+
+    # ==================== LỄ TÂN - LỊCH HẸN ====================
+
+    def get_reception_appointments(
+        self,
+        date="",
+        status="",
+        doctor_id=None
+    ):
+        return self._call(
+            "reception_appointments",
+            {
+                "date": date,
+                "status": status,
+                "doctor_id": doctor_id,
+            }
+        )
+
+    def create_reception_appointment(self, data):
+        """Lễ tân tạo lịch hẹn cho bệnh nhân đã có hồ sơ."""
+        return self._call(
+            "reception_create_appointment",
+            data
+        )
+
+    def update_reception_appointment_status(
+        self,
+        appointment_id,
+        status
+    ):
+        return self._call(
+            "reception_update_appointment_status",
+            {
+                "appointment_id": appointment_id,
+                "status": status,
+            }
+        )
     
+    # ==================== LỄ TÂN - TIẾP NHẬN / CHĂM SÓC ====================
+    def reception_check_in(self, appointment_id, temperature="", blood_pressure="", vital_note=""):
+        return self._call("reception_check_in", {"appointment_id": appointment_id, "temperature": temperature, "blood_pressure": blood_pressure, "vital_note": vital_note})
+
+    def get_reception_intake(self, appointment_id):
+        return self._call("reception_get_intake", {"appointment_id": appointment_id})
+
+    def update_reception_intake(self, appointment_id, preparation_status, temperature="", blood_pressure="", vital_note=""):
+        return self._call("reception_update_intake", {"appointment_id": appointment_id, "preparation_status": preparation_status, "temperature": temperature, "blood_pressure": blood_pressure, "vital_note": vital_note})
+
+    def get_reception_dashboard(self, date=""):
+        return self._call("reception_dashboard", {"date": date})
+
+    def get_reception_reviews(self):
+        return self._call("reception_reviews", {})
+
+    def get_reception_contact_logs(self, patient_id=None):
+        return self._call("reception_contact_logs", {"patient_id": patient_id})
+
+    def create_reception_contact_log(self, patient_id, contact_type, content, result=""):
+        return self._call("reception_create_contact_log", {"patient_id": patient_id, "contact_type": contact_type, "content": content, "result": result})
+
+    # ==================== NURSE ====================
+
+    def get_nurse_appointments(self, date="", status=""):
+        return self._call(
+            "nurse_appointments",
+            {
+                "date": date,
+                "status": status
+            }
+        )
+    def get_nurse_medical_record(self, appointment_id):
+        return self._call(
+            "nurse_medical_records",
+            {"appointment_id": appointment_id}
+        )
+
+
+    def get_nurse_doctor_instructions(self, appointment_id):
+        return self._call(
+            "nurse_get_doctor_instructions",
+            {"appointment_id": appointment_id}
+        )
+
+    def get_nurse_intake(self, appointment_id):
+        return self._call(
+            "nurse_get_intake",
+            {"appointment_id": appointment_id}
+        )
+
+    def save_nurse_intake(self, data):
+        return self._call(
+            "nurse_save_intake",
+            data
+        )
+
+    def update_nurse_preparation_status(self, appointment_id, status):
+        return self._call(
+            "nurse_update_preparation_status",
+            {
+                "appointment_id": appointment_id,
+                "status": status
+            }
+        )
+
