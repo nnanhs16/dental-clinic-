@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 from server import admin_handler, recruitment_handler
+from server.management_handler import ManagementRequestHandler
 from server.database import get_connection
 from server.patient_features import issue_otp, verify_otp, refresh_reminders, tier_for_points
 
@@ -144,6 +145,7 @@ def _validate_future_appointment(value):
 
 class SocketRequestHandler:
     def __init__(self):
+        self.management = ManagementRequestHandler()
         self.sessions = {}
         self.sessions_lock = threading.Lock()
 
@@ -250,7 +252,8 @@ class SocketRequestHandler:
         )
         legacy_mutation = logged_user and outcome == "OK" and action.startswith((
             "create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",
-            "assistant_update_", "assistant_create_",
+            "assistant_update_", "assistant_create_", "mgmt_create_", "mgmt_update_",
+            "mgmt_delete_", "mgmt_adjust_", "mgmt_review_", "mgmt_toggle_",
         ))
         if staff_mutation or action in ("login", "logout", "forgot_password_reset") or outcome == "ERROR" or legacy_mutation or (
             staff_action and outcome == "DENIED"
@@ -259,6 +262,8 @@ class SocketRequestHandler:
         return result
 
     def _dispatch(self, cursor, connection, action, data, user_id):
+        if action.startswith("mgmt_"):
+            return self.management.handle(cursor, action, data, user_id)
         if action.startswith("admin_"):
             return _ok(admin_handler.dispatch(cursor, self, action[6:], data, user_id, _hash_password))
         if action.startswith("recruitment_"):

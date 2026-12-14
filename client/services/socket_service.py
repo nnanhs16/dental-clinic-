@@ -427,3 +427,121 @@ class SocketService:
 
     def get_assistant_support_history(self):
         return self._call("assistant_support_history")
+
+    def get_mgmt_dashboard_overview(self):
+        return self._call("mgmt_dashboard_overview")
+
+    def get_mgmt_employees(self, filters=None):
+        return self._call("mgmt_employees", filters or {})
+
+    def create_mgmt_employee(self, data):
+        return self._call("mgmt_create_employee", data)
+
+    def update_mgmt_employee(self, data):
+        return self._call("mgmt_update_employee", data)
+
+    def delete_mgmt_employee(self, employee_id):
+        return self._call("mgmt_delete_employee", {"employee_id": employee_id})
+
+    def get_mgmt_work_schedules(self, filters=None):
+        return self._call("mgmt_work_schedules", filters or {})
+
+    def create_mgmt_work_schedule(self, data):
+        return self._call("mgmt_create_work_schedule", data)
+
+    def update_mgmt_work_schedule(self, data):
+        return self._call("mgmt_update_work_schedule", data)
+
+    def delete_mgmt_work_schedule(self, schedule_id):
+        return self._call("mgmt_delete_work_schedule", {"schedule_id": schedule_id})
+
+    def get_mgmt_services(self, filters=None):
+        return self._call("mgmt_services", filters or {})
+
+    def create_mgmt_service(self, data):
+        return self._call("mgmt_create_service", data)
+
+    def update_mgmt_service(self, data):
+        return self._call("mgmt_update_service", data)
+
+    def toggle_mgmt_service_status(self, service_id, is_active=None):
+        payload = {"service_id": service_id}
+        if is_active is not None:
+            payload["is_active"] = is_active
+        return self._call("mgmt_toggle_service_status", payload)
+
+    def get_mgmt_operations_overview(self):
+        return self._call("mgmt_operations_overview")
+
+    def get_mgmt_tasks(self, filters=None):
+        return self._call("mgmt_tasks", filters or {})
+
+    def create_mgmt_task(self, data):
+        return self._call("mgmt_create_task", data)
+
+    def update_mgmt_task(self, data):
+        return self._call("mgmt_update_task", data)
+
+    def delete_mgmt_task(self, task_id):
+        return self._call("mgmt_delete_task", {"task_id": task_id})
+
+    def get_mgmt_supplies(self, filters=None):
+        return self._call("mgmt_supplies", filters or {})
+
+    def create_mgmt_supply(self, data):
+        return self._call("mgmt_create_supply", data)
+
+    def update_mgmt_supply(self, data):
+        return self._call("mgmt_update_supply", data)
+
+    def adjust_mgmt_supply_stock(self, supply_id, delta, note=""):
+        return self._call(
+            "mgmt_adjust_supply_stock",
+            {"supply_id": supply_id, "delta": delta, "note": note},
+        )
+
+    def get_mgmt_purchase_requests(self, filters=None):
+        return self._call("mgmt_purchase_requests", filters or {})
+
+    def create_mgmt_purchase_request(self, data):
+        return self._call("mgmt_create_purchase_request", data)
+
+    def review_mgmt_purchase_request(self, request_id, status, review_note=""):
+        return self._call(
+            "mgmt_review_purchase_request",
+            {
+                "request_id": request_id,
+                "status": status,
+                "review_note": review_note,
+            },
+        )
+
+    def get_mgmt_hr_report(self):
+        return self._call("mgmt_hr_report")
+
+    def get_mgmt_executive_report(self):
+        return self._call("mgmt_executive_report")
+
+    def get_mgmt_admin_records(self, filters=None):
+        return self._call("mgmt_admin_records", filters or {})
+
+    def create_mgmt_admin_record(self, data):
+        return self._call("mgmt_create_admin_record", data)
+
+    def update_mgmt_admin_record(self, data):
+        return self._call("mgmt_update_admin_record", data)
+
+    def delete_mgmt_admin_record(self, record_id):
+        return self._call("mgmt_delete_admin_record", {"record_id": record_id})
+
+    def get_mgmt_announcements(self, filters=None):
+        return self._call("mgmt_announcements", filters or {})
+
+    def create_mgmt_announcement(self, data):
+        return self._call("mgmt_create_announcement", data)
+
+    def update_mgmt_announcement(self, data):
+        return self._call("mgmt_update_announcement", data)
+
+    def delete_mgmt_announcement(self, announcement_id):
+        return self._call("mgmt_delete_announcement", {"announcement_id": announcement_id})

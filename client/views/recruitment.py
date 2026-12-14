@@ -36,9 +36,34 @@ PROFILE_FIELDS = {
 }
 
 
+class StatusFilter(QComboBox):
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            event.accept()
+            if self.rect().contains(event.position().toPoint()):
+                self.showPopup()
+            return
+        super().mouseReleaseEvent(event)
+
+
 class RecruitmentWindow(StaffWorkspace):
-    def __init__(self, model, user, *, reviewing=False):
+    def __init__(self, model, user):
         super().__init__("MOD-10 · Tuyển dụng", user)
+        page = RecruitmentPage(model)
+        self.add_workspace_page("recruitment", "Hồ sơ tuyển dụng", page)
+        page.load_data()
+
+
+class RecruitmentPage(QWidget):
+    def __init__(self, model, *, reviewing=False):
+        super().__init__()
         self.model = model
         self.reviewing = reviewing
         self.rows = []
@@ -46,9 +71,19 @@ class RecruitmentWindow(StaffWorkspace):
         self.history = [None]
         self.actions = []
 
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
+        self.setObjectName("staffContent")
+        self.setStyleSheet(StaffWorkspace.CONTENT_STYLE)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(*(24, 22, 24, 24) if reviewing else (0, 0, 0, 0))
+        if reviewing:
+            heading = QLabel("Duyệt hồ sơ ứng viên")
+            heading.setObjectName("staffTitle")
+            layout.addWidget(heading)
+        self.status = QLabel()
+        self.status.setObjectName("staffStatus")
+        self.status.setWordWrap(True)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(self.status)
         layout.setSpacing(12)
         self.metrics = QHBoxLayout()
         self.metrics.setSpacing(12)
@@ -66,7 +101,7 @@ class RecruitmentWindow(StaffWorkspace):
         self.search.setMaxLength(120)
         self.search.returnPressed.connect(self.reload)
         filters.addWidget(self.search, 1)
-        self.status_filter = QComboBox()
+        self.status_filter = StatusFilter()
         self.status_filter.addItem("Tất cả trạng thái", "")
         for value, label in STATUS.items():
             if not reviewing or value in ("SUBMITTED", "APPROVED", "REJECTED"):
@@ -79,9 +114,7 @@ class RecruitmentWindow(StaffWorkspace):
         panel_layout.addLayout(filters)
 
         toolbar = QHBoxLayout()
-        if reviewing:
-            self.row_action(toolbar, "Phê duyệt / Từ chối", self.review, {"SUBMITTED"})
-        else:
+        if not reviewing:
             self.button(toolbar, "Thêm ứng viên", self.edit).setProperty("primary", True)
             self.row_action(toolbar, "Sửa hồ sơ", self.edit, {"NEW", "SCHEDULED", "PASSED", "FAILED"})
             self.row_action(toolbar, "Xếp lịch", self.schedule, {"NEW", "SCHEDULED"})
@@ -110,7 +143,13 @@ class RecruitmentWindow(StaffWorkspace):
         self.previous = self.button(footer, "Trang trước", lambda: self.turn_page(False))
         self.next_page = self.button(footer, "Trang sau", lambda: self.turn_page(True))
         panel_layout.addLayout(footer)
-        self.add_workspace_page("recruitment", "Hồ sơ tuyển dụng", page)
+        if reviewing:
+            self.build_review_panel(panel_layout)
+        self.update_actions()
+        self.previous.setEnabled(False)
+        self.next_page.setEnabled(False)
+
+    def load_data(self):
         self.reload()
 
     @staticmethod
@@ -136,6 +175,75 @@ class RecruitmentWindow(StaffWorkspace):
         row = self.selected()
         for button, statuses in self.actions:
             button.setEnabled(bool(row and row["status"] in statuses))
+        if self.reviewing:
+            self.update_review_panel(row)
+
+    def build_review_panel(self, layout):
+        panel = QFrame()
+        panel.setObjectName("staffPanel")
+        body = QVBoxLayout(panel)
+        body.setContentsMargins(12, 10, 12, 10)
+        self.review_summary = QLabel()
+        self.review_summary.setStyleSheet("font-weight: bold;")
+        self.review_summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.review_summary.setWordWrap(True)
+        body.addWidget(self.review_summary)
+        self.review_context = QLabel()
+        self.review_context.setTextFormat(Qt.TextFormat.PlainText)
+        self.review_context.setWordWrap(True)
+        body.addWidget(self.review_context)
+
+        self.review_controls = QWidget()
+        controls = QHBoxLayout(self.review_controls)
+        controls.setContentsMargins(0, 0, 0, 0)
+        self.review_note = QLineEdit()
+        self.review_note.setMaxLength(500)
+        self.review_note.setPlaceholderText("Ghi chú (bắt buộc khi từ chối)")
+        self.review_note.setAccessibleName("Ghi chú duyệt hoặc lý do từ chối")
+        controls.addWidget(self.review_note, 1)
+        self.reject_button = self.button(controls, "Từ chối", lambda: self.decide("REJECTED"))
+        self.approve_button = self.button(controls, "Duyệt hồ sơ", lambda: self.decide("APPROVED"))
+        self.approve_button.setProperty("primary", True)
+        body.addWidget(self.review_controls)
+        self.review_candidate_id = None
+        layout.addWidget(panel)
+
+    def update_review_panel(self, row):
+        candidate_id = row["id"] if row else None
+        if candidate_id != self.review_candidate_id:
+            self.review_note.clear()
+            self.review_candidate_id = candidate_id
+        self.review_controls.setVisible(bool(row and row["status"] == "SUBMITTED"))
+        if row is None:
+            self.review_summary.setText("Chọn hồ sơ để xem và xử lý.")
+            self.review_context.clear()
+            self.review_context.hide()
+            return
+        self.review_summary.setText(
+            f"#{row['id']} · {row['full_name']} · {row['position']} · {STATUS[row['status']]}"
+        )
+        interview = row.get("interview_note")
+        decision = row.get("review_note")
+        context = [f"Nhận xét phỏng vấn: {interview}"] if interview else []
+        if decision:
+            context.append(f"Ghi chú quyết định: {decision}")
+        self.review_context.setText("\n".join(context))
+        self.review_context.setVisible(bool(context))
+
+    def decide(self, outcome):
+        row = self.selected()
+        if not row or row["status"] != "SUBMITTED":
+            return
+        note = self.review_note.text().strip()
+        if outcome == "REJECTED" and not note:
+            self.status.setText("Nhập lý do từ chối trước khi lưu quyết định.")
+            self.review_note.setFocus()
+            return
+        payload = {**self.row_data(row), "outcome": outcome, "note": note}
+        if self.request("review", payload) is not None:
+            message = "Đã duyệt hồ sơ" if outcome == "APPROVED" else "Đã từ chối hồ sơ"
+            self.reload()
+            self.status.setText(f"{message} #{row['id']} · {row['full_name']}.")
 
     def request(self, action, data):
         result = self.model.request(action, data)
@@ -161,7 +269,7 @@ class RecruitmentWindow(StaffWorkspace):
             self.rows = []
             self.table.setRowCount(0)
             self.count.clear()
-            self.render_metrics(self.metrics, [])
+            StaffWorkspace.render_metrics(self.metrics, [])
             self.previous.setEnabled(False)
             self.next_page.setEnabled(False)
             self.update_actions()
@@ -177,7 +285,7 @@ class RecruitmentWindow(StaffWorkspace):
             metrics = [("Tổng hồ sơ", sum(totals.values()), "Toàn bộ ứng viên"),
                        (STATUS["SCHEDULED"], totals.get("SCHEDULED", 0), "Hồ sơ có lịch phỏng vấn"),
                        (STATUS["SUBMITTED"], totals.get("SUBMITTED", 0), "Đang chờ quản lý xử lý")]
-        self.render_metrics(self.metrics, metrics)
+        StaffWorkspace.render_metrics(self.metrics, metrics)
         self.next_cursor = data["next_before_id"]
         self.table.setRowCount(len(self.rows))
         for i, row in enumerate(self.rows):
@@ -231,6 +339,7 @@ class RecruitmentWindow(StaffWorkspace):
                     timeline.setItem(i, j, QTableWidgetItem(str(value)))
             form.addRow("Lịch sử thao tác", timeline)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText("Đóng")
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
         dialog.resize(740, 530)
@@ -268,9 +377,6 @@ class RecruitmentWindow(StaffWorkspace):
     def result(self, row):
         self.outcome_dialog(row, "result", "Kết quả phỏng vấn", ("PASSED", "FAILED"))
 
-    def review(self, row):
-        self.outcome_dialog(row, "review", "Phê duyệt hồ sơ", ("APPROVED", "REJECTED"))
-
     def outcome_dialog(self, row, action, title, options):
         dialog, form = self.form(title)
         outcome = QComboBox()
@@ -307,6 +413,8 @@ class RecruitmentWindow(StaffWorkspace):
         feedback.setWordWrap(True)
         form.addRow(feedback)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Lưu")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Hủy")
         form.addRow(buttons)
 
         def save():

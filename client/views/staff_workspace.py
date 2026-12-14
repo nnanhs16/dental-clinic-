@@ -10,6 +10,34 @@ from client.views.components.stat_card import StatCard
 
 
 class StaffWorkspace(QMainWindow):
+    CONTENT_STYLE = """
+            QWidget#staffContent { background: #F4F6F9; }
+            QFrame#staffHeader, QFrame#staffPanel {
+                background: white; border: 1px solid #E2E8F0; border-radius: 10px;
+            }
+            QLabel { color: #334155; background: transparent; }
+            QLabel#staffContext { color: #64748B; font-size: 12px; }
+            QLabel#staffTitle { color: #172B4D; font-size: 25px; font-weight: bold; }
+            QLabel#staffStatus { color: #405577; }
+            QPushButton { background: white; color: #172B4D; border: 1px solid #D9DEE7;
+                          border-radius: 6px; padding: 7px 12px; }
+            QPushButton:hover { background: #E8F0FE; }
+            QPushButton[primary="true"] { background: #278F8B; color: white;
+                                         border-color: #278F8B; font-weight: bold; }
+            QPushButton[primary="true"]:hover { background: #187B76; }
+            QPushButton:disabled { color: #8296B2; }
+            QLineEdit, QComboBox { background: white; color: #334155;
+                                  border: 1px solid #D9DEE7; border-radius: 6px; padding: 6px; }
+            QLineEdit { placeholder-text-color: #64748B; }
+            QComboBox QAbstractItemView { background: white; color: #334155;
+                                          selection-background-color: #DDF3F0; selection-color: #155E59; }
+            QTableWidget { background: white; color: #334155; alternate-background-color: #F4F6F9;
+                           border: 1px solid #E2E8F0; gridline-color: #EDF1F5;
+                           selection-background-color: #DDF3F0; selection-color: #155E59; }
+            QHeaderView::section { background: #E8EFF6; color: #172B4D; border: 0;
+                                   padding: 8px; font-weight: bold; }
+    """
+
     logout_requested = Signal()
     page_changed = Signal(str)
 
@@ -53,33 +81,7 @@ class StaffWorkspace(QMainWindow):
 
         content = QWidget()
         content.setObjectName("staffContent")
-        content.setStyleSheet("""
-            QWidget#staffContent { background: #F4F6F9; }
-            QFrame#staffHeader, QFrame#staffPanel {
-                background: white; border: 1px solid #E2E8F0; border-radius: 10px;
-            }
-            QLabel { color: #334155; }
-            QLabel#staffContext { color: #64748B; font-size: 12px; }
-            QLabel#staffTitle { color: #172B4D; font-size: 25px; font-weight: bold; }
-            QLabel#staffStatus { color: #405577; }
-            QPushButton { background: white; color: #172B4D; border: 1px solid #D9DEE7;
-                          border-radius: 6px; padding: 7px 12px; }
-            QPushButton:hover { background: #E8F0FE; }
-            QPushButton[primary="true"] { background: #278F8B; color: white;
-                                         border-color: #278F8B; font-weight: bold; }
-            QPushButton[primary="true"]:hover { background: #187B76; }
-            QPushButton:disabled { color: #8296B2; }
-            QLineEdit, QComboBox { background: white; color: #334155;
-                                  border: 1px solid #D9DEE7; border-radius: 6px; padding: 6px; }
-            QLineEdit { placeholder-text-color: #64748B; }
-            QComboBox QAbstractItemView { background: white; color: #334155;
-                                          selection-background-color: #DDF3F0; selection-color: #155E59; }
-            QTableWidget { background: white; color: #334155; alternate-background-color: #F4F6F9;
-                           border: 1px solid #E2E8F0; gridline-color: #EDF1F5;
-                           selection-background-color: #DDF3F0; selection-color: #155E59; }
-            QHeaderView::section { background: #E8EFF6; color: #172B4D; border: 0;
-                                   padding: 8px; font-weight: bold; }
-        """)
+        content.setStyleSheet(self.CONTENT_STYLE)
         body = QVBoxLayout(content)
         body.setContentsMargins(24, 22, 24, 24)
         body.setSpacing(12)
@@ -108,8 +110,10 @@ class StaffWorkspace(QMainWindow):
     def render_metrics(layout, metrics):
         while layout.count():
             item = layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
         for title, value, description in metrics:
             card = StatCard(title, str(value), description)
             card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
