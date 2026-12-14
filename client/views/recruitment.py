@@ -189,7 +189,12 @@ class RecruitmentWindow(StaffWorkspace):
                     item.setBackground(QBrush(QColor(bg)))
                     item.setForeground(QBrush(QColor(fg)))
                 self.table.setItem(i, j, item)
-        self.count.setText(f"Trang {len(history)} · {len(self.rows)} hồ sơ")
+        if self.rows:
+            self.count.setText(f"Trang {len(history)} · {len(self.rows)} hồ sơ")
+        else:
+            self.count.setText("Chưa có hồ sơ chờ duyệt." if self.reviewing and
+                               self.status_filter.currentData() == "SUBMITTED" and not self.search.text().strip()
+                               else "Không có hồ sơ phù hợp.")
         self.previous.setEnabled(len(history) > 1)
         self.next_page.setEnabled(self.next_cursor is not None)
         self.update_actions()

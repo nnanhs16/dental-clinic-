@@ -1,5 +1,6 @@
 """Shared Dental Care workspace for personnel and system administration."""
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
@@ -14,6 +15,21 @@ class StaffWorkspace(QMainWindow):
 
     def __init__(self, title, user=None):
         super().__init__()
+        palette = self.palette()
+        for role, color in {
+            QPalette.ColorRole.Window: "#F4F6F9",
+            QPalette.ColorRole.WindowText: "#334155",
+            QPalette.ColorRole.Base: "#FFFFFF",
+            QPalette.ColorRole.AlternateBase: "#F4F6F9",
+            QPalette.ColorRole.Text: "#334155",
+            QPalette.ColorRole.PlaceholderText: "#64748B",
+            QPalette.ColorRole.Button: "#FFFFFF",
+            QPalette.ColorRole.ButtonText: "#172B4D",
+            QPalette.ColorRole.Highlight: "#DDF3F0",
+            QPalette.ColorRole.HighlightedText: "#155E59",
+        }.items():
+            palette.setColor(role, QColor(color))
+        self.setPalette(palette)
         self.setWindowTitle(f"Dental Care - {title}")
         self.resize(1250, 750)
         self.setMinimumSize(1000, 650)
@@ -42,6 +58,7 @@ class StaffWorkspace(QMainWindow):
             QFrame#staffHeader, QFrame#staffPanel {
                 background: white; border: 1px solid #E2E8F0; border-radius: 10px;
             }
+            QLabel { color: #334155; }
             QLabel#staffContext { color: #64748B; font-size: 12px; }
             QLabel#staffTitle { color: #172B4D; font-size: 25px; font-weight: bold; }
             QLabel#staffStatus { color: #405577; }
@@ -52,9 +69,12 @@ class StaffWorkspace(QMainWindow):
                                          border-color: #278F8B; font-weight: bold; }
             QPushButton[primary="true"]:hover { background: #187B76; }
             QPushButton:disabled { color: #8296B2; }
-            QLineEdit, QComboBox { background: white; border: 1px solid #D9DEE7;
-                                  border-radius: 6px; padding: 6px; }
-            QTableWidget { background: white; alternate-background-color: #F4F6F9;
+            QLineEdit, QComboBox { background: white; color: #334155;
+                                  border: 1px solid #D9DEE7; border-radius: 6px; padding: 6px; }
+            QLineEdit { placeholder-text-color: #64748B; }
+            QComboBox QAbstractItemView { background: white; color: #334155;
+                                          selection-background-color: #DDF3F0; selection-color: #155E59; }
+            QTableWidget { background: white; color: #334155; alternate-background-color: #F4F6F9;
                            border: 1px solid #E2E8F0; gridline-color: #EDF1F5;
                            selection-background-color: #DDF3F0; selection-color: #155E59; }
             QHeaderView::section { background: #E8EFF6; color: #172B4D; border: 0;
