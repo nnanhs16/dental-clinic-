@@ -1,6 +1,6 @@
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QDialog,
     QLabel, QPushButton, QLineEdit, QTextEdit, QComboBox,
     QSpinBox, QTableWidget, QTableWidgetItem,
     QHeaderView, QMessageBox, QFrame, QScrollArea
@@ -14,6 +14,7 @@ class SupplyReportsPage(QWidget):
         super().__init__()
 
         self.assistant_controller = assistant_controller
+        self.report_rows = []
 
         self.setup_ui()
         self.load_data()
@@ -184,6 +185,11 @@ class SupplyReportsPage(QWidget):
         history_header.addWidget(history_title)
         history_header.addStretch()
 
+        self.detail_button = QPushButton("Xem chi tiết báo cáo")
+        self.detail_button.setObjectName("detailButton")
+        self.detail_button.setMinimumHeight(38)
+        history_header.addWidget(self.detail_button)
+
         history_layout.addLayout(history_header)
 
         self.table = QTableWidget()
@@ -228,6 +234,8 @@ class SupplyReportsPage(QWidget):
         # ================= EVENTS =================
         self.submit_button.clicked.connect(self.submit_report)
         self.refresh_button.clicked.connect(self.load_data)
+        self.detail_button.clicked.connect(self.show_selected_detail)
+        self.table.cellDoubleClicked.connect(self.show_report_detail)
 
         self.report_type_combo.currentIndexChanged.connect(
             self.handle_report_type_changed
@@ -348,6 +356,17 @@ class SupplyReportsPage(QWidget):
                 border-bottom: 1px solid #E2E8F0;
             }
 
+            QPushButton#detailButton {
+                background-color: #17365D;
+                color: #FFFFFF;
+                border: 1px solid #17365D;
+                padding: 8px 18px;
+            }
+            QPushButton#detailButton:hover {
+                background-color: #258F8A;
+                border-color: #258F8A;
+            }
+
             QScrollArea {
                 border: none;
                 background-color: transparent;
@@ -449,6 +468,7 @@ class SupplyReportsPage(QWidget):
         if not isinstance(rows, list):
             rows = []
 
+        self.report_rows = rows
         self.table.setRowCount(len(rows))
 
         report_type_labels = {
@@ -499,3 +519,218 @@ class SupplyReportsPage(QWidget):
                     )
 
                 self.table.setItem(row_index, col, item)
+
+
+    def show_selected_detail(self):
+        row = self.table.currentRow()
+        if row < 0:
+            QMessageBox.information(
+                self, "Chi tiết báo cáo",
+                "Vui lòng chọn một báo cáo trong danh sách."
+            )
+            return
+        self.show_report_detail(row, 0)
+
+    def show_report_detail(self, row, column=0):
+        if row < 0 or row >= len(self.report_rows):
+            return
+
+        report = self.report_rows[row]
+        if not isinstance(report, dict):
+            return
+
+        report_type_labels = {
+            "LOW_STOCK": "Sắp hết vật tư",
+            "OUT_OF_STOCK": "Đã hết vật tư",
+            "RESTOCK": "Đề nghị bổ sung"
+        }
+        status_labels = {
+            "PENDING": "CHỜ XỬ LÝ",
+            "PROCESSING": "ĐANG XỬ LÝ",
+            "COMPLETED": "ĐÃ HOÀN THÀNH",
+            "REJECTED": "TỪ CHỐI"
+        }
+        status_colors = {
+            "PENDING": "#F59E0B",
+            "PROCESSING": "#3B82F6",
+            "COMPLETED": "#10B981",
+            "REJECTED": "#EF4444"
+        }
+
+        report_id = report.get("id", "—")
+        status = report.get("status", "")
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Chi tiết báo cáo vật tư #{report_id}")
+        dialog.setMinimumSize(780, 650)
+        dialog.resize(900, 720)
+        dialog.setStyleSheet("""
+            QDialog {
+                background-color: #F1F5F9;
+                font-family: "Segoe UI";
+                color: #172B4D;
+            }
+            QFrame#detailHero {
+                background-color: #17365D;
+                border: 2px solid #258F8A;
+                border-radius: 15px;
+            }
+            QLabel#heroTitle {
+                color: #FFFFFF;
+                background: transparent;
+                border: none;
+                font-size: 23px;
+                font-weight: 800;
+                padding: 2px;
+            }
+            QLabel#heroSub {
+                color: #D7E8F5;
+                background: transparent;
+                border: none;
+                font-size: 12px;
+                padding: 2px;
+            }
+            QLabel#statusPill {
+                color: #FFFFFF;
+                background-color: %s;
+                border-radius: 9px;
+                padding: 9px 14px;
+                font-size: 12px;
+                font-weight: 800;
+            }
+            QFrame#detailCard {
+                background-color: #FFFFFF;
+                border: 1px solid #CBD5E1;
+                border-left: 5px solid #258F8A;
+                border-radius: 11px;
+            }
+            QLabel#cardHeading {
+                color: #17365D;
+                background: transparent;
+                font-size: 14px;
+                font-weight: 800;
+                padding-bottom: 5px;
+            }
+            QLabel#fieldCaption {
+                color: #64748B;
+                background: transparent;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            QLabel#fieldValue {
+                color: #172B4D;
+                background: transparent;
+                font-size: 14px;
+                font-weight: 700;
+            }
+            QLabel#descriptionValue {
+                color: #243B53;
+                background-color: #EAF4F4;
+                border: 1px solid #B7DCD8;
+                border-radius: 8px;
+                padding: 13px;
+                font-size: 13px;
+            }
+            QPushButton#closeDetail {
+                background-color: #17365D;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 8px;
+                padding: 10px 26px;
+                font-weight: 700;
+            }
+            QPushButton#closeDetail:hover {
+                background-color: #258F8A;
+            }
+        """ % status_colors.get(status, "#64748B"))
+
+        outer = QVBoxLayout(dialog)
+        outer.setContentsMargins(22, 20, 22, 20)
+        outer.setSpacing(15)
+
+        hero = QFrame()
+        hero.setObjectName("detailHero")
+        hero_layout = QHBoxLayout(hero)
+        hero_layout.setContentsMargins(22, 18, 22, 18)
+        hero_text = QVBoxLayout()
+        hero_title = QLabel(f"BÁO CÁO VẬT TƯ  •  #{report_id}")
+        hero_title.setObjectName("heroTitle")
+        hero_sub = QLabel("CHI TIẾT TỒN KHO VÀ YÊU CẦU BỔ SUNG")
+        hero_sub.setObjectName("heroSub")
+        hero_text.addWidget(hero_title)
+        hero_text.addWidget(hero_sub)
+        hero_layout.addLayout(hero_text, 1)
+
+        status_label = QLabel(status_labels.get(status, status or "CHƯA RÕ"))
+        status_label.setObjectName("statusPill")
+        status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hero_layout.addWidget(status_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        outer.addWidget(hero)
+
+        def make_card(title):
+            card = QFrame()
+            card.setObjectName("detailCard")
+            layout = QVBoxLayout(card)
+            layout.setContentsMargins(17, 15, 17, 17)
+            layout.setSpacing(12)
+            heading = QLabel(title)
+            heading.setObjectName("cardHeading")
+            layout.addWidget(heading)
+            return card, layout
+
+        info_card, info_layout = make_card("THÔNG TIN VẬT TƯ")
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(28)
+        grid.setVerticalSpacing(16)
+
+        fields = [
+            ("Tên vật tư", report.get("supply_name") or "—"),
+            ("Loại báo cáo", report_type_labels.get(
+                report.get("report_type"), report.get("report_type") or "—"
+            )),
+            ("Số lượng hiện tại", f'{report.get("current_quantity", "—")} {report.get("unit") or ""}'.strip()),
+            ("Mức tồn kho tối thiểu", f'{report.get("minimum_quantity", "—")} {report.get("unit") or ""}'.strip()),
+            ("Số lượng đề nghị", f'{report.get("requested_quantity", "—")} {report.get("unit") or ""}'.strip()),
+            ("Đơn vị tính", report.get("unit") or "—"),
+            ("Ngày tạo", report.get("created_at") or "—"),
+            ("Cập nhật lần cuối", report.get("updated_at") or "—"),
+        ]
+        for i, (caption, value) in enumerate(fields):
+            cell = QVBoxLayout()
+            cap = QLabel(caption.upper())
+            cap.setObjectName("fieldCaption")
+            val = QLabel(str(value))
+            val.setObjectName("fieldValue")
+            val.setWordWrap(True)
+            cell.addWidget(cap)
+            cell.addWidget(val)
+            grid.addLayout(cell, i // 2, i % 2)
+        info_layout.addLayout(grid)
+        outer.addWidget(info_card)
+
+        desc_card, desc_layout = make_card("MÔ TẢ TÌNH TRẠNG")
+        desc = QLabel(str(report.get("description") or "Không có mô tả."))
+        desc.setObjectName("descriptionValue")
+        desc.setWordWrap(True)
+        desc.setMinimumHeight(65)
+        desc.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        desc_layout.addWidget(desc)
+        outer.addWidget(desc_card)
+
+        resolution_card, resolution_layout = make_card("PHẢN HỒI / KẾT QUẢ XỬ LÝ")
+        resolution = QLabel(str(report.get("resolution_note") or "Chưa có phản hồi từ bộ phận quản lý."))
+        resolution.setObjectName("descriptionValue")
+        resolution.setWordWrap(True)
+        resolution.setMinimumHeight(65)
+        resolution.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        resolution_layout.addWidget(resolution)
+        outer.addWidget(resolution_card)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        close_button = QPushButton("ĐÓNG")
+        close_button.setObjectName("closeDetail")
+        close_button.clicked.connect(dialog.accept)
+        footer.addWidget(close_button)
+        outer.addLayout(footer)
+
+        dialog.exec()

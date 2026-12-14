@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QPushButton, QLineEdit, QTextEdit, QComboBox,
     QSpinBox, QTableWidget, QTableWidgetItem,
     QHeaderView, QMessageBox, QFormLayout,
-    QAbstractItemView, QFrame, QScrollArea
+    QAbstractItemView, QFrame, QScrollArea, QDialog, QGridLayout
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -163,12 +163,23 @@ class EquipmentReportsPage(QWidget):
         self.table.setMinimumHeight(280)
 
         history_layout.addWidget(self.table)
+
+        detail_bar = QHBoxLayout()
+        detail_bar.addStretch()
+        self.detail_button = QPushButton("⌕  Xem chi tiết báo cáo")
+        self.detail_button.setObjectName("detailButton")
+        self.detail_button.setMinimumHeight(40)
+        detail_bar.addWidget(self.detail_button)
+        history_layout.addLayout(detail_bar)
+
         content_layout.addWidget(history_card)
         content_layout.addStretch()
 
         # EVENTS
         self.submit_button.clicked.connect(self.submit_report)
         self.refresh_button.clicked.connect(self.load_data)
+        self.detail_button.clicked.connect(self.show_report_detail)
+        self.table.cellDoubleClicked.connect(self.show_report_detail)
 
         # STYLE
         self.setStyleSheet("""
@@ -247,6 +258,18 @@ class EquipmentReportsPage(QWidget):
 
             QPushButton#secondaryButton:hover {
                 background-color: #F1F5F9;
+            }
+
+            QPushButton#detailButton {
+                background-color: #172B4D;
+                color: #FFFFFF;
+                border: 1px solid #172B4D;
+                padding: 10px 18px;
+            }
+
+            QPushButton#detailButton:hover {
+                background-color: #258F8A;
+                border-color: #258F8A;
             }
 
             QTableWidget {
@@ -424,10 +447,264 @@ class EquipmentReportsPage(QWidget):
                 item = QTableWidgetItem(str(value or ""))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
+                if col == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, row)
+
                 if col == 5:
                     item.setForeground(
                         QColor(status_colors.get(status, "#64748B"))
                     )
-                    item.setFont(item.font())
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
 
                 self.table.setItem(row_index, col, item)
+
+    def show_report_detail(self, row=None, column=None):
+        """Mở cửa sổ chi tiết báo cáo dụng cụ đã chọn."""
+        selected_row = self.table.currentRow() if row is None else row
+        if selected_row < 0:
+            QMessageBox.information(
+                self, "Chưa chọn báo cáo",
+                "Vui lòng chọn một báo cáo trong lịch sử."
+            )
+            return
+
+        first_item = self.table.item(selected_row, 0)
+        report = first_item.data(Qt.ItemDataRole.UserRole) if first_item else None
+        if not isinstance(report, dict):
+            return
+
+        report_type = report.get("report_type", "")
+        type_labels = {
+            "MISSING": "THIẾU DỤNG CỤ",
+            "DAMAGED": "DỤNG CỤ HƯ HỎNG",
+        }
+        status = report.get("status", "")
+        status_info = {
+            "PENDING": ("CHỜ XỬ LÝ", "#F59E0B", "#451A03", "#FEF3C7"),
+            "PROCESSING": ("ĐANG XỬ LÝ", "#3B82F6", "#FFFFFF", "#1D4ED8"),
+            "RESOLVED": ("ĐÃ XỬ LÝ", "#10B981", "#FFFFFF", "#047857"),
+            "REJECTED": ("TỪ CHỐI", "#EF4444", "#FFFFFF", "#B91C1C"),
+        }
+        status_text, status_bg, status_fg, status_border = status_info.get(
+            status, ("CHƯA CẬP NHẬT", "#64748B", "#FFFFFF", "#475569")
+        )
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Chi tiết báo cáo dụng cụ #{report.get('id', '')}")
+        dialog.setMinimumSize(780, 620)
+        dialog.resize(900, 680)
+        dialog.setModal(True)
+
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(20, 20, 20, 18)
+        root.setSpacing(14)
+
+        # Header nổi bật
+        header = QFrame()
+        header.setObjectName("detailHeader")
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(22, 18, 22, 18)
+
+        header_text = QVBoxLayout()
+        title = QLabel(f"BÁO CÁO DỤNG CỤ  #{report.get('id', '')}")
+        title.setObjectName("detailTitle")
+        subtitle = QLabel(
+            "Thông tin sự cố, số lượng và tình trạng xử lý của dụng cụ"
+        )
+        subtitle.setObjectName("detailSubtitle")
+        header_text.addWidget(title)
+        header_text.addWidget(subtitle)
+        header_layout.addLayout(header_text, 1)
+
+        status_badge = QLabel(status_text)
+        status_badge.setObjectName("statusBadge")
+        status_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        status_badge.setStyleSheet(
+            f"background-color: {status_bg}; color: {status_fg}; "
+            f"border: 1px solid {status_border};"
+        )
+        header_layout.addWidget(status_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        root.addWidget(header)
+
+        # Thông tin tổng quan
+        overview = QFrame()
+        overview.setObjectName("detailCard")
+        grid = QGridLayout(overview)
+        grid.setContentsMargins(18, 16, 18, 18)
+        grid.setHorizontalSpacing(18)
+        grid.setVerticalSpacing(14)
+
+        def add_info(row_index, col_index, label_text, value_text, accent=False):
+            cell = QFrame()
+            cell.setObjectName("infoCell")
+            cell_layout = QVBoxLayout(cell)
+            cell_layout.setContentsMargins(12, 10, 12, 10)
+            cell_layout.setSpacing(5)
+            label = QLabel(label_text.upper())
+            label.setObjectName("infoLabel")
+            value = QLabel(str(value_text if value_text not in (None, "") else "Chưa có thông tin"))
+            value.setObjectName("infoValueAccent" if accent else "infoValue")
+            value.setWordWrap(True)
+            cell_layout.addWidget(label)
+            cell_layout.addWidget(value)
+            grid.addWidget(cell, row_index, col_index)
+
+        section_title = QLabel("THÔNG TIN TỔNG QUAN")
+        section_title.setObjectName("detailSectionTitle")
+        root.addWidget(section_title)
+        add_info(0, 0, "Mã báo cáo", f"BC-{report.get('id', '')}", True)
+        add_info(0, 1, "Mã lịch hẹn", report.get("appointment_id") or "Không liên kết")
+        add_info(0, 2, "Loại báo cáo", type_labels.get(report_type, report_type))
+        add_info(1, 0, "Tên dụng cụ", report.get("equipment_name", ""), True)
+        add_info(1, 1, "Số lượng", report.get("quantity", ""))
+        add_info(1, 2, "Ngày tạo", report.get("created_at", ""))
+        root.addWidget(overview)
+
+        # Mô tả tình trạng
+        desc_card = QFrame()
+        desc_card.setObjectName("detailCard")
+        desc_layout = QVBoxLayout(desc_card)
+        desc_layout.setContentsMargins(18, 15, 18, 16)
+        desc_layout.setSpacing(8)
+        desc_heading = QLabel("MÔ TẢ TÌNH TRẠNG")
+        desc_heading.setObjectName("detailSectionTitle")
+        desc_text = QLabel(str(report.get("description") or "Không có mô tả."))
+        desc_text.setObjectName("detailBody")
+        desc_text.setWordWrap(True)
+        desc_text.setMinimumHeight(58)
+        desc_layout.addWidget(desc_heading)
+        desc_layout.addWidget(desc_text)
+        root.addWidget(desc_card)
+
+        # Kết quả xử lý
+        resolution_card = QFrame()
+        resolution_card.setObjectName("resolutionCard")
+        resolution_layout = QVBoxLayout(resolution_card)
+        resolution_layout.setContentsMargins(18, 15, 18, 16)
+        resolution_layout.setSpacing(8)
+        resolution_heading = QLabel("PHẢN HỒI / KẾT QUẢ XỬ LÝ")
+        resolution_heading.setObjectName("detailSectionTitle")
+        resolution_text = QLabel(
+            str(report.get("resolution_note") or "Chưa có phản hồi xử lý.")
+        )
+        resolution_text.setObjectName("detailBody")
+        resolution_text.setWordWrap(True)
+        resolution_text.setMinimumHeight(48)
+        resolution_layout.addWidget(resolution_heading)
+        resolution_layout.addWidget(resolution_text)
+        root.addWidget(resolution_card)
+
+        updated = QLabel(
+            f"Cập nhật lần cuối: {report.get('updated_at') or 'Chưa có dữ liệu'}"
+        )
+        updated.setObjectName("detailFooter")
+        root.addWidget(updated)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        close_button = QPushButton("ĐÓNG")
+        close_button.setObjectName("detailCloseButton")
+        close_button.setMinimumSize(120, 42)
+        close_button.clicked.connect(dialog.accept)
+        buttons.addWidget(close_button)
+        root.addLayout(buttons)
+
+        dialog.setStyleSheet("""
+            QDialog {
+                background: #E8EEF6;
+                font-family: "Segoe UI";
+            }
+            QFrame#detailHeader {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #102544, stop:0.58 #173D61, stop:1 #087F83);
+                border: 1px solid #0B6570;
+                border-radius: 15px;
+            }
+            QLabel#detailTitle {
+                color: #FFFFFF;
+                background: transparent;
+                font-size: 21px;
+                font-weight: 800;
+                border: none;
+            }
+            QLabel#detailSubtitle {
+                color: #D5F3F1;
+                background: transparent;
+                font-size: 12px;
+                border: none;
+            }
+            QLabel#statusBadge {
+                border-radius: 9px;
+                padding: 9px 13px;
+                font-size: 11px;
+                font-weight: 800;
+            }
+            QFrame#detailCard, QFrame#resolutionCard {
+                background: #FFFFFF;
+                border: 1px solid #CFDCEB;
+                border-radius: 13px;
+            }
+            QFrame#resolutionCard {
+                background: #E9F7F5;
+                border: 1px solid #8DD5CC;
+            }
+            QFrame#infoCell {
+                background: #F1F6FC;
+                border: 1px solid #D7E3F0;
+                border-left: 4px solid #159A91;
+                border-radius: 8px;
+            }
+            QLabel#detailSectionTitle {
+                color: #12345A;
+                background: transparent;
+                font-size: 12px;
+                font-weight: 900;
+                letter-spacing: 0.5px;
+                border: none;
+            }
+            QLabel#infoLabel {
+                color: #61758E;
+                background: transparent;
+                font-size: 10px;
+                font-weight: 800;
+                border: none;
+            }
+            QLabel#infoValue, QLabel#infoValueAccent {
+                color: #203A59;
+                background: transparent;
+                font-size: 13px;
+                font-weight: 700;
+                border: none;
+            }
+            QLabel#infoValueAccent {
+                color: #087F83;
+                font-size: 14px;
+            }
+            QLabel#detailBody {
+                color: #263B53;
+                background: transparent;
+                font-size: 13px;
+                padding: 5px 2px;
+                border: none;
+            }
+            QLabel#detailFooter {
+                color: #64748B;
+                background: transparent;
+                font-size: 11px;
+                font-style: italic;
+            }
+            QPushButton#detailCloseButton {
+                color: #FFFFFF;
+                background: #12345A;
+                border: none;
+                border-radius: 8px;
+                font-weight: 800;
+            }
+            QPushButton#detailCloseButton:hover {
+                background: #087F83;
+            }
+        """)
+
+        dialog.exec()

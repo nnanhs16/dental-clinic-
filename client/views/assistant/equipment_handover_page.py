@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QPushButton, QLineEdit, QTextEdit, QComboBox,
     QSpinBox, QTableWidget, QTableWidgetItem,
     QHeaderView, QMessageBox, QGroupBox, QFormLayout,
-    QAbstractItemView, QFrame, QScrollArea
+    QAbstractItemView, QFrame, QScrollArea, QDialog, QGridLayout
 )
 from PySide6.QtCore import Qt
 
@@ -248,16 +248,22 @@ class EquipmentHandoverPage(QWidget):
 
         history_layout.addWidget(self.history_table)
 
+        history_actions = QHBoxLayout()
+        history_actions.addStretch()
+
+        self.detail_button = QPushButton("⌕  Xem chi tiết")
+        self.detail_button.setObjectName("secondaryButton")
+        self.detail_button.setMinimumHeight(40)
+
         self.confirm_button = QPushButton(
             "✓  Xác nhận phiếu đang chọn"
         )
         self.confirm_button.setObjectName("confirmButton")
         self.confirm_button.setMinimumHeight(40)
 
-        history_layout.addWidget(
-            self.confirm_button,
-            alignment=Qt.AlignmentFlag.AlignRight
-        )
+        history_actions.addWidget(self.detail_button)
+        history_actions.addWidget(self.confirm_button)
+        history_layout.addLayout(history_actions)
 
         content_layout.addWidget(history_card)
         content_layout.addStretch()
@@ -267,6 +273,10 @@ class EquipmentHandoverPage(QWidget):
         self.save_button.clicked.connect(self.save_handover)
         self.refresh_button.clicked.connect(self.load_data)
         self.confirm_button.clicked.connect(self.confirm_handover)
+        self.detail_button.clicked.connect(self.show_selected_handover_detail)
+        self.history_table.cellDoubleClicked.connect(
+            self.show_handover_detail
+        )
 
         # STYLE
         self.setStyleSheet("""
@@ -620,6 +630,299 @@ class EquipmentHandoverPage(QWidget):
                     )
 
                 self.history_table.setItem(row_index, col, cell)
+
+    def show_selected_handover_detail(self):
+        row = self.history_table.currentRow()
+        if row < 0:
+            QMessageBox.warning(
+                self, "Chưa chọn phiếu",
+                "Vui lòng chọn một phiếu bàn giao để xem chi tiết."
+            )
+            return
+        self.show_handover_detail(row, 0)
+
+    def show_handover_detail(self, row, column=0):
+        """Mở cửa sổ chi tiết phiếu và các dụng cụ trong lần bàn giao."""
+        if row < 0 or row >= len(self.handover_rows):
+            return
+
+        handover = self.handover_rows[row]
+        if not isinstance(handover, dict):
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Chi tiết phiếu bàn giao #{handover.get('id', '')}")
+        dialog.setMinimumSize(900, 700)
+        dialog.resize(1040, 780)
+        dialog.setSizeGripEnabled(True)
+        dialog.setStyleSheet("""
+            QDialog {
+                background: #EAF1F7;
+                font-family: "Segoe UI";
+                color: #18324B;
+            }
+            QFrame#detailHeader {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #102C4A, stop:0.55 #146C75, stop:1 #159A91);
+                border: 1px solid #0F6570;
+                border-radius: 16px;
+            }
+            QLabel#detailTitle {
+                background: transparent;
+                color: #FFFFFF;
+                font-size: 25px;
+                font-weight: 800;
+                padding: 0px;
+                border: none;
+            }
+            QLabel#detailSubtitle {
+                background: transparent;
+                color: #E7FFFB;
+                font-size: 12px;
+                padding: 0px;
+                border: none;
+            }
+            QFrame#detailHeader QLabel {
+                background: transparent;
+                border: none;
+            }
+            QLabel#statusBadge {
+                background: #D1FAE5;
+                color: #065F46;
+                border: 1px solid #6EE7B7;
+                border-radius: 10px;
+                padding: 7px 13px;
+                font-size: 12px;
+                font-weight: 800;
+            }
+            QFrame#infoCard, QFrame#noteCard {
+                background: white;
+                border: 1px solid #D5E2EC;
+                border-left: 5px solid #159A91;
+                border-radius: 12px;
+            }
+            QLabel#fieldCaption {
+                color: #71859A;
+                font-size: 10px;
+                font-weight: 800;
+                letter-spacing: 1px;
+            }
+            QLabel#fieldValue {
+                color: #16324F;
+                font-size: 14px;
+                font-weight: 750;
+            }
+            QLabel#sectionHeading {
+                color: #123B59;
+                font-size: 17px;
+                font-weight: 800;
+                padding: 4px 0;
+            }
+            QLabel#noteText {
+                color: #344D63;
+                font-size: 13px;
+                padding-top: 3px;
+            }
+            QTableWidget {
+                background: white;
+                alternate-background-color: #F0F8F8;
+                border: 1px solid #D4E3E9;
+                border-radius: 11px;
+                gridline-color: #E5EEF2;
+                selection-background-color: #C8F0E9;
+                selection-color: #123B59;
+                font-size: 12px;
+            }
+            QHeaderView::section {
+                background: #164E63;
+                color: white;
+                padding: 13px 9px;
+                border: none;
+                font-weight: 800;
+            }
+            QTableWidget::item { padding: 9px; }
+            QPushButton#closeDetail {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #147D78, stop:1 #159A91);
+                color: white;
+                border: none;
+                border-radius: 9px;
+                padding: 12px 30px;
+                font-size: 13px;
+                font-weight: 800;
+            }
+            QPushButton#closeDetail:hover { background: #0F6865; }
+        """)
+
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(20, 20, 20, 18)
+        root.setSpacing(14)
+
+        # Header
+        header = QFrame()
+        header.setObjectName("detailHeader")
+        header.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(20, 17, 20, 17)
+        header_layout.setSpacing(5)
+
+        title = QLabel(f"Phiếu bàn giao #{handover.get('id', '—')}")
+        title.setObjectName("detailTitle")
+        title.setAutoFillBackground(False)
+        title.setStyleSheet(
+            "background: transparent; color: #FFFFFF; border: none;"
+            "font-size: 25px; font-weight: 800; padding: 0px;"
+        )
+        subtitle = QLabel(
+            "Thông tin người nhận, thời điểm bàn giao và tình trạng dụng cụ"
+        )
+        subtitle.setObjectName("detailSubtitle")
+        subtitle.setAutoFillBackground(False)
+        subtitle.setStyleSheet(
+            "background: transparent; color: #E7FFFB; border: none;"
+            "font-size: 12px; padding: 0px;"
+        )
+        header_row = QHBoxLayout()
+        title_block = QVBoxLayout()
+        title_block.addWidget(title)
+        title_block.addWidget(subtitle)
+        header_row.addLayout(title_block, 1)
+        header_layout.addLayout(header_row)
+        root.addWidget(header)
+
+        status = str(handover.get("status") or "").upper()
+        status_labels = {
+            "DRAFT": "Bản nháp",
+            "COMPLETED": "Đã xác nhận",
+            "CANCELLED": "Đã hủy",
+        }
+        status_colors = {
+            "DRAFT": "#B7791F",
+            "COMPLETED": "#16845B",
+            "CANCELLED": "#C24141",
+        }
+        status_badge = QLabel(status_labels.get(status, status or "Không xác định").upper())
+        status_badge.setObjectName("statusBadge")
+        if status == "DRAFT":
+            status_badge.setStyleSheet("background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;")
+        elif status == "CANCELLED":
+            status_badge.setStyleSheet("background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;")
+        header_row.addWidget(status_badge, 0, Qt.AlignmentFlag.AlignTop)
+
+        # Information grid
+        info_card = QFrame()
+        info_card.setObjectName("infoCard")
+        grid = QGridLayout(info_card)
+        grid.setContentsMargins(18, 16, 18, 16)
+        grid.setHorizontalSpacing(24)
+        grid.setVerticalSpacing(16)
+
+        def add_info(caption, value, r, c, color=None):
+            cell = QVBoxLayout()
+            cell.setSpacing(4)
+            cap = QLabel(caption)
+            cap.setObjectName("fieldCaption")
+            val = QLabel(str(value if value not in (None, "") else "—"))
+            val.setObjectName("fieldValue")
+            if color:
+                val.setStyleSheet(f"color: {color};")
+            val.setWordWrap(True)
+            cell.addWidget(cap)
+            cell.addWidget(val)
+            grid.addLayout(cell, r, c)
+
+        add_info("MÃ PHIẾU", f"BG-{handover.get('id', '—')}", 0, 0)
+        add_info("MÃ LỊCH HẸN", handover.get("appointment_id") or "Không liên kết", 0, 1)
+        add_info("NGƯỜI NHẬN BÀN GIAO", handover.get("receiver_name"), 1, 0)
+        add_info("NGÀY BÀN GIAO", handover.get("handover_date"), 1, 1)
+        add_info(
+            "TRẠNG THÁI",
+            status_labels.get(status, status or "Không xác định"),
+            2, 0, status_colors.get(status, "#64748B")
+        )
+        add_info("THỜI GIAN XÁC NHẬN", handover.get("confirmed_at") or "Chưa xác nhận", 2, 1)
+        root.addWidget(info_card)
+
+        # Equipment items
+        items = handover.get("items") or []
+        section_title = QLabel(f"Danh sách dụng cụ ({len(items)} mục)")
+        section_title.setObjectName("sectionHeading")
+        root.addWidget(section_title)
+
+        items_table = QTableWidget(0, 4)
+        items_table.setHorizontalHeaderLabels([
+            "Tên dụng cụ", "Số lượng", "Tình trạng", "Ghi chú"
+        ])
+        items_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+        items_table.verticalHeader().setVisible(False)
+        items_table.verticalHeader().setDefaultSectionSize(48)
+        items_table.setAlternatingRowColors(True)
+        items_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        items_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        items_table.setMinimumHeight(190)
+
+        condition_labels = {
+            "GOOD": "Tốt",
+            "NEEDS_CLEANING": "Cần vệ sinh",
+            "DAMAGED": "Hư hỏng",
+            "MISSING": "Thất lạc",
+        }
+        condition_colors = {
+            "GOOD": "#16845B",
+            "NEEDS_CLEANING": "#B7791F",
+            "DAMAGED": "#C24141",
+            "MISSING": "#7C3AED",
+        }
+
+        items_table.setRowCount(len(items))
+        for item_row, item in enumerate(items):
+            item = item if isinstance(item, dict) else {}
+            condition = str(item.get("condition_status") or "").upper()
+            values = [
+                item.get("equipment_name") or "—",
+                item.get("quantity") or 0,
+                condition_labels.get(condition, condition or "—"),
+                item.get("note") or "—",
+            ]
+            for col, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                if col in (1, 2):
+                    cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if col == 2:
+                    from PySide6.QtGui import QColor
+                    cell.setForeground(QColor(condition_colors.get(condition, "#64748B")))
+                items_table.setItem(item_row, col, cell)
+
+        root.addWidget(items_table, 1)
+
+        note_card = QFrame()
+        note_card.setObjectName("noteCard")
+        note_layout = QVBoxLayout(note_card)
+        note_layout.setContentsMargins(16, 12, 16, 12)
+        note_layout.setSpacing(5)
+        note_caption = QLabel("GHI CHÚ CHUNG")
+        note_caption.setObjectName("fieldCaption")
+        note_text = QLabel(
+            str(handover.get("handover_note") or "Không có ghi chú cho phiếu bàn giao.")
+        )
+        note_text.setObjectName("noteText")
+        note_text.setWordWrap(True)
+        note_layout.addWidget(note_caption)
+        note_layout.addWidget(note_text)
+        root.addWidget(note_card)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        close_button = QPushButton("Đóng")
+        close_button.setObjectName("closeDetail")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.clicked.connect(dialog.accept)
+        footer.addWidget(close_button)
+        root.addLayout(footer)
+
+        dialog.exec()
 
     def confirm_handover(self):
         selected_row = self.history_table.currentRow()
