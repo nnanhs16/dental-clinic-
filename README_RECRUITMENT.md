@@ -34,3 +34,10 @@ lý mà vẫn dùng cùng phiên. Nhân sự tuyển dụng chỉ dùng Client M
 Tài khoản đặc quyền được quản lý ở MOD-11. Chủ phòng khám có thể sửa hồ sơ
 và vai trò của nhân viên thông thường ở mục Nhân sự. Việc tạo hoặc khóa
 tài khoản không nằm trong quyền của Chủ phòng khám.
+
+Trong mục **Duyệt hồ sơ ứng viên**, Chủ phòng khám có thể mở **Quyền duyệt
+hồ sơ** để cấp hoặc thu hồi quyền tuyển dụng của từng tài khoản quản lý đang
+hoạt động. Quản lý hiện có mặc định giữ quyền duyệt đến khi Chủ phòng khám
+thay đổi. Quyền này chỉ áp dụng cho hồ sơ đã chuyển duyệt. Các tài khoản đặc
+quyền, mật khẩu và nhóm chức năng MOD-11 tiếp tục do Quản trị hệ thống quản lý.
+Chạy lại migration MOD-10 khi nâng cấp để tạo bảng lưu quyền.

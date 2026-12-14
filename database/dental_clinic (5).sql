@@ -1493,6 +1493,17 @@ CREATE TABLE IF NOT EXISTS recruitment_candidate_events (
         REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS recruitment_review_permissions (
+    user_id BIGINT PRIMARY KEY,
+    can_review BOOLEAN NOT NULL,
+    changed_by BIGINT NOT NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_recruitment_permission_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_recruitment_permission_actor FOREIGN KEY (changed_by)
+        REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

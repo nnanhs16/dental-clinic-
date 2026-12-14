@@ -144,7 +144,9 @@ class ManagementMainWindow(QMainWindow):
         return specs
 
     def _recruitment_page(self, _controller):
-        return RecruitmentPage(self.recruitment_model, reviewing=True)
+        return RecruitmentPage(
+            self.recruitment_model, reviewing=True, can_manage_reviewers=self.role == "CLINIC_OWNER",
+        )
 
     @staticmethod
     def _create_nav_button(text):

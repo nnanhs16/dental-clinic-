@@ -113,12 +113,55 @@ def transition(cursor, action, candidate, data, user_id):
     raise ValueError("Trạng thái hiện tại không cho phép thực hiện thao tác này.")
 
 
+def can_review(cursor, role, user_id):
+    if role == "CLINIC_OWNER":
+        return True
+    if role != "CLINIC_MANAGER":
+        return False
+    cursor.execute("SELECT can_review FROM recruitment_review_permissions WHERE user_id=%s", (user_id,))
+    grant = cursor.fetchone()
+    return grant is None or bool(grant["can_review"])
+
+
+def manage_review_permissions(cursor, action, data, actor_id):
+    if action == "review_permissions":
+        cursor.execute(
+            "SELECT u.id,u.username,COALESCE(p.can_review,1) AS can_review FROM users u "
+            "LEFT JOIN recruitment_review_permissions p ON p.user_id=u.id "
+            "WHERE u.role='CLINIC_MANAGER' AND u.is_active=1 ORDER BY u.username"
+        )
+        return cursor.fetchall()
+    target = integer(data, "id")
+    allowed = data.get("can_review")
+    if type(allowed) is not bool:
+        raise ValueError("Trạng thái cấp quyền không hợp lệ.")
+    cursor.execute(
+        "SELECT id FROM users WHERE id=%s AND role='CLINIC_MANAGER' AND is_active=1 FOR UPDATE",
+        (target,),
+    )
+    if not cursor.fetchone():
+        raise ValueError("Chỉ có thể cấp quyền duyệt cho tài khoản quản lý đang hoạt động.")
+    cursor.execute(
+        "INSERT INTO recruitment_review_permissions(user_id,can_review,changed_by) VALUES(%s,%s,%s) "
+        "ON DUPLICATE KEY UPDATE can_review=VALUES(can_review),changed_by=VALUES(changed_by),changed_at=NOW(6)",
+        (target, allowed, actor_id),
+    )
+    return {"id": target}
+
+
 def dispatch(cursor, action, data, user_id):
-    cursor.execute("SELECT role,is_active FROM users WHERE id=%s", (user_id,))
+    sql = "SELECT role,is_active FROM users WHERE id=%s"
+    if action == "review":
+        sql += " FOR UPDATE"
+    cursor.execute(sql, (user_id,))
     account = cursor.fetchone()
     role = account["role"] if account and account["is_active"] else None
+    if action == "review_access":
+        return {"can_review": can_review(cursor, role, user_id)}
+    if action in ("review_permissions", "set_review_permission") and role == "CLINIC_OWNER":
+        return manage_review_permissions(cursor, action, data, user_id)
     if not ((role == HR_ROLE and action in HR_ACTIONS)
-            or (role in REVIEW_ROLES and action in REVIEW_ACTIONS)):
+            or (action in REVIEW_ACTIONS and can_review(cursor, role, user_id))):
         raise PermissionError("Tài khoản không có quyền thực hiện thao tác tuyển dụng này.")
 
     if action in ("list", "review_queue"):

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from PySide6.QtCore import QDateTime, Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
+    QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
     QFormLayout, QFrame, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -62,7 +62,7 @@ class RecruitmentWindow(StaffWorkspace):
 
 
 class RecruitmentPage(QWidget):
-    def __init__(self, model, *, reviewing=False):
+    def __init__(self, model, *, reviewing=False, can_manage_reviewers=False):
         super().__init__()
         self.model = model
         self.reviewing = reviewing
@@ -122,6 +122,8 @@ class RecruitmentPage(QWidget):
             self.row_action(toolbar, "Chuyển phê duyệt", self.submit, {"PASSED"})
         self.row_action(toolbar, "Xem chi tiết", self.detail, set(STATUS))
         toolbar.addStretch()
+        if can_manage_reviewers:
+            self.button(toolbar, "Quyền duyệt hồ sơ", self.review_permissions)
         panel_layout.addLayout(toolbar)
 
         self.table = QTableWidget(0, len(COLUMNS))
@@ -177,6 +179,49 @@ class RecruitmentPage(QWidget):
             button.setEnabled(bool(row and row["status"] in statuses))
         if self.reviewing:
             self.update_review_panel(row)
+
+    def review_permissions(self):
+        rows = self.request("review_permissions", {})
+        if rows is None:
+            return
+        if not rows:
+            self.status.setText("Chưa có tài khoản quản lý đang hoạt động.")
+            return
+        dialog, form = self.form("Quyền duyệt hồ sơ")
+        manager = QComboBox()
+        for row in rows:
+            manager.addItem(row["username"], row["id"])
+        allowed = QCheckBox("Cho xem và duyệt hồ sơ đã chuyển")
+        feedback = QLabel()
+        feedback.setWordWrap(True)
+        feedback.setTextFormat(Qt.TextFormat.PlainText)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Lưu quyền")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Hủy")
+        form.addRow("Tài khoản quản lý", manager)
+        form.addRow("Quyền tuyển dụng", allowed)
+        form.addRow(feedback)
+        form.addRow(buttons)
+
+        def load_selection(index):
+            allowed.setChecked(bool(rows[index]["can_review"]))
+            feedback.clear()
+
+        def save():
+            result = self.request("set_review_permission", {
+                "id": manager.currentData(), "can_review": allowed.isChecked(),
+            })
+            if result is None:
+                feedback.setText(self.status.text())
+                return
+            self.status.setText(f"Đã cập nhật quyền duyệt cho {manager.currentText()}.")
+            dialog.accept()
+
+        manager.currentIndexChanged.connect(load_selection)
+        load_selection(0)
+        buttons.accepted.connect(save)
+        buttons.rejected.connect(dialog.reject)
+        dialog.exec()
 
     def build_review_panel(self, layout):
         panel = QFrame()
