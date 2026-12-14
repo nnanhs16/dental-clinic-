@@ -4,8 +4,14 @@ MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu t�
 
 ## Cài đặt
 
-1. Nếu cài mới, nhập `database/dental_clinic (1).sql`. Với cơ sở dữ liệu hiện có, giữ dữ liệu và chỉ áp dụng các migration còn thiếu.
-2. Áp dụng `database/mod07_mod09_management.sql`, `database/mod11_admin.sql` và `database/mod10_recruitment.sql`. Migration quản lý tạo bảng điều hành còn thiếu và không nhập dữ liệu mẫu.
+1. Nếu cài mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%285%29.sql)
+   vào một cơ sở dữ liệu trống. File đã có bảng Quản lý, Tuyển dụng và Quản trị hệ thống.
+2. Nếu đã có dữ liệu, chạy các migration cần thiết vào cơ sở dữ liệu hiện có:
+   `database/mod07_mod09_management.sql` cho cửa sổ Quản lý,
+   `database/mod10_recruitment.sql` cho hồ sơ và lịch sử tuyển dụng,
+   `database/mod11_admin.sql` cho cấu hình, quyền và nhật ký quản trị.
+   Các migration tạo bảng còn thiếu. Để có hồ sơ hiển thị trong hàng chờ, nhân sự
+   tạo ứng viên, ghi kết quả đạt và chuyển hồ sơ cho quản lý.
 3. Thiết lập tài khoản quản trị gốc theo [README_ADMIN.md](README_ADMIN.md). Từ **Tài khoản và vai trò**, tạo tài khoản **HR_STAFF** và **CLINIC_MANAGER** hoặc **CLINIC_OWNER**.
 4. Chạy `python -m server.socket_server` và `python -m client.patient_main`. Vai trò trong tài khoản xác định màn hình sau khi đăng nhập.
 
