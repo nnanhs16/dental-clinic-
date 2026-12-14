@@ -197,7 +197,7 @@ class SocketRequestHandler:
         staff_action = action.startswith(("admin_", "recruitment_"))
         staff_reads = (
             "admin_audit", "recruitment_list", "recruitment_review_queue", "recruitment_history",
-            "recruitment_review_access", "recruitment_review_permissions",
+            "recruitment_review_access", "recruitment_review_permissions", "recruitment_options",
         )
         if action not in public_actions and not user_id:
             if staff_action:
@@ -220,6 +220,8 @@ class SocketRequestHandler:
                         if action == "login":
                             duration = admin_handler.policy(cursor, "session_minutes")
                             logged_user = result["data"]["id"]
+                        connection.commit()
+                    elif action == "login":
                         connection.commit()
                     else:
                         connection.rollback()
@@ -335,6 +337,7 @@ class SocketRequestHandler:
                 "UPDATE users SET password=%s,updated_at=NOW(6) WHERE id=%s",
                 (_hash_password(password), user["id"]),
             )
+            cursor.execute("DELETE FROM admin_login_guard WHERE user_id=%s", (user["id"],))
             return _ok({"id": user["id"]}, "Đặt lại mật khẩu thành công. Hãy đăng nhập lại.")
         if action == "doctors":
             # Lay thong tin bac si, chuyen mon va cac dich vu duoc phan cong.
@@ -1447,10 +1450,40 @@ class SocketRequestHandler:
         username, password = str(data.get("username", "")).strip(), str(data.get("password", ""))
         if not username or not password or len(username) > 150 or len(password) > 128:
             return _fail("Vui lòng nhập tên đăng nhập và mật khẩu.")
-        cursor.execute("SELECT * FROM users WHERE username=%s AND is_active=1", (username,))
+        cursor.execute("SELECT * FROM users WHERE username=%s AND is_active=1 FOR UPDATE", (username,))
         user = cursor.fetchone()
-        if not user or not _check_password(password, user.get("password", "")):
-            return _fail("Tên đăng nhập hoặc mật khẩu không đúng.")
+        invalid = "Thông tin đăng nhập không hợp lệ. Nếu đã thử nhiều lần, vui lòng thử lại sau."
+        if not user:
+            return _fail(invalid)
+        account_id = user["id"]
+        cursor.execute("SELECT failures,window_started_at,locked_until,NOW(6) AS clock "
+                       "FROM admin_login_guard WHERE user_id=%s", (account_id,))
+        guard = cursor.fetchone()
+        if guard and guard["locked_until"] and guard["locked_until"] > guard["clock"]:
+            return _fail(invalid)
+        if not _check_password(password, user.get("password", "")):
+            duration = admin_handler.policy(cursor, "login_lock_minutes")
+            limit = admin_handler.policy(cursor, "login_attempt_limit")
+            now = guard["clock"] if guard else datetime.now()
+            previous = (guard and guard["locked_until"] is None
+                        and guard["window_started_at"] + timedelta(minutes=duration) > now)
+            failures = guard["failures"] + 1 if previous else 1
+            started = guard["window_started_at"] if previous else now
+            locked = now + timedelta(minutes=duration) if failures >= limit else None
+            cursor.execute(
+                "INSERT INTO admin_login_guard(user_id,failures,window_started_at,locked_until) "
+                "VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE failures=VALUES(failures), "
+                "window_started_at=VALUES(window_started_at),locked_until=VALUES(locked_until)",
+                (account_id, failures, started, locked),
+            )
+            if locked:
+                cursor.execute(
+                    "INSERT INTO admin_audit(user_id,action,outcome,target) VALUES(%s,%s,%s,%s)",
+                    (account_id, "auth_temporary_lock", "DENIED", account_id),
+                )
+            return _fail(invalid)
+        if guard:
+            cursor.execute("DELETE FROM admin_login_guard WHERE user_id=%s", (account_id,))
         return _ok(_user_dict(user), "Đăng nhập thành công.")
 
     def _register(self, cursor, connection, data):

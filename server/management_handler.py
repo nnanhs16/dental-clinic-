@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from server.admin_handler import PROTECTED_ROLES, policy
+from server import management_permissions
 
 ALL_MGMT_ROLES = {"CLINIC_OWNER", "CLINIC_MANAGER", "HR_ADMIN"}
 EXECUTIVE_ROLES = {"CLINIC_OWNER", "CLINIC_MANAGER"}
@@ -199,6 +200,7 @@ class ManagementRequestHandler:
 
         allowed_roles, handler_fn = entry
         user = _require_management_user(cursor, user_id, allowed_roles)
+        management_permissions.check(cursor, user, action)
         return handler_fn(cursor, data, user)
 
     # ==========================================================

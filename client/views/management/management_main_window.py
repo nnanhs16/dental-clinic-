@@ -21,6 +21,7 @@ from client.views.management.services_catalog_page import ServicesCatalogPage
 from client.views.management.supplies_procurement_page import SuppliesProcurementPage
 from client.views.management.ui_helpers import ROLE_LABELS
 from client.views.recruitment import RecruitmentPage
+from client.views.staff_theme import staff_palette
 
 
 class ManagementMainWindow(QMainWindow):
@@ -28,6 +29,7 @@ class ManagementMainWindow(QMainWindow):
 
     def __init__(self, controller, user_data=None, parent=None, *, recruitment_model=None):
         super().__init__(parent)
+        self.setPalette(staff_palette(self.palette()))
         self.controller = controller
         self.recruitment_model = recruitment_model
         self.user_data = user_data or {}
@@ -68,7 +70,7 @@ class ManagementMainWindow(QMainWindow):
 
         # Main Content
         content_widget = QWidget()
-        content_widget.setStyleSheet("QWidget { background-color: #F4F6F9; }")
+        content_widget.setStyleSheet("QWidget { background-color: #F4F6F9; color: #334155; }")
         content_layout = QVBoxLayout(content_widget)
         content_layout.setContentsMargins(0, 0, 0, 0)
 

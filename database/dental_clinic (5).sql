@@ -1504,6 +1504,34 @@ CREATE TABLE IF NOT EXISTS recruitment_review_permissions (
         REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS recruitment_room_slots (
+    candidate_id BIGINT PRIMARY KEY,
+    slot_at DATETIME NOT NULL,
+    room_key VARCHAR(160) NOT NULL,
+    UNIQUE KEY uq_recruitment_room_slot (slot_at,room_key),
+    CONSTRAINT fk_recruitment_room_candidate FOREIGN KEY (candidate_id)
+        REFERENCES recruitment_candidates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS management_permissions (
+    user_id BIGINT NOT NULL,
+    permission_code VARCHAR(24) NOT NULL,
+    allowed BOOLEAN NOT NULL,
+    changed_by BIGINT NOT NULL,
+    changed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (user_id, permission_code),
+    CONSTRAINT fk_management_permission_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_management_permission_actor FOREIGN KEY (changed_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS admin_login_guard (
+    user_id BIGINT PRIMARY KEY,
+    failures INT NOT NULL,
+    window_started_at DATETIME(6) NOT NULL,
+    locked_until DATETIME(6) NULL,
+    CONSTRAINT fk_admin_login_guard_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
