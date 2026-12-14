@@ -236,7 +236,7 @@ class SocketRequestHandler:
                 elif action == "logout" and session_token:
                     with self.sessions_lock:
                         self.sessions.pop(session_token, None)
-                elif action in ("admin_save_account", "admin_revoke_sessions"):
+                elif action in ("admin_save_account", "admin_revoke_sessions", "forgot_password_reset"):
                     target = result["data"]["id"]
                     self.revoke_sessions(target)
         except (PermissionError, ValueError) as exc:
@@ -252,7 +252,7 @@ class SocketRequestHandler:
             "create_", "update_", "delete_", "cancel_", "doctor_update_", "doctor_create_",
             "assistant_update_", "assistant_create_",
         ))
-        if staff_mutation or action in ("login", "logout") or outcome == "ERROR" or legacy_mutation or (
+        if staff_mutation or action in ("login", "logout", "forgot_password_reset") or outcome == "ERROR" or legacy_mutation or (
             staff_action and outcome == "DENIED"
         ):
             admin_handler.record_event(logged_user, action, outcome, target)
@@ -312,8 +312,9 @@ class SocketRequestHandler:
             password = str(data.get("new_password", ""))
             if channel not in ("EMAIL", "SMS"):
                 return _fail("Phương thức nhận OTP không hợp lệ.")
-            if len(password) < 8:
-                return _fail("Mật khẩu mới phải có ít nhất 8 ký tự.")
+            minimum = admin_handler.policy(cursor, "password_min_length")
+            if not minimum <= len(password) <= 128:
+                return _fail(f"Mật khẩu mới phải có từ {minimum} đến 128 ký tự.")
             cursor.execute(
                 "SELECT id FROM users "
                 "WHERE (username=%s OR email=%s OR phone_number=%s) "
@@ -329,7 +330,7 @@ class SocketRequestHandler:
                 "UPDATE users SET password=%s,updated_at=NOW(6) WHERE id=%s",
                 (_hash_password(password), user["id"]),
             )
-            return _ok(None, "Đặt lại mật khẩu thành công. Hãy đăng nhập lại.")
+            return _ok({"id": user["id"]}, "Đặt lại mật khẩu thành công. Hãy đăng nhập lại.")
         if action == "doctors":
             # Lay thong tin bac si, chuyen mon va cac dich vu duoc phan cong.
             cursor.execute(
