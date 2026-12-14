@@ -1,4 +1,3 @@
-
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QVBoxLayout,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QTextEdit,
+    QFrame,
 )
 from PySide6.QtCore import Qt
 
@@ -37,36 +37,48 @@ class AppointmentsPage(BasePage):
         self.setStyleSheet("""
             QWidget {
                 font-family: "Segoe UI";
-                font-size: 12px;
+                font-size: 13px;
+                color: #334155;
             }
 
             QGroupBox {
-                background-color: white;
+                background-color: #FFFFFF;
                 border: 1px solid #E2E8F0;
-                border-radius: 10px;
-                margin-top: 14px;
-                padding: 16px 12px 12px 12px;
-                font-size: 13px;
+                border-radius: 12px;
+                margin-top: 16px;
+                padding: 18px 14px 14px 14px;
+                font-size: 14px;
                 font-weight: bold;
-                color: #243B53;
+                color: #172B4D;
             }
 
             QGroupBox::title {
                 subcontrol-origin: margin;
-                left: 14px;
-                padding: 0 7px;
-                background-color: white;
+                left: 16px;
+                padding: 0 8px;
+                background-color: #FFFFFF;
             }
 
             QTableWidget {
-                background-color: white;
+                background-color: #FFFFFF;
                 alternate-background-color: #F8FAFC;
                 border: 1px solid #E2E8F0;
-                border-radius: 8px;
-                gridline-color: #EDF1F5;
+                border-radius: 9px;
+                gridline-color: transparent;
                 color: #334155;
                 selection-background-color: #DDF3F0;
                 selection-color: #155E59;
+                outline: none;
+            }
+
+            QTableWidget::item {
+                padding: 7px 6px;
+                border-bottom: 1px solid #F1F5F9;
+            }
+
+            QTableWidget::item:selected {
+                background-color: #DDF3F0;
+                color: #155E59;
             }
 
             QHeaderView::section {
@@ -74,30 +86,61 @@ class AppointmentsPage(BasePage):
                 color: #334155;
                 border: none;
                 border-bottom: 1px solid #DCE4ED;
-                padding: 12px 7px;
+                padding: 13px 8px;
                 font-weight: bold;
             }
 
             QComboBox {
-                background-color: #F8FAFC;
+                background-color: #FFFFFF;
                 color: #334155;
                 border: 1px solid #D8E1EC;
-                border-radius: 6px;
-                padding: 6px;
-                min-height: 25px;
+                border-radius: 7px;
+                padding: 7px 9px;
+                min-height: 27px;
+            }
+
+            QComboBox:hover {
+                border: 1px solid #94A3B8;
             }
 
             QComboBox:focus {
                 border: 1px solid #258F8A;
             }
 
+            QComboBox:disabled {
+                background-color: #F1F5F9;
+                color: #94A3B8;
+            }
+
             QPushButton {
                 border: none;
-                border-radius: 6px;
-                padding: 8px 10px;
-                font-size: 11px;
+                border-radius: 7px;
+                padding: 8px 12px;
+                font-size: 12px;
                 font-weight: 600;
-                min-height: 20px;
+                min-height: 23px;
+            }
+
+            QDialog {
+                background-color: #F4F7FB;
+            }
+
+            QTextEdit {
+                background-color: #FFFFFF;
+                border: 1px solid #DCE4ED;
+                border-radius: 8px;
+                padding: 10px;
+                color: #334155;
+            }
+
+            QDialogButtonBox QPushButton {
+                background-color: #258F8A;
+                color: white;
+                min-width: 90px;
+            }
+
+            QDialogButtonBox QPushButton:hover {
+                background-color: #1D7773;
             }
         """)
 
@@ -110,7 +153,7 @@ class AppointmentsPage(BasePage):
         description.setStyleSheet("""
             QLabel {
                 color: #64748B;
-                font-size: 12px;
+                font-size: 13px;
                 background: transparent;
             }
         """)
@@ -125,7 +168,10 @@ class AppointmentsPage(BasePage):
                 background-color: #EAF1F8;
                 color: #36516F;
                 border: 1px solid #D8E3EF;
+                border-radius: 8px;
                 padding: 9px 16px;
+                font-size: 12px;
+                font-weight: 600;
             }
             QPushButton:hover {
                 background-color: #DCE8F4;
@@ -170,7 +216,7 @@ class AppointmentsPage(BasePage):
         )
 
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(105)
+        self.table.verticalHeader().setDefaultSectionSize(96)
 
         header = self.table.horizontalHeader()
 
@@ -549,7 +595,49 @@ class AppointmentsPage(BasePage):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Lịch sử bệnh án")
-        dialog.resize(850, 620)
+        dialog.resize(900, 650)
+        dialog.setStyleSheet("""
+            QDialog {
+                background-color: #F4F7FB;
+            }
+            QGroupBox {
+                background-color: white;
+                border: 1px solid #E2E8F0;
+                border-radius: 10px;
+                margin-top: 12px;
+                padding: 14px;
+                color: #172B4D;
+                font-weight: bold;
+            }
+            QTableWidget {
+                background-color: white;
+                alternate-background-color: #F8FAFC;
+                border: 1px solid #E2E8F0;
+                border-radius: 8px;
+                gridline-color: transparent;
+                selection-background-color: #DDF3F0;
+            }
+            QHeaderView::section {
+                background-color: #F1F5F9;
+                color: #334155;
+                border: none;
+                padding: 10px 7px;
+                font-weight: bold;
+            }
+            QTextEdit {
+                background-color: white;
+                border: 1px solid #DCE4ED;
+                border-radius: 8px;
+                padding: 9px;
+            }
+            QDialogButtonBox QPushButton {
+                background-color: #258F8A;
+                color: white;
+                border-radius: 7px;
+                padding: 8px 16px;
+                min-width: 90px;
+            }
+        """)
 
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -682,16 +770,145 @@ class AppointmentsPage(BasePage):
     # ==================== THÔNG TIN BỆNH NHÂN ====================
 
     def show_patient_info(self, appointment):
-        info = [
-            f"Mã bệnh nhân: {text_value(appointment.get('patient_code'))}",
-            f"Họ tên: {text_value(appointment.get('patient_name'))}",
-            f"Số điện thoại: {text_value(appointment.get('patient_phone'))}",
-            f"Dịch vụ: {text_value(appointment.get('service_name'))}",
-            f"Lý do khám: {text_value(appointment.get('reason'))}",
+        """Hiển thị thông tin bệnh nhân bằng hộp thoại riêng, dễ đọc."""
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Thông tin bệnh nhân")
+        dialog.setFixedWidth(520)
+        dialog.setStyleSheet("""
+            QDialog {
+                background-color: #F4F7FB;
+            }
+            QLabel {
+                font-family: "Segoe UI";
+            }
+            QPushButton {
+                background-color: #258F8A;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                padding: 9px 25px;
+                min-width: 80px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QPushButton:hover {
+                background-color: #1D7773;
+            }
+        """)
+
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(22, 20, 22, 18)
+        root.setSpacing(14)
+
+        # Phần tiêu đề
+        header = QHBoxLayout()
+        avatar = QLabel("BN")
+        avatar.setFixedSize(52, 52)
+        avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        avatar.setStyleSheet("""
+            QLabel {
+                background-color: #DDF3F0;
+                color: #147D78;
+                border-radius: 26px;
+                font-size: 17px;
+                font-weight: bold;
+            }
+        """)
+
+        title_box = QVBoxLayout()
+        title = QLabel("HỒ SƠ BỆNH NHÂN")
+        title.setStyleSheet("""
+            QLabel {
+                color: #172B4D;
+                font-size: 16px;
+                font-weight: bold;
+            }
+        """)
+        subtitle = QLabel("Thông tin cơ bản của bệnh nhân trong lịch khám")
+        subtitle.setStyleSheet("color: #64748B; font-size: 11px;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+
+        header.addWidget(avatar)
+        header.addLayout(title_box, 1)
+        root.addLayout(header)
+
+        # Thẻ thông tin
+        info_card = QFrame()
+        info_card.setStyleSheet("""
+            QFrame {
+                background-color: #FFFFFF;
+                border: 1px solid #E2E8F0;
+                border-radius: 11px;
+            }
+        """)
+        info_layout = QVBoxLayout(info_card)
+        info_layout.setContentsMargins(16, 10, 16, 10)
+        info_layout.setSpacing(0)
+
+        fields = [
+            ("MÃ BỆNH NHÂN", appointment.get("patient_code")),
+            ("HỌ VÀ TÊN", appointment.get("patient_name")),
+            ("SỐ ĐIỆN THOẠI", appointment.get("patient_phone")),
+            ("DỊCH VỤ KHÁM", appointment.get("service_name")),
+            ("LÝ DO KHÁM", appointment.get("reason")),
         ]
 
-        QMessageBox.information(
-            self,
-            "Thông tin bệnh nhân",
-            "\n".join(info),
-        )
+        for index, (field_name, raw_value) in enumerate(fields):
+            row_widget = QWidget()
+            row_layout = QVBoxLayout(row_widget)
+            row_layout.setContentsMargins(0, 9, 0, 9)
+            row_layout.setSpacing(4)
+
+            field_label = QLabel(field_name)
+            field_label.setStyleSheet("""
+                QLabel {
+                    color: #64748B;
+                    font-size: 10px;
+                    font-weight: bold;
+                    background: transparent;
+                    border: none;
+                }
+            """)
+
+            value_label = QLabel(text_value(raw_value))
+            value_label.setWordWrap(True)
+            value_label.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            value_label.setStyleSheet("""
+                QLabel {
+                    color: #243B53;
+                    font-size: 13px;
+                    font-weight: 600;
+                    background: transparent;
+                    border: none;
+                }
+            """)
+
+            row_layout.addWidget(field_label)
+            row_layout.addWidget(value_label)
+            info_layout.addWidget(row_widget)
+
+            if index < len(fields) - 1:
+                separator = QFrame()
+                separator.setFixedHeight(1)
+                separator.setStyleSheet(
+                    "background-color: #EEF2F7; border: none;"
+                )
+                info_layout.addWidget(separator)
+
+        root.addWidget(info_card)
+
+        # Nút đóng
+        footer = QHBoxLayout()
+        footer.addStretch()
+
+        close_button = QPushButton("Đóng")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.clicked.connect(dialog.accept)
+        footer.addWidget(close_button)
+
+        root.addLayout(footer)
+        dialog.exec()

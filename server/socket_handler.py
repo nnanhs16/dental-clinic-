@@ -1023,6 +1023,287 @@ class SocketRequestHandler:
                 "Đã tải lịch sử hỗ trợ bác sĩ."
             )
 
+
+        # ======================================================
+        # ASSISTANT EQUIPMENT / SUPPLY ACTIONS
+        # ======================================================
+        if action == "assistant_equipment_reports":
+            assistant = _require_assistant(cursor, user_id)
+            cursor.execute(
+                """
+                SELECT er.id, er.appointment_id, er.equipment_name,
+                       er.report_type, er.quantity, er.description,
+                       er.status, er.resolution_note, er.created_at,
+                       er.updated_at, a.service_name,
+                       a.appointment_datetime
+                FROM assistant_equipment_reports er
+                LEFT JOIN appointments a ON a.id = er.appointment_id
+                WHERE er.assistant_id = %s
+                ORDER BY er.created_at DESC, er.id DESC
+                """,
+                (assistant["id"],)
+            )
+            return _ok(cursor.fetchall(), "Đã tải báo cáo tình trạng thiết bị.")
+
+        if action == "assistant_create_equipment_report":
+            assistant = _require_assistant(cursor, user_id)
+            equipment_name = str(data.get("equipment_name", "")).strip()
+            report_type = str(data.get("report_type", "")).strip().upper()
+            description = str(data.get("description", "")).strip()
+            try:
+                quantity = int(data.get("quantity", 1))
+            except (TypeError, ValueError):
+                return _fail("Số lượng thiết bị không hợp lệ.")
+
+            appointment_id = data.get("appointment_id") or None
+            if not equipment_name or len(equipment_name) > 150:
+                return _fail("Vui lòng nhập tên thiết bị hợp lệ.")
+            if report_type not in ("MISSING", "DAMAGED"):
+                return _fail("Loại báo cáo thiết bị không hợp lệ.")
+            if quantity <= 0:
+                return _fail("Số lượng phải lớn hơn 0.")
+            if not description:
+                return _fail("Vui lòng mô tả tình trạng thiết bị.")
+
+            if appointment_id:
+                cursor.execute(
+                    """
+                    SELECT appointment_id
+                    FROM assistant_appointment_assignments
+                    WHERE appointment_id = %s AND assistant_id = %s
+                    """,
+                    (appointment_id, assistant["id"])
+                )
+                if not cursor.fetchone():
+                    return _fail("Lịch hẹn không được phân công cho phụ tá này.")
+
+            cursor.execute(
+                """
+                INSERT INTO assistant_equipment_reports
+                    (assistant_id, appointment_id, equipment_name,
+                     report_type, quantity, description, status,
+                     created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, 'PENDING', NOW(), NOW())
+                """,
+                (assistant["id"], appointment_id, equipment_name,
+                 report_type, quantity, description)
+            )
+            return _ok(
+                {"id": cursor.lastrowid},
+                "Đã gửi báo cáo thiết bị thành công."
+            )
+
+        if action == "assistant_equipment_handovers":
+            assistant = _require_assistant(cursor, user_id)
+            cursor.execute(
+                """
+                SELECT h.id, h.appointment_id, h.handover_date,
+                       h.receiver_name, h.handover_note, h.status,
+                       h.confirmed_at, h.created_at,
+                       a.service_name, a.appointment_datetime
+                FROM assistant_equipment_handover h
+                LEFT JOIN appointments a ON a.id = h.appointment_id
+                WHERE h.assistant_id = %s
+                ORDER BY h.created_at DESC, h.id DESC
+                """,
+                (assistant["id"],)
+            )
+            handovers = cursor.fetchall()
+            for handover in handovers:
+                cursor.execute(
+                    """
+                    SELECT id, equipment_name, quantity,
+                           condition_status, note
+                    FROM assistant_equipment_handover_items
+                    WHERE handover_id = %s
+                    ORDER BY id
+                    """,
+                    (handover["id"],)
+                )
+                handover["items"] = cursor.fetchall()
+            return _ok(handovers, "Đã tải danh sách phiếu bàn giao thiết bị.")
+
+        if action == "assistant_create_equipment_handover":
+            assistant = _require_assistant(cursor, user_id)
+            receiver_name = str(data.get("receiver_name", "")).strip()
+            handover_note = str(data.get("handover_note", data.get("note", ""))).strip()
+            appointment_id = data.get("appointment_id") or None
+            items = data.get("items")
+
+            if not receiver_name or len(receiver_name) > 150:
+                return _fail("Vui lòng nhập tên người nhận hợp lệ.")
+            if not isinstance(items, list) or not items:
+                return _fail("Phiếu bàn giao phải có ít nhất một thiết bị.")
+
+            if appointment_id:
+                cursor.execute(
+                    """
+                    SELECT appointment_id
+                    FROM assistant_appointment_assignments
+                    WHERE appointment_id = %s AND assistant_id = %s
+                    """,
+                    (appointment_id, assistant["id"])
+                )
+                if not cursor.fetchone():
+                    return _fail("Lịch hẹn không được phân công cho phụ tá này.")
+
+            normalized_items = []
+            allowed_conditions = {"GOOD", "NEEDS_CLEANING", "DAMAGED", "MISSING"}
+            for item in items:
+                if not isinstance(item, dict):
+                    return _fail("Thông tin thiết bị bàn giao không hợp lệ.")
+                name = str(item.get("equipment_name", "")).strip()
+                condition = str(item.get("condition_status", "GOOD")).strip().upper()
+                note = str(item.get("note", "")).strip()
+                try:
+                    quantity = int(item.get("quantity", 1))
+                except (TypeError, ValueError):
+                    return _fail("Số lượng thiết bị bàn giao không hợp lệ.")
+                if not name or len(name) > 150:
+                    return _fail("Tên thiết bị bàn giao không hợp lệ.")
+                if quantity <= 0:
+                    return _fail("Số lượng thiết bị bàn giao phải lớn hơn 0.")
+                if condition not in allowed_conditions:
+                    return _fail("Tình trạng thiết bị bàn giao không hợp lệ.")
+                normalized_items.append((name, quantity, condition, note or None))
+
+            cursor.execute(
+                """
+                INSERT INTO assistant_equipment_handover
+                    (assistant_id, appointment_id, receiver_name,
+                     handover_note, status, handover_date, created_at)
+                VALUES (%s, %s, %s, %s, 'DRAFT', NOW(), NOW())
+                """,
+                (assistant["id"], appointment_id, receiver_name, handover_note or None)
+            )
+            handover_id = cursor.lastrowid
+            cursor.executemany(
+                """
+                INSERT INTO assistant_equipment_handover_items
+                    (handover_id, equipment_name, quantity, condition_status, note)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                [
+                    (handover_id, name, quantity, condition, note)
+                    for name, quantity, condition, note in normalized_items
+                ]
+            )
+            return _ok(
+                {"id": handover_id},
+                "Đã tạo phiếu bàn giao thiết bị ở trạng thái bản nháp."
+            )
+
+        if action == "assistant_confirm_equipment_handover":
+            assistant = _require_assistant(cursor, user_id)
+            try:
+                handover_id = int(data.get("handover_id", data.get("id")))
+            except (TypeError, ValueError):
+                return _fail("Mã phiếu bàn giao không hợp lệ.")
+            if handover_id <= 0:
+                return _fail("Mã phiếu bàn giao không hợp lệ.")
+
+            cursor.execute(
+                """
+                SELECT id, status
+                FROM assistant_equipment_handover
+                WHERE id = %s AND assistant_id = %s
+                FOR UPDATE
+                """,
+                (handover_id, assistant["id"])
+            )
+            handover = cursor.fetchone()
+            if not handover:
+                return _fail("Không tìm thấy phiếu bàn giao của tài khoản này.")
+            if handover["status"] != "DRAFT":
+                return _fail("Chỉ có thể xác nhận phiếu bàn giao ở trạng thái bản nháp.")
+
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS item_count
+                FROM assistant_equipment_handover_items
+                WHERE handover_id = %s
+                """,
+                (handover_id,)
+            )
+            if int((cursor.fetchone() or {}).get("item_count") or 0) == 0:
+                return _fail("Phiếu bàn giao chưa có thiết bị.")
+
+            cursor.execute(
+                """
+                UPDATE assistant_equipment_handover
+                SET status = 'COMPLETED', confirmed_at = NOW()
+                WHERE id = %s AND assistant_id = %s AND status = 'DRAFT'
+                """,
+                (handover_id, assistant["id"])
+            )
+            return _ok(
+                {"id": handover_id},
+                "Đã xác nhận hoàn tất phiếu bàn giao thiết bị."
+            )
+
+        if action == "assistant_supply_reports":
+            assistant = _require_assistant(cursor, user_id)
+            cursor.execute(
+                """
+                SELECT id, supply_name, current_quantity, minimum_quantity,
+                       requested_quantity, unit, report_type, description,
+                       status, resolution_note, created_at, updated_at
+                FROM assistant_supply_reports
+                WHERE assistant_id = %s
+                ORDER BY created_at DESC, id DESC
+                """,
+                (assistant["id"],)
+            )
+            return _ok(cursor.fetchall(), "Đã tải báo cáo vật tư.")
+
+        if action == "assistant_create_supply_report":
+            assistant = _require_assistant(cursor, user_id)
+            supply_name = str(data.get("supply_name", "")).strip()
+            unit = str(data.get("unit", "")).strip()
+            report_type = str(data.get("report_type", "LOW_STOCK")).strip().upper()
+            description = str(data.get("description", "")).strip()
+            try:
+                current_quantity = int(data.get("current_quantity", 0))
+                minimum_quantity = int(data.get("minimum_quantity", 0))
+                requested_quantity = int(data.get("requested_quantity", 0))
+            except (TypeError, ValueError):
+                return _fail("Số lượng vật tư phải là số nguyên.")
+
+            allowed_types = {"LOW_STOCK", "OUT_OF_STOCK", "RESTOCK"}
+            if not supply_name or len(supply_name) > 150:
+                return _fail("Vui lòng nhập tên vật tư hợp lệ.")
+            if not unit or len(unit) > 30:
+                return _fail("Vui lòng nhập đơn vị vật tư hợp lệ.")
+            if report_type not in allowed_types:
+                return _fail("Loại báo cáo vật tư không hợp lệ.")
+            if min(current_quantity, minimum_quantity, requested_quantity) < 0:
+                return _fail("Số lượng vật tư không được âm.")
+            if report_type == "OUT_OF_STOCK" and current_quantity != 0:
+                return _fail("Báo cáo hết vật tư yêu cầu số lượng hiện tại bằng 0.")
+            if report_type == "LOW_STOCK" and current_quantity > minimum_quantity:
+                return _fail("Số lượng hiện tại không thấp hơn mức tối thiểu.")
+            if report_type in ("LOW_STOCK", "OUT_OF_STOCK") and requested_quantity <= 0:
+                return _fail("Vui lòng nhập số lượng vật tư cần bổ sung.")
+            if report_type == "RESTOCK" and requested_quantity <= 0:
+                return _fail("Vui lòng nhập số lượng vật tư đã bổ sung.")
+
+            cursor.execute(
+                """
+                INSERT INTO assistant_supply_reports
+                    (assistant_id, supply_name, current_quantity,
+                     minimum_quantity, requested_quantity, unit,
+                     report_type, description, status, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'PENDING', NOW(), NOW())
+                """,
+                (assistant["id"], supply_name, current_quantity,
+                 minimum_quantity, requested_quantity, unit,
+                 report_type, description or None)
+            )
+            return _ok(
+                {"id": cursor.lastrowid},
+                "Đã gửi báo cáo vật tư thành công."
+            )
+
         if action == "doctor_busy_slots":
             _require_patient(cursor, user_id)
             doctor_id = data.get("doctor_id")
