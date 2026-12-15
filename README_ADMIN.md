@@ -10,13 +10,19 @@ mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
 ## Cài đặt và chạy
 
 1. Với cơ sở dữ liệu mới, nhập [file SQL chung của nhóm](database/dental_clinic%20%282%29.sql)
-   vào cơ sở dữ liệu trống. Với cơ sở dữ liệu hiện có, áp dụng
-   `database/mod11_admin.sql` để tạo các bảng quản trị còn thiếu.
+   vào cơ sở dữ liệu trống, sau đó chạy `database/mod07_mod09_management.sql`
+   để tạo các bảng quản lý còn thiếu. Với cơ sở dữ liệu hiện có, áp dụng
+   `database/mod07_mod09_management.sql` và `database/mod11_admin.sql` nếu các
+   bảng tương ứng chưa có.
 2. Cấu hình thông số kết nối MySQL trong `.env` và cài thư viện bằng `pip install -r requirements.txt`.
 3. Đặt mật khẩu mới cho tài khoản quản trị gốc mẫu bằng
    `python -m server.setup_admin admin`. Để tạo quản trị gốc mới, truyền tên tài
    khoản mới và `--email`. Công cụ nhập mật khẩu ẩn trên máy chủ.
-4. Chạy `python -m server.socket_server`, mở Client bằng
+4. Để tạo tài khoản quản lý phòng khám trên mỗi database, chạy:
+   `python -m server.setup_manager --username Manager --full-name "Manager" --email manager@example.com`.
+   Công cụ yêu cầu nhập mật khẩu ẩn, tạo hồ sơ nhân viên tương ứng và không
+   ghi mật khẩu mặc định vào code hay SQL. Username và email phải chưa được sử dụng.
+5. Chạy `python -m server.socket_server`, mở Client bằng
    `python -m client.patient_main` rồi đăng nhập bằng tài khoản quản trị.
    Dùng localhost hoặc tunnel được mã hóa khi quản trị qua máy khác. Giao
    thức TCP của dự án không có TLS tích hợp.

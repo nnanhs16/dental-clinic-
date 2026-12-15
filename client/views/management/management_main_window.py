@@ -1,6 +1,7 @@
 """Cửa sổ chính cho Chủ phòng khám, Quản lý và Hành chính - Nhân sự (MOD-07, MOD-08, MOD-09)."""
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -33,6 +34,24 @@ class ManagementMainWindow(QMainWindow):
         self.recruitment_model = recruitment_model
         self.user_data = user_data or {}
         self.role = str(self.user_data.get("role") or "").strip().upper()
+
+        palette = self.palette()
+        for role, color in {
+            QPalette.ColorRole.Window: "#F4F6F9",
+            QPalette.ColorRole.WindowText: "#334155",
+            QPalette.ColorRole.Base: "#FFFFFF",
+            QPalette.ColorRole.AlternateBase: "#F4F6F9",
+            QPalette.ColorRole.Text: "#334155",
+            QPalette.ColorRole.PlaceholderText: "#64748B",
+            QPalette.ColorRole.Button: "#FFFFFF",
+            QPalette.ColorRole.ButtonText: "#172B4D",
+            QPalette.ColorRole.ToolTipBase: "#FFFFFF",
+            QPalette.ColorRole.ToolTipText: "#172B4D",
+            QPalette.ColorRole.Highlight: "#DDF3F0",
+            QPalette.ColorRole.HighlightedText: "#155E59",
+        }.items():
+            palette.setColor(role, QColor(color))
+        self.setPalette(palette)
 
         role_title = ROLE_LABELS.get(self.role, "Quản trị & Điều hành")
         self.setWindowTitle(f"Dental Care - {role_title}")
@@ -69,7 +88,10 @@ class ManagementMainWindow(QMainWindow):
 
         # Main Content
         content_widget = QWidget()
-        content_widget.setStyleSheet("QWidget { background-color: #F4F6F9; }")
+        content_widget.setObjectName("managementContent")
+        content_widget.setStyleSheet(
+            "QWidget#managementContent { background-color: #F4F6F9; }"
+        )
         content_layout = QVBoxLayout(content_widget)
         content_layout.setContentsMargins(0, 0, 0, 0)
 
