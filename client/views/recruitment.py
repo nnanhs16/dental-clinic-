@@ -1,14 +1,15 @@
 """Recruitment and manager review screens."""
 from datetime import datetime, timedelta
 
-from PySide6.QtCore import QDateTime, Qt
+from PySide6.QtCore import QDate, QDateTime, Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
+    QAbstractItemView, QCheckBox, QComboBox, QDateEdit, QDateTimeEdit, QDialogButtonBox,
     QFormLayout, QFrame, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from client.views.staff_theme import staff_dialog
 from client.views.staff_workspace import StaffWorkspace
 
 
@@ -56,16 +57,21 @@ class StatusFilter(QComboBox):
 class RecruitmentWindow(StaffWorkspace):
     def __init__(self, model, user):
         super().__init__("MOD-10 · Tuyển dụng", user)
-        page = RecruitmentPage(model)
-        self.add_workspace_page("recruitment", "Hồ sơ tuyển dụng", page)
-        page.load_data()
+        for key, title in (("recruitment", "Hồ sơ ứng viên"),
+                           ("interviews", "Lịch phỏng vấn"), ("approval", "Theo dõi phê duyệt")):
+            scope = "" if key == "recruitment" else key
+            self.add_workspace_page(key, title, RecruitmentPage(model, scope=scope))
+        self.page_changed.connect(lambda key: self.workspace_pages[key][1].load_data())
+        self.workspace_pages["recruitment"][1].load_data()
 
 
 class RecruitmentPage(QWidget):
-    def __init__(self, model, *, reviewing=False, can_manage_reviewers=False):
+    def __init__(self, model, *, reviewing=False, can_manage_reviewers=False, scope=""):
         super().__init__()
         self.model = model
         self.reviewing = reviewing
+        self.scope = scope
+        self.columns = {**COLUMNS, "interviewer": "Người phỏng vấn"} if scope == "interviews" else COLUMNS
         self.rows = []
         self.next_cursor = None
         self.history = [None]
@@ -103,31 +109,48 @@ class RecruitmentPage(QWidget):
         filters.addWidget(self.search, 1)
         self.status_filter = StatusFilter()
         self.status_filter.addItem("Tất cả trạng thái", "")
-        for value, label in STATUS.items():
-            if not reviewing or value in ("SUBMITTED", "APPROVED", "REJECTED"):
-                self.status_filter.addItem(label, value)
+        statuses = tuple(STATUS)
+        if reviewing:
+            statuses = ("SUBMITTED", "APPROVED", "REJECTED")
+        elif scope == "approval":
+            statuses = ("PASSED", "SUBMITTED", "APPROVED", "REJECTED")
+        for value in statuses:
+            self.status_filter.addItem(STATUS[value], value)
         if reviewing:
             self.status_filter.setCurrentIndex(self.status_filter.findData("SUBMITTED"))
         self.status_filter.currentIndexChanged.connect(self.reload)
         filters.addWidget(self.status_filter)
+        if scope == "interviews":
+            self.week = QDateEdit(QDate.currentDate())
+            self.week.setCalendarPopup(True)
+            self.week.setDisplayFormat("dd/MM/yyyy")
+            self.week.setAccessibleName("Chọn ngày trong tuần phỏng vấn")
+            filters.addWidget(QLabel("Tuần chứa ngày"))
+            filters.addWidget(self.week)
+            self.button(filters, "Tuần trước", lambda: self.week.setDate(self.week.date().addDays(-7)))
+            self.button(filters, "Tuần sau", lambda: self.week.setDate(self.week.date().addDays(7)))
+            self.week.dateChanged.connect(self.reload)
         self.button(filters, "Tìm / Tải lại", self.reload)
         panel_layout.addLayout(filters)
 
         toolbar = QHBoxLayout()
-        if not reviewing:
+        if not reviewing and not scope:
             self.button(toolbar, "Thêm ứng viên", self.edit).setProperty("primary", True)
             self.row_action(toolbar, "Sửa hồ sơ", self.edit, {"NEW", "SCHEDULED", "PASSED", "FAILED"})
             self.row_action(toolbar, "Xếp lịch", self.schedule, {"NEW", "SCHEDULED"})
+        if not reviewing and scope == "interviews":
+            self.row_action(toolbar, "Đổi lịch", self.schedule, {"SCHEDULED"})
             self.row_action(toolbar, "Ghi kết quả", self.result, {"SCHEDULED"})
+        if not reviewing and scope == "approval":
             self.row_action(toolbar, "Chuyển phê duyệt", self.submit, {"PASSED"})
         self.row_action(toolbar, "Xem chi tiết", self.detail, set(STATUS))
         toolbar.addStretch()
         if can_manage_reviewers:
-            self.button(toolbar, "Quyền duyệt hồ sơ", self.review_permissions)
+            self.button(toolbar, "Quyền quản lý", self.review_permissions)
         panel_layout.addLayout(toolbar)
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels(list(COLUMNS.values()))
+        self.table = QTableWidget(0, len(self.columns))
+        self.table.setHorizontalHeaderLabels(list(self.columns.values()))
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -187,7 +210,7 @@ class RecruitmentPage(QWidget):
         if not rows:
             self.status.setText("Chưa có tài khoản quản lý đang hoạt động.")
             return
-        dialog, form = self.form("Quyền duyệt hồ sơ")
+        dialog, form = self.form("Phân quyền tài khoản quản lý")
         manager = QComboBox()
         for row in rows:
             manager.addItem(row["username"], row["id"])
@@ -199,22 +222,31 @@ class RecruitmentPage(QWidget):
         buttons.button(QDialogButtonBox.StandardButton.Save).setText("Lưu quyền")
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Hủy")
         form.addRow("Tài khoản quản lý", manager)
-        form.addRow("Quyền tuyển dụng", allowed)
+        form.addRow("Tuyển dụng", allowed)
+        delegated = {
+            "operations": QCheckBox("Theo dõi hoạt động và công việc"),
+            "inventory": QCheckBox("Vật tư và đề xuất mua sắm"),
+        }
+        for checkbox in delegated.values():
+            form.addRow(checkbox)
         form.addRow(feedback)
         form.addRow(buttons)
 
         def load_selection(index):
             allowed.setChecked(bool(rows[index]["can_review"]))
+            for group, checkbox in delegated.items():
+                checkbox.setChecked(rows[index]["permissions"].get(group, True))
             feedback.clear()
 
         def save():
             result = self.request("set_review_permission", {
                 "id": manager.currentData(), "can_review": allowed.isChecked(),
+                "permissions": {group: checkbox.isChecked() for group, checkbox in delegated.items()},
             })
             if result is None:
                 feedback.setText(self.status.text())
                 return
-            self.status.setText(f"Đã cập nhật quyền duyệt cho {manager.currentText()}.")
+            self.status.setText(f"Đã cập nhật quyền cho {manager.currentText()}.")
             dialog.accept()
 
         manager.currentIndexChanged.connect(load_selection)
@@ -305,10 +337,12 @@ class RecruitmentPage(QWidget):
         self.load(history)
 
     def load(self, history):
-        data = self.request("review_queue" if self.reviewing else "list", {
-            "search": self.search.text().strip(), "status": self.status_filter.currentData(),
-            "before_id": history[-1],
-        })
+        query = {"search": self.search.text().strip(), "status": self.status_filter.currentData(),
+                 "before_id": history[-1], "scope": self.scope}
+        if self.scope == "interviews":
+            day = self.week.date()
+            query["week_start"] = day.addDays(1 - day.dayOfWeek()).toString("yyyy-MM-dd")
+        data = self.request("review_queue" if self.reviewing else "list", query)
         self.table.clearSelection()
         if data is None:
             self.rows = []
@@ -322,6 +356,8 @@ class RecruitmentPage(QWidget):
         self.status.clear()
         self.history = history
         self.rows = data["rows"]
+        if self.scope == "interviews":
+            self.rows.sort(key=lambda row: (row["interview_at"], row["id"]))
         totals = data["totals"]
         if self.reviewing:
             metrics = [(STATUS[key], totals.get(key, 0), "Hồ sơ đã chuyển cho quản lý")
@@ -334,7 +370,7 @@ class RecruitmentPage(QWidget):
         self.next_cursor = data["next_before_id"]
         self.table.setRowCount(len(self.rows))
         for i, row in enumerate(self.rows):
-            for j, key in enumerate(COLUMNS):
+            for j, key in enumerate(self.columns):
                 value = STATUS[row[key]] if key == "status" else row.get(key)
                 item = QTableWidgetItem(str(value) if value is not None else "")
                 if key == "status":
@@ -353,7 +389,7 @@ class RecruitmentPage(QWidget):
         self.update_actions()
 
     def detail(self, row):
-        dialog = QDialog(self)
+        dialog = staff_dialog(self)
         dialog.setWindowTitle(f"Hồ sơ #{row['id']}")
         form = QFormLayout(dialog)
         fields = {**COLUMNS, "email": "Email", "phone": "Điện thoại",
@@ -392,14 +428,32 @@ class RecruitmentPage(QWidget):
 
     def edit(self, row=None):
         dialog, form = self.form("Sửa hồ sơ" if row else "Thêm ứng viên")
+        options = self.request("options", {})
+        if options is None:
+            return
         entries = {}
         for key, (label, length) in PROFILE_FIELDS.items():
-            field = QLineEdit((row or {}).get(key, ""))
+            value = (row or {}).get(key, "")
+            field = QLineEdit(value)
             field.setMaxLength(length)
-            entries[key] = field
-            form.addRow(label, field)
+            if key == "position" and options["positions"]:
+                choices = StatusFilter()
+                values = list(options["positions"])
+                if value and value not in values:
+                    values.insert(0, value)
+                choices.addItems(values)
+                if value:
+                    choices.setCurrentText(value)
+                else:
+                    choices.setCurrentIndex(-1)
+                    choices.setPlaceholderText("Chọn vị trí tuyển dụng")
+                form.addRow(label, choices)
+                entries[key] = choices.currentText
+            else:
+                form.addRow(label, field)
+                entries[key] = field.text
         self.save_dialog(dialog, form, "edit" if row else "create", row,
-                         lambda: {key: field.text() for key, field in entries.items()})
+                         lambda: {key: value() for key, value in entries.items()})
 
     def schedule(self, row):
         dialog, form = self.form("Xếp lịch phỏng vấn")
@@ -410,13 +464,26 @@ class RecruitmentPage(QWidget):
         when = QDateTimeEdit(QDateTime.fromString(start.strftime("%Y-%m-%d %H:%M"), "yyyy-MM-dd HH:mm"))
         when.setCalendarPopup(True)
         when.setDisplayFormat("dd/MM/yyyy HH:mm")
-        location = QLineEdit(row.get("interview_location") or "")
-        location.setMaxLength(160)
+        options = self.request("options", {})
+        if not options:
+            return
+        location = StatusFilter()
+        location.setEditable(True)
+        location.lineEdit().setMaxLength(160)
+        location.addItems(options["rooms"])
+        location.setEditText(row.get("interview_location") or "")
+        interviewer = StatusFilter()
+        for person in options["interviewers"]:
+            interviewer.addItem(person["username"], person["id"])
+        index = interviewer.findData(row.get("interviewer_id"))
+        interviewer.setCurrentIndex(max(0, index))
         form.addRow("Giờ bắt đầu (:00 hoặc :30)", when)
-        form.addRow("Địa điểm hoặc liên kết", location)
+        form.addRow("Người phỏng vấn", interviewer)
+        form.addRow("Phòng hoặc liên kết", location)
         self.save_dialog(dialog, form, "schedule", row, lambda: {
             "interview_at": when.dateTime().toString("yyyy-MM-dd HH:mm"),
-            "interview_location": location.text(),
+            "interview_location": location.currentText(),
+            "interviewer_id": interviewer.currentData(),
         })
 
     def result(self, row):
@@ -443,7 +510,7 @@ class RecruitmentPage(QWidget):
                 self.status.setText("Đã chuyển hồ sơ cho quản lý.")
 
     def form(self, title):
-        dialog = QDialog(self)
+        dialog = staff_dialog(self)
         dialog.setWindowTitle(title)
         dialog.setMinimumWidth(480)
         return dialog, QFormLayout(dialog)

@@ -1,11 +1,12 @@
 """Client quản trị MOD-11 dùng chung phiên đăng nhập Dental Care."""
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
+    QAbstractItemView, QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QFrame,
     QHeaderView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
+from client.views.staff_theme import staff_dialog
 from client.views.staff_workspace import StaffWorkspace
 
 
@@ -17,6 +18,8 @@ PERMISSION_LABELS = {
 SETTING_LABELS = {
     "session_minutes": "Thời hạn phiên mới (phút)",
     "password_min_length": "Độ dài mật khẩu tối thiểu",
+    "login_attempt_limit": "Số lần đăng nhập sai trước khi khóa tạm",
+    "login_lock_minutes": "Thời gian khóa tạm (phút)",
     "catalog_page_size": "Số mục tối đa khi tải danh mục",
 }
 COLUMNS = {
@@ -138,6 +141,10 @@ class AdminWindow(StaffWorkspace):
         elif key == "backups":
             self.button(controls, "Tạo bản sao", lambda: self.start_backup("create_backup", {}))
             self.button(controls, "Phục hồi bản sao", self.restore)
+            self.button(controls, "Lịch sao lưu", self.edit_backup_hour)
+            page["schedule"] = QLabel()
+            page["schedule"].setWordWrap(True)
+            layout.addWidget(page["schedule"])
         controls.addStretch()
         table = QTableWidget(0, len(COLUMNS[key]))
         table.setHorizontalHeaderLabels(list(COLUMNS[key].values()))
@@ -201,6 +208,14 @@ class AdminWindow(StaffWorkspace):
                 self.account_options = result
             if key == "backups":
                 self.restore_database = result["restore_database"]
+                page["backup_hour"] = result["backup_hour"]
+                hour = result["backup_hour"]
+                label = "Sao lưu hằng ngày đang tắt." if hour < 0 else f"Sao lưu hằng ngày lúc {hour:02d}:00 (giờ cơ sở dữ liệu)."
+                run = result["scheduled_run"]
+                if run:
+                    outcome = "thành công" if run["outcome"] == "OK" else "thất bại"
+                    label += f" Lần tự động gần nhất: {outcome} · {run['occurred_at']}."
+                page["schedule"].setText(label)
             self.fill_table(key, result["rows"] if isinstance(result, dict) else result)
 
     @staticmethod
@@ -230,7 +245,7 @@ class AdminWindow(StaffWorkspace):
         result = self.call("role_matrix")
         if result is None:
             return
-        dialog = QDialog(self)
+        dialog = staff_dialog(self)
         dialog.setWindowTitle("Ma trận quyền quản trị hệ thống")
         layout = QVBoxLayout(dialog)
         layout.addWidget(QLabel("Quản trị gốc cấp quyền nhóm chức năng khi chỉnh sửa tài khoản."))
@@ -286,7 +301,7 @@ class AdminWindow(StaffWorkspace):
             self.refresh("accounts")
             if not self.account_options:
                 return
-        dialog = QDialog(self)
+        dialog = staff_dialog(self)
         dialog.setWindowTitle("Tài khoản")
         form = QFormLayout(dialog)
         username = QLineEdit(row.get("username", ""))
@@ -332,7 +347,7 @@ class AdminWindow(StaffWorkspace):
         })
 
     def edit_catalog(self, row):
-        dialog = QDialog(self)
+        dialog = staff_dialog(self)
         dialog.setWindowTitle("Mục danh mục")
         form = QFormLayout(dialog)
         category = QLineEdit(row.get("category", ""))
@@ -383,6 +398,15 @@ class AdminWindow(StaffWorkspace):
         if QMessageBox.question(self, "Thu hồi phiên", f"Kết thúc mọi phiên của tài khoản ID {target}?") == QMessageBox.StandardButton.Yes:
             if self.call("revoke_sessions", {"user_id": target}) is not None:
                 self.refresh("sessions")
+
+    def edit_backup_hour(self):
+        current = self.pages["backups"].get("backup_hour", -1)
+        hour, accepted = QInputDialog.getInt(
+            self, "Lịch sao lưu", "Giờ sao lưu hằng ngày (0–23 theo giờ cơ sở dữ liệu, -1 để tắt)",
+            current, -1, 23,
+        )
+        if accepted and self.call("save_backup_hour", {"key": "backup_hour", "value": hour}) is not None:
+            self.refresh("backups")
 
     def restore(self):
         row = self.selected("backups")

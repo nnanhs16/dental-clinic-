@@ -10,6 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from server.socket_handler import SocketRequestHandler
+from server.admin_handler import run_due_backup
 from server.database import get_connection
 from server.patient_features import refresh_reminders
 
@@ -115,6 +116,7 @@ class DentalSocketServer:
         # Dùng để in log đồng bộ giữa các Client.
         self.log_lock = threading.Lock()
         self.reminder_thread = None
+        self.backup_stop = threading.Event()
 
     def log(self, message):
         """In log an toàn khi nhiều Client cùng kết nối."""
@@ -168,6 +170,14 @@ class DentalSocketServer:
                     break
                 time.sleep(1)
 
+    def backup_scheduler(self):
+        while not self.backup_stop.is_set():
+            try:
+                run_due_backup()
+            except Exception as exc:
+                self.log(f"[BACKUP SCHEDULER ERROR] {type(exc).__name__}")
+            self.backup_stop.wait(60)
+
     def start(self):
         """Khởi động TCP Socket Server."""
         self.server_socket = socket.socket(
@@ -192,6 +202,8 @@ class DentalSocketServer:
             target=self.reminder_scheduler, daemon=True, name="patient-reminder-scheduler"
         )
         self.reminder_thread.start()
+        self.backup_stop.clear()
+        threading.Thread(target=self.backup_scheduler, name="daily-backup", daemon=True).start()
 
         self.log("=" * 60)
         self.log(" DENTAL CLINIC - TCP SOCKET SERVER")
@@ -579,6 +591,7 @@ class DentalSocketServer:
     def stop(self):
         """Dừng Server."""
         self.running = False
+        self.backup_stop.set()
 
         if self.server_socket:
             try:

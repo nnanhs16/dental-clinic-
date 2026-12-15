@@ -18,8 +18,11 @@ SETTINGS = {
     "session_minutes": (480, 5, 1440),
     "catalog_page_size": (100, 10, 300),
     "password_min_length": (8, 8, 128),
+    "login_attempt_limit": (5, 3, 20),
+    "login_lock_minutes": (15, 1, 60),
+    "backup_hour": (-1, -1, 23),
 }
-SECURITY_SETTINGS = ("session_minutes", "password_min_length")
+SECURITY_SETTINGS = ("session_minutes", "password_min_length", "login_attempt_limit", "login_lock_minutes")
 PERMISSIONS = ("accounts", "settings", "catalog", "audit", "backups", "sessions", "health")
 REQUIRED = {
     "accounts": "accounts", "save_account": "accounts", "role_matrix": "accounts",
@@ -27,6 +30,7 @@ REQUIRED = {
     "catalog": "catalog", "save_catalog": "catalog",
     "audit": "audit",
     "backups": "backups", "create_backup": "backups", "restore_backup": "backups",
+    "save_backup_hour": "backups",
     "sessions": "sessions", "revoke_sessions": "sessions",
     "security": "sessions", "save_security_setting": "sessions",
     "health": "health",
@@ -47,7 +51,7 @@ def policy(cursor, key):
 
 def record_event(user_id, action, outcome, target=None):
     if not isinstance(target, int) and not (
-        action in ("admin_create_backup", "admin_restore_backup")
+        action in ("admin_create_backup", "admin_restore_backup", "admin_scheduled_backup")
         and isinstance(target, str) and admin_backup.BACKUP_ID.fullmatch(target)
     ):
         target = None
@@ -162,6 +166,7 @@ def save_account(cursor, data, actor_id, root, hash_password):
             if password:
                 cursor.execute("UPDATE users SET password=%s WHERE id=%s",
                                (hash_password(password), account_id))
+                cursor.execute("DELETE FROM admin_login_guard WHERE user_id=%s", (account_id,))
         cursor.execute("DELETE FROM admin_permissions WHERE user_id=%s", (account_id,))
         if grants:
             cursor.executemany(
@@ -297,16 +302,19 @@ def dispatch(cursor, handler, action, data, user_id, hash_password):
     if action == "settings":
         return {key: {"value": policy(cursor, key), "min": limits[1], "max": limits[2]}
                 for key, limits in SETTINGS.items()
-                if key == "catalog_page_size" or "sessions" in grants}
+                if key == "catalog_page_size" or (key in SECURITY_SETTINGS and "sessions" in grants)}
     if action == "security":
         return {key: {"value": policy(cursor, key), "min": SETTINGS[key][1], "max": SETTINGS[key][2]}
                 for key in SECURITY_SETTINGS}
-    if action in ("save_setting", "save_security_setting"):
+    if action in ("save_setting", "save_security_setting", "save_backup_hour"):
         key = string(data, "key", 40)
-        if key not in SETTINGS or (action == "save_security_setting" and key not in SECURITY_SETTINGS):
+        allowed_keys = {
+            "save_setting": ("catalog_page_size",),
+            "save_security_setting": SECURITY_SETTINGS,
+            "save_backup_hour": ("backup_hour",),
+        }
+        if key not in allowed_keys[action]:
             raise ValueError("Tham số không được hỗ trợ.")
-        if key != "catalog_page_size" and "sessions" not in grants:
-            raise PermissionError("Thay đổi chính sách cần quyền quản lý phiên và bảo mật.")
         _, low, high = SETTINGS[key]
         value = integer(data, "value", low, high)
         cursor.execute(
@@ -341,17 +349,55 @@ def dispatch(cursor, handler, action, data, user_id, hash_password):
         rows = admin_backup.list_backups()
         cursor.execute(
             "SELECT a.target,MAX(CASE WHEN a.action='admin_restore_backup' THEN a.occurred_at END) AS restored_at,"
-            "MAX(CASE WHEN a.action='admin_create_backup' THEN a.occurred_at END) AS created_at "
+            "MAX(CASE WHEN a.action IN ('admin_create_backup','admin_scheduled_backup') THEN a.occurred_at END) AS created_at "
             "FROM admin_audit a WHERE a.outcome='OK' "
-            "AND a.action IN ('admin_create_backup','admin_restore_backup') GROUP BY a.target"
+            "AND a.action IN ('admin_create_backup','admin_scheduled_backup','admin_restore_backup') GROUP BY a.target"
         )
         timestamps = {row["target"]: row for row in cursor.fetchall()}
         for row in rows:
             row.update(timestamps.get(row["backup_id"], {}))
-        return {"rows": rows, "restore_database": os.getenv("DENTAL_RESTORE_DB", "")}
+        cursor.execute(
+            "SELECT occurred_at,outcome,target FROM admin_audit "
+            "WHERE action='admin_scheduled_backup' ORDER BY id DESC LIMIT 1"
+        )
+        scheduled_run = cursor.fetchone()
+        return {"rows": rows, "restore_database": os.getenv("DENTAL_RESTORE_DB", ""),
+                "backup_hour": policy(cursor, "backup_hour"), "scheduled_run": scheduled_run}
     if action == "create_backup":
         return admin_backup.create_backup()
     if action == "restore_backup":
         return admin_backup.restore_backup(cursor, string(data, "backup_id", 60),
                                            string(data, "confirm_database", 64))
     raise ValueError("Thao tác quản trị không hợp lệ.")
+
+
+def run_due_backup():
+    with get_connection() as connection, connection.cursor() as cursor:
+        hour = policy(cursor, "backup_hour")
+        if hour < 0:
+            return
+        cursor.execute("SELECT HOUR(NOW()) AS hour")
+        if cursor.fetchone()["hour"] < hour:
+            return
+        cursor.execute("SELECT GET_LOCK(CONCAT('dental-backup:',MD5(DATABASE())),0) AS acquired")
+        if cursor.fetchone()["acquired"] != 1:
+            return
+        try:
+            cursor.execute(
+                "SELECT id FROM admin_audit WHERE action='admin_scheduled_backup' "
+                "AND occurred_at >= CURRENT_DATE LIMIT 1"
+            )
+            if cursor.fetchone():
+                return
+            try:
+                backup = admin_backup.create_backup()
+                outcome, target = "OK", backup["backup_id"]
+            except (OSError, RuntimeError, ValueError):
+                outcome, target = "ERROR", None
+            cursor.execute(
+                "INSERT INTO admin_audit(action,outcome,target) VALUES('admin_scheduled_backup',%s,%s)",
+                (outcome, target),
+            )
+            connection.commit()
+        finally:
+            cursor.execute("SELECT RELEASE_LOCK(CONCAT('dental-backup:',MD5(DATABASE())))")

@@ -18,6 +18,7 @@ from client.models.management.management_model import ManagementModel
 from client.views.management.management_main_window import ManagementMainWindow
 from client.views.system_admin import AdminWindow
 from client.views.recruitment import RecruitmentWindow
+from client.views.staff_theme import staff_palette
 
 # Patient
 from client.views.patient.main_window import PatientMainWindow
@@ -39,10 +40,14 @@ from client.views.reception.main_window import ReceptionMainWindow
 from client.views.nurse.main_window import NurseMainWindow
 class PatientLoginWindow(QMainWindow):
 
-    def __init__(self):
+    def __init__(self, *, allowed_roles=None, module_name=None):
         super().__init__()
-
-        self.setWindowTitle("Dental Care - Đăng nhập")
+        self.allowed_roles = allowed_roles
+        self.module_name = module_name
+        title = f"Đăng nhập {module_name}" if module_name else "Đăng nhập"
+        self.setWindowTitle(f"Dental Care - {title}")
+        if allowed_roles is not None:
+            self.setPalette(staff_palette(self.palette()))
         self.setFixedSize(1000, 700)
 
         # ==============================================
@@ -71,6 +76,10 @@ class PatientLoginWindow(QMainWindow):
             self.auth_controller
         )
 
+        if allowed_roles is not None:
+            self.login_page.subtitle.setText(module_name)
+            self.login_page.register_button.hide()
+            self.login_page.forgot_button.hide()
         self.setCentralWidget(
             self.login_page
         )
@@ -94,6 +103,12 @@ class PatientLoginWindow(QMainWindow):
         # ==========================================
         # PATIENT - GIỮ NGUYÊN PHẦN BỆNH NHÂN
         # ==========================================
+
+        if self.allowed_roles is not None and role not in self.allowed_roles:
+            self.auth_controller.logout()
+            self.login_page.password_input.clear()
+            QMessageBox.warning(self, "Sai phân hệ", f"Tài khoản này không thuộc {self.module_name}.")
+            return
 
         if role == "SYSTEM_ADMIN":
             window = AdminWindow(AdminModel(self.socket_service), user_data)
@@ -230,13 +245,16 @@ class PatientLoginWindow(QMainWindow):
 # MAIN
 # ==============================================
 
-def main():
+def main(*, allowed_roles=None, module_name=None):
 
     app = QApplication(sys.argv)
 
     app.setStyle("Fusion")
 
-    window = PatientLoginWindow()
+    if allowed_roles is not None:
+        app.setPalette(staff_palette(app.palette()))
+
+    window = PatientLoginWindow(allowed_roles=allowed_roles, module_name=module_name)
 
     window.show()
 

@@ -13,7 +13,7 @@ MOD-10 dùng màn đăng nhập chung của Dental Care và gửi yêu cầu t�
    Các migration tạo bảng còn thiếu. Để có hồ sơ hiển thị trong hàng chờ, nhân sự
    tạo ứng viên, ghi kết quả đạt và chuyển hồ sơ cho quản lý.
 3. Thiết lập tài khoản quản trị gốc theo [README_ADMIN.md](README_ADMIN.md). Từ **Tài khoản và vai trò**, tạo tài khoản **HR_STAFF** và **CLINIC_MANAGER** hoặc **CLINIC_OWNER**.
-4. Chạy `python -m server.socket_server` và `python -m client.patient_main`. Vai trò trong tài khoản xác định màn hình sau khi đăng nhập.
+4. Chạy `python -m server.socket_server` và `python -m client.recruitment_main`. Client này dùng tài khoản nhân sự, quản lý hoặc chủ phòng khám.
 
 ## Quy trình
 
@@ -41,3 +41,19 @@ hoạt động. Quản lý hiện có mặc định giữ quyền duyệt đến
 thay đổi. Quyền này chỉ áp dụng cho hồ sơ đã chuyển duyệt. Các tài khoản đặc
 quyền, mật khẩu và nhóm chức năng MOD-11 tiếp tục do Quản trị hệ thống quản lý.
 Chạy lại migration MOD-10 khi nâng cấp để tạo bảng lưu quyền.
+
+### Hồ sơ, lịch và phê duyệt
+
+MOD-10 có ba mục trong cùng Client. **Hồ sơ ứng viên** tiếp nhận và cập nhật
+hồ sơ. **Lịch phỏng vấn** xem theo tuần, đổi lịch và ghi nhận kết quả.
+**Theo dõi phê duyệt** chuyển hồ sơ đạt và theo dõi quyết định của quản lý.
+
+Trong MOD-11, tạo danh mục **Vị trí tuyển dụng** để Nhân sự chọn vị trí đang
+sử dụng. Có thể tạo danh mục **Phòng phỏng vấn** để chọn nhanh địa điểm.
+Người phỏng vấn được chọn trong danh sách nhân viên đang hoạt động. Máy
+chủ kiểm tra cả người và địa điểm trong cùng khung 30 phút.
+
+Chủ phòng khám dùng **Quyền quản lý** để cấp hoặc thu hồi ba nhóm quyền
+của quản lý: tuyển dụng, theo dõi hoạt động và vật tư. Quyền trên tài khoản
+quản trị tiếp tục thuộc MOD-11. Chạy lại migration MOD-10 để thêm các bảng
+đặt phòng và phân quyền quản lý.
