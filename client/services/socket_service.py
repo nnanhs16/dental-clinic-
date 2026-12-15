@@ -348,6 +348,16 @@ class SocketService:
             }
         )
 
+        # ==================== ACCOUNTING ====================
+
+    def get_accounting_dashboard(self, from_date=None, to_date=None):
+        return self._call(
+            "accounting_dashboard",
+            {
+                "from_date": from_date,
+                "to_date": to_date
+            }
+        )
     def update_reception_patient(self, patient_id, data):
         return self._call(
             "reception_update_patient",
@@ -480,4 +490,10 @@ class SocketService:
                 "status": status
             }
         )
+    def get_accounting_invoice_form_data(self):
+        return self._call("accounting_invoice_form_data", {})
+
+
+    def create_accounting_invoice(self, payload):
+        return self._call("accounting_create_invoice", payload)
 

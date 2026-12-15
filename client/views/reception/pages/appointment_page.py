@@ -1,5 +1,6 @@
 
 from datetime import date
+from tkinter import dialog
 
 from PySide6.QtWidgets import (
     QWidget,
@@ -728,10 +729,13 @@ class AppointmentPage(QWidget):
         form = QFormLayout(dialog)
 
         patient_search = QLineEdit()
-        patient_search.setPlaceholderText("Nhập mã BN, họ tên hoặc số điện thoại")
+        patient_search.setPlaceholderText(
+            "Nhập mã BN, họ tên hoặc số điện thoại để tìm..."
+        )
+
         patient_combo = QComboBox()
         patient_combo.setMinimumWidth(300)
-        search_button = QPushButton("Tìm bệnh nhân")
+        patient_combo.setEditable(False)
 
         doctor_combo = QComboBox()
         service_combo = QComboBox()
@@ -744,8 +748,7 @@ class AppointmentPage(QWidget):
         reason_edit.setFixedHeight(75)
 
         form.addRow("Tìm bệnh nhân:", patient_search)
-        form.addRow("Kết quả:", patient_combo)
-        form.addRow("", search_button)
+        form.addRow("Chọn bệnh nhân:", patient_combo)
         form.addRow("Bác sĩ:", doctor_combo)
         form.addRow("Dịch vụ:", service_combo)
         form.addRow("Ngày giờ khám:", datetime_edit)
@@ -811,10 +814,15 @@ class AppointmentPage(QWidget):
             else:
                 QMessageBox.warning(dialog, "Không thể tạo lịch", result.get("message", "Tạo lịch hẹn thất bại."))
 
-        search_button.clicked.connect(search_patients)
+        # Tự động tìm bệnh nhân khi nhập nội dung
+        patient_search.textChanged.connect(search_patients)
+
         doctor_combo.currentIndexChanged.connect(load_services)
         save_button.clicked.connect(save_appointment)
         cancel_button.clicked.connect(dialog.reject)
+
+        # Tự tải danh sách bệnh nhân khi mở form
         load_doctors()
         search_patients()
+
         dialog.exec()
