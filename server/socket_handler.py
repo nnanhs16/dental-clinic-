@@ -337,8 +337,19 @@ class SocketRequestHandler:
         except (PermissionError, ValueError) as exc:
             result, outcome = _fail(str(exc)), "DENIED"
         except Exception as exc:
-            print(f"[SERVER ERROR] {action[:80]}: {type(exc).__name__}")
-            result, outcome = _fail("Server không xử lý được yêu cầu. Kiểm tra kết nối và cấu hình cơ sở dữ liệu."), "ERROR"
+            import traceback
+
+            print(
+                f"[SERVER ERROR] {action[:80]}: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            traceback.print_exc()
+
+            result, outcome = _fail(
+                "Server không thể xử lý yêu cầu. "
+                "Vui lòng kiểm tra dữ liệu hoặc kết nối database.",
+                "ERROR"
+            )
 
         staff_mutation = staff_action and action not in staff_reads
         legacy_mutation = logged_user and outcome == "OK" and action.startswith((
@@ -353,6 +364,275 @@ class SocketRequestHandler:
         return result
 
     def _dispatch(self, cursor, connection, action, data, user_id):
+
+        # ==================== ACCOUNTING: INVOICE ====================
+        if action == "accounting_invoice_form_data":
+            _require_receptionist(cursor, user_id)
+
+            cursor.execute("""
+                SELECT id, patient_code, full_name
+                FROM patients
+                ORDER BY full_name, id
+            """)
+            patients = cursor.fetchall() or []
+
+            cursor.execute("""
+                SELECT id, name, category, price, duration
+                FROM services
+                WHERE is_active = 1
+                ORDER BY name, id
+            """)
+            services = cursor.fetchall() or []
+
+            # Chuyển Decimal thành số để JSON socket serialize được.
+            for service in services:
+                service["price"] = float(service.get("price") or 0)
+
+            return _ok(
+                {"patients": patients, "services": services},
+                "Đã tải danh sách bệnh nhân và dịch vụ."
+            )
+
+        if action == "accounting_create_invoice":
+            _require_receptionist(cursor, user_id)
+
+            from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+            import secrets
+            from datetime import datetime
+
+            patient_id = data.get("patient_id")
+            raw_items = data.get("items")
+            note = str(data.get("note", "")).strip()
+            payment_method = str(data.get("payment_method", "CASH")).strip().upper()
+            allowed_methods = {"CASH", "BANK_TRANSFER", "CARD", "OTHER"}
+
+            if not patient_id:
+                return _fail("Vui lòng chọn bệnh nhân.")
+            if not isinstance(raw_items, list) or not raw_items:
+                return _fail("Hóa đơn phải có ít nhất một dịch vụ.")
+            if payment_method not in allowed_methods:
+                return _fail("Phương thức thanh toán không hợp lệ.")
+
+            try:
+                discount = Decimal(str(data.get("discount", 0))).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                paid_amount = Decimal(str(data.get("paid_amount", 0))).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+            except (InvalidOperation, TypeError, ValueError):
+                return _fail("Số tiền giảm giá hoặc thanh toán không hợp lệ.")
+
+            if discount < 0 or paid_amount < 0:
+                return _fail("Số tiền không được âm.")
+
+            cursor.execute(
+                "SELECT id, patient_code FROM patients WHERE id=%s",
+                (patient_id,)
+            )
+            patient = cursor.fetchone()
+            if not patient:
+                return _fail("Không tìm thấy bệnh nhân đã chọn.")
+
+            # Lấy giá dịch vụ trực tiếp từ DB, không tin đơn giá gửi từ Client.
+            normalized_items = []
+            subtotal = Decimal("0.00")
+            for item in raw_items:
+                service_id = item.get("service_id")
+                try:
+                    quantity = int(item.get("quantity", 1))
+                except (TypeError, ValueError):
+                    return _fail("Số lượng dịch vụ không hợp lệ.")
+                if not service_id or quantity < 1 or quantity > 100:
+                    return _fail("Dịch vụ hoặc số lượng không hợp lệ.")
+
+                cursor.execute(
+                    "SELECT id, name, price FROM services WHERE id=%s AND is_active=1",
+                    (service_id,)
+                )
+                service = cursor.fetchone()
+                if not service:
+                    return _fail(f"Dịch vụ ID {service_id} không tồn tại hoặc đã ngừng hoạt động.")
+
+                unit_price = Decimal(str(service["price"])).quantize(Decimal("0.01"))
+                line_total = (unit_price * quantity).quantize(Decimal("0.01"))
+                subtotal += line_total
+                normalized_items.append({
+                    "service_id": service["id"],
+                    "description": service["name"],
+                    "quantity": quantity,
+                    "unit_price": unit_price,
+                    "line_total": line_total,
+                })
+
+            if discount > subtotal:
+                return _fail("Giảm giá không được lớn hơn tổng tiền dịch vụ.")
+
+            total_amount = (subtotal - discount).quantize(Decimal("0.01"))
+            # Theo nghiệp vụ dự án: tạo hóa đơn là tự động thanh toán đủ
+            paid_amount = total_amount
+
+            balance = Decimal("0.00")
+
+            if total_amount > 0:
+                invoice_status = "PAID"
+            else:
+                invoice_status = "UNPAID"
+
+            stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+            invoice_code = "HD" + stamp + secrets.token_hex(2).upper()
+            cursor.execute("""
+                INSERT INTO invoices
+                    (invoice_code, patient_id, subtotal, discount, total_amount,
+                     paid_amount, balance, status, note, created_by, issued_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(6))
+            """, (
+                invoice_code, patient_id, subtotal, discount, total_amount,
+                paid_amount, balance, invoice_status, note or None, user_id
+            ))
+            invoice_id = cursor.lastrowid
+
+            for item in normalized_items:
+                cursor.execute("""
+                    INSERT INTO invoice_items
+                        (invoice_id, service_id, description, quantity, unit_price, line_total)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                """, (
+                    invoice_id, item["service_id"], item["description"],
+                    item["quantity"], item["unit_price"], item["line_total"]
+                ))
+
+            payment_code = None
+            if paid_amount > 0:
+                payment_code = "GD" + stamp + secrets.token_hex(2).upper()
+                cursor.execute("""
+                    INSERT INTO payments
+                        (payment_code, invoice_id, amount, payment_method,
+                         note, received_by, paid_at, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, NOW(6), NOW(6))
+                """, (
+                    payment_code, invoice_id, paid_amount, payment_method,
+                    note or None, user_id
+                ))
+
+            return _ok({
+                "invoice_id": invoice_id,
+                "invoice_code": invoice_code,
+                "payment_code": payment_code,
+                "subtotal": float(subtotal),
+                "discount": float(discount),
+                "total_amount": float(total_amount),
+                "paid_amount": float(paid_amount),
+                "balance": float(balance),
+                "status": invoice_status,
+            }, "Đã tạo hóa đơn và ghi nhận khoản thanh toán.")
+
+        # ==================== ACCOUNTING ====================
+        if action == "accounting_dashboard":
+            _require_receptionist(cursor, user_id)
+
+            from_date = str(data.get("from_date", "")).strip()
+            to_date = str(data.get("to_date", "")).strip()
+
+            # Mặc định thống kê trong ngày hiện tại.
+            if not from_date:
+                from_date = date.today().isoformat()
+            if not to_date:
+                to_date = date.today().isoformat()
+
+            try:
+                date.fromisoformat(from_date)
+                date.fromisoformat(to_date)
+            except ValueError:
+                return _fail("Khoảng thời gian không hợp lệ.")
+
+            if from_date > to_date:
+                return _fail("Ngày bắt đầu không được sau ngày kết thúc.")
+
+            # Tổng hóa đơn, tiền đã thu và công nợ.
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS invoice_count,
+                    COALESCE(SUM(total_amount), 0) AS total_revenue,
+                    COALESCE(SUM(balance), 0) AS total_debt
+                FROM invoices
+                WHERE DATE(issued_at) BETWEEN %s AND %s
+                """,
+                (from_date, to_date)
+            )
+            invoice_summary = cursor.fetchone() or {}
+
+            # Tiền thực thu trong khoảng thời gian.
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS payment_count,
+                    COALESCE(SUM(amount), 0) AS collected_amount
+                FROM payments
+                WHERE DATE(paid_at) BETWEEN %s AND %s
+                """,
+                (from_date, to_date)
+            )
+            payment_summary = cursor.fetchone() or {}
+
+            
+            # Tiền thực thu riêng trong ngày hiện tại.
+            cursor.execute(
+                """
+                SELECT COALESCE(SUM(amount), 0) AS today_collected
+                FROM payments
+                WHERE DATE(paid_at) = CURDATE()
+                """
+            )
+            today_summary = cursor.fetchone() or {}
+            
+
+
+            # Danh sách giao dịch gần nhất.
+            cursor.execute(
+                """
+                SELECT
+                    p.id,
+                    p.payment_code,
+                    p.amount,
+                    p.payment_method,
+                    p.paid_at,
+                    i.invoice_code,
+                    i.status AS invoice_status,
+                    i.balance AS invoice_balance,
+                    pt.patient_code,
+                    pt.full_name AS patient_name
+                FROM payments p
+                JOIN invoices i ON i.id = p.invoice_id
+                JOIN patients pt ON pt.id = i.patient_id
+                WHERE DATE(p.paid_at) BETWEEN %s AND %s
+                ORDER BY p.paid_at DESC, p.id DESC
+                LIMIT 10
+                """,
+                (from_date, to_date)
+            )
+            recent_payments = cursor.fetchall() or []
+
+            return _ok(
+                {
+                    "from_date": from_date,
+                    "to_date": to_date,
+                    "invoice_count": invoice_summary.get("invoice_count", 0),
+                    "total_revenue": invoice_summary.get("total_revenue", 0),
+
+                    # Tổng tiền thanh toán phát sinh trong khoảng ngày lọc
+                    "total_paid": payment_summary.get("collected_amount", 0),
+
+                    "total_debt": invoice_summary.get("total_debt", 0),
+                    "payment_count": payment_summary.get("payment_count", 0),
+                    "collected_amount": payment_summary.get("collected_amount", 0),
+                    "today_collected": today_summary.get("today_collected", 0),
+                    "recent_payments": recent_payments
+                },
+                "Đã tải dữ liệu tổng quan kế toán."
+            )
+
         if action.startswith("mgmt_"):
             return self.management.handle(cursor, action, data, user_id)
         if action.startswith("admin_"):
@@ -447,7 +727,11 @@ class SocketRequestHandler:
                         DISTINCT s.name
                         ORDER BY s.id
                         SEPARATOR '|||'
+<<<<<<< HEAD
                     ) AS service_names
+=======
+                    ) AS service_data
+>>>>>>> feature/MOD-02-reception-04-nursing-rebuild
                 FROM users AS u
                 LEFT JOIN doctor_profiles AS dp
                     ON dp.doctor_id = u.id
@@ -484,12 +768,26 @@ class SocketRequestHandler:
                     ) if part
                 ).strip()
 
-                raw_services = row.get("service_names") or ""
-                services = [
-                    service.strip()
-                    for service in raw_services.split("|||")
-                    if service.strip()
-                ]
+                raw_services = row.get("service_data") or ""
+
+                services = []
+                service_names = []
+
+                for item in raw_services.split("|||"):
+                    if not item.strip():
+                        continue
+
+                    service_id, separator, service_name = item.partition(":::")
+
+                    if separator and service_id.strip():
+                        services.append({
+                            "id": int(service_id.strip()),
+                            "service_id": int(service_id.strip()),
+                            "name": service_name.strip(),
+                            "service_name": service_name.strip()
+                        })
+
+                        service_names.append(service_name.strip())
 
                 specialty = row.get("specialty") or ""
 
@@ -511,8 +809,8 @@ class SocketRequestHandler:
 
                     # Danh sach dich vu va chuoi hien thi.
                     "services": services,
-                    "service_names": services,
-                    "services_text": ", ".join(services),
+                    "service_names": service_names,
+                    "services_text": ", ".join(service_names),
                 })
 
             return _ok(

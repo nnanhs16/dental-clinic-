@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 
 from PySide6.QtWidgets import (
     QWidget,
@@ -331,7 +332,7 @@ class CreatePatientDialog(QDialog):
             QMessageBox.warning(
                 self,
                 "Không thể kiểm tra",
-                result.get("message", "Không thể kiểm tra số điện thoại.")
+                "Không thể kiểm tra số điện thoại. Vui lòng thử lại."
             )
             return
 
@@ -647,7 +648,7 @@ class PatientPage(QWidget):
             self.patients = []
             self.render_patients([])
             self.status_label.setText(
-                result.get("message", "Không thể tải danh sách bệnh nhân.")
+                "Không thể tải danh sách bệnh nhân. Vui lòng thử lại."
             )
             return
 
@@ -655,7 +656,7 @@ class PatientPage(QWidget):
         self.render_patients(self.patients)
 
         self.status_label.setText(
-            result.get("message", "Tải danh sách bệnh nhân thành công.")
+            f"Tìm thấy {len(self.patients)} hồ sơ bệnh nhân."
         )
 
 
@@ -727,14 +728,14 @@ class PatientPage(QWidget):
             QMessageBox.warning(
                 self,
                 "Cập nhật thất bại",
-                result.get("message", "Không thể cập nhật hồ sơ.")
+                "Cập nhật hồ sơ bệnh nhân không thành công. Vui lòng kiểm tra lại thông tin."
             )
             return
 
         QMessageBox.information(
             self,
             "Thành công",
-            result.get("message", "Cập nhật hồ sơ thành công.")
+            "Cập nhật thông tin bệnh nhân thành công."
         )
 
         # Xóa từ khóa để tải lại toàn bộ danh sách
@@ -761,14 +762,14 @@ class PatientPage(QWidget):
             QMessageBox.warning(
                 self,
                 "Không thể tạo hồ sơ",
-                result.get("message", "Có lỗi xảy ra.")
+                "Tạo hồ sơ bệnh nhân không thành công. Vui lòng kiểm tra lại thông tin."
             )
             return
 
         QMessageBox.information(
             self,
             "Thành công",
-            result.get("message", "Đã tạo hồ sơ bệnh nhân.")
+            "Tạo hồ sơ bệnh nhân thành công."
         )
 
         # Tải lại danh sách bằng số điện thoại vừa tạo.
