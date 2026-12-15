@@ -124,6 +124,19 @@ def _require_assistant(cursor, user_id):
 
     return user
 
+
+def _parse_assistant_integer(value, label, minimum):
+    try:
+        if isinstance(value, bool):
+            raise ValueError
+        parsed = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} phải là số nguyên hợp lệ.") from None
+    if parsed < minimum or str(value).strip() != str(parsed):
+        raise ValueError(f"{label} phải lớn hơn hoặc bằng {minimum}.")
+    return parsed
+
+
 def _as_mysql_datetime(value):
     """Chuyển ISO datetime từ Client về giờ Việt Nam trước khi lưu MySQL DATETIME."""
     if not value:
@@ -1131,14 +1144,18 @@ class SocketRequestHandler:
                 return _fail("Số lượng thiết bị không hợp lệ.")
 
             appointment_id = data.get("appointment_id") or None
+            if appointment_id:
+                appointment_id = _parse_assistant_integer(
+                    appointment_id, "Mã lịch hẹn", 1
+                )
             if not equipment_name or len(equipment_name) > 150:
                 return _fail("Vui lòng nhập tên thiết bị hợp lệ.")
             if report_type not in ("MISSING", "DAMAGED"):
                 return _fail("Loại báo cáo thiết bị không hợp lệ.")
-            if quantity <= 0:
+            if quantity <= 0 or str(data.get("quantity", 1)).strip() != str(quantity):
                 return _fail("Số lượng phải lớn hơn 0.")
-            if not description:
-                return _fail("Vui lòng mô tả tình trạng thiết bị.")
+            if not description or len(description) > 2000:
+                return _fail("Vui lòng nhập mô tả tình trạng thiết bị không quá 2000 ký tự.")
 
             if appointment_id:
                 cursor.execute(
@@ -1207,10 +1224,15 @@ class SocketRequestHandler:
 
             if not receiver_name or len(receiver_name) > 150:
                 return _fail("Vui lòng nhập tên người nhận hợp lệ.")
-            if not isinstance(items, list) or not items:
+            if len(handover_note) > 2000:
+                return _fail("Ghi chú bàn giao không được vượt quá 2000 ký tự.")
+            if not isinstance(items, list) or not items or len(items) > 100:
                 return _fail("Phiếu bàn giao phải có ít nhất một thiết bị.")
 
             if appointment_id:
+                appointment_id = _parse_assistant_integer(
+                    appointment_id, "Mã lịch hẹn", 1
+                )
                 cursor.execute(
                     """
                     SELECT appointment_id
@@ -1231,15 +1253,17 @@ class SocketRequestHandler:
                 condition = str(item.get("condition_status", "GOOD")).strip().upper()
                 note = str(item.get("note", "")).strip()
                 try:
-                    quantity = int(item.get("quantity", 1))
-                except (TypeError, ValueError):
-                    return _fail("Số lượng thiết bị bàn giao không hợp lệ.")
+                    quantity = _parse_assistant_integer(
+                        item.get("quantity", 1), "Số lượng thiết bị bàn giao", 1
+                    )
+                except ValueError as exc:
+                    return _fail(str(exc))
                 if not name or len(name) > 150:
                     return _fail("Tên thiết bị bàn giao không hợp lệ.")
-                if quantity <= 0:
-                    return _fail("Số lượng thiết bị bàn giao phải lớn hơn 0.")
                 if condition not in allowed_conditions:
                     return _fail("Tình trạng thiết bị bàn giao không hợp lệ.")
+                if len(note) > 1000:
+                    return _fail("Ghi chú thiết bị không được vượt quá 1000 ký tự.")
                 normalized_items.append((name, quantity, condition, note or None))
 
             cursor.execute(
@@ -1338,11 +1362,17 @@ class SocketRequestHandler:
             report_type = str(data.get("report_type", "LOW_STOCK")).strip().upper()
             description = str(data.get("description", "")).strip()
             try:
-                current_quantity = int(data.get("current_quantity", 0))
-                minimum_quantity = int(data.get("minimum_quantity", 0))
-                requested_quantity = int(data.get("requested_quantity", 0))
-            except (TypeError, ValueError):
-                return _fail("Số lượng vật tư phải là số nguyên.")
+                current_quantity = _parse_assistant_integer(
+                    data.get("current_quantity", 0), "Số lượng hiện tại", 0
+                )
+                minimum_quantity = _parse_assistant_integer(
+                    data.get("minimum_quantity", 0), "Mức tồn tối thiểu", 0
+                )
+                requested_quantity = _parse_assistant_integer(
+                    data.get("requested_quantity", 0), "Số lượng đề nghị", 0
+                )
+            except ValueError as exc:
+                return _fail(str(exc))
 
             allowed_types = {"LOW_STOCK", "OUT_OF_STOCK", "RESTOCK"}
             if not supply_name or len(supply_name) > 150:
@@ -1355,12 +1385,14 @@ class SocketRequestHandler:
                 return _fail("Số lượng vật tư không được âm.")
             if report_type == "OUT_OF_STOCK" and current_quantity != 0:
                 return _fail("Báo cáo hết vật tư yêu cầu số lượng hiện tại bằng 0.")
+            if report_type == "LOW_STOCK" and current_quantity == 0:
+                return _fail("Vật tư đã hết, hãy chọn loại báo cáo 'Đã hết'.")
             if report_type == "LOW_STOCK" and current_quantity > minimum_quantity:
                 return _fail("Số lượng hiện tại không thấp hơn mức tối thiểu.")
-            if report_type in ("LOW_STOCK", "OUT_OF_STOCK") and requested_quantity <= 0:
+            if requested_quantity <= 0:
                 return _fail("Vui lòng nhập số lượng vật tư cần bổ sung.")
-            if report_type == "RESTOCK" and requested_quantity <= 0:
-                return _fail("Vui lòng nhập số lượng vật tư đã bổ sung.")
+            if len(description) > 2000:
+                return _fail("Mô tả báo cáo không được vượt quá 2000 ký tự.")
 
             cursor.execute(
                 """

@@ -148,7 +148,7 @@ class EquipmentReportsPage(QWidget):
         )
 
         self.table = QTableWidget()
-        self.table.setColumnCount(7)
+        self.table.setColumnCount(8)
         self.table.setHorizontalHeaderLabels([
             "Mã báo cáo",
             "Lịch hẹn",
@@ -156,6 +156,7 @@ class EquipmentReportsPage(QWidget):
             "Loại báo cáo",
             "Số lượng",
             "Trạng thái",
+            "Ghi chú xử lý",
             "Ngày tạo"
         ])
 
@@ -440,6 +441,7 @@ class EquipmentReportsPage(QWidget):
                 type_labels.get(report_type, report_type),
                 self.get_value(row, "quantity"),
                 status_labels.get(status, status),
+                self.get_value(row, "resolution_note"),
                 self.get_value(row, "created_at"),
             ]
 

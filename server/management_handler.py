@@ -181,6 +181,11 @@ class ManagementRequestHandler:
             "mgmt_purchase_requests": (ALL_MGMT_ROLES, self._list_purchase_requests),
             "mgmt_create_purchase_request": (ALL_MGMT_ROLES, self._create_purchase_request),
             "mgmt_review_purchase_request": (EXECUTIVE_ROLES, self._review_purchase_request),
+            "mgmt_assistant_equipment_reports": (EXECUTIVE_ROLES, self._list_assistant_equipment_reports),
+            "mgmt_update_assistant_equipment_report": (EXECUTIVE_ROLES, self._update_assistant_equipment_report),
+            "mgmt_assistant_equipment_handovers": (EXECUTIVE_ROLES, self._list_assistant_equipment_handovers),
+            "mgmt_assistant_supply_reports": (EXECUTIVE_ROLES, self._list_assistant_supply_reports),
+            "mgmt_update_assistant_supply_report": (EXECUTIVE_ROLES, self._update_assistant_supply_report),
             "mgmt_hr_report": (ALL_MGMT_ROLES, self._hr_report),
             "mgmt_executive_report": (EXECUTIVE_ROLES, self._executive_report),
             "mgmt_admin_records": (ALL_MGMT_ROLES, self._list_admin_records),
@@ -1267,6 +1272,139 @@ class ManagementRequestHandler:
                 )
 
         return _ok({"id": request_id, "status": new_status}, "Đã cập nhật phê duyệt đề xuất mua sắm.")
+
+    def _list_assistant_equipment_reports(self, cursor, data, user):
+        cursor.execute(
+            "SELECT r.id,r.assistant_id,u.username AS assistant_username,"
+            "r.appointment_id,r.equipment_name,r.report_type,r.quantity,"
+            "r.description,r.status,r.resolution_note,r.created_at,r.updated_at "
+            "FROM assistant_equipment_reports r "
+            "JOIN users u ON u.id=r.assistant_id "
+            "ORDER BY r.created_at DESC,r.id DESC LIMIT 500"
+        )
+        return _ok(cursor.fetchall(), "Đã tải báo cáo dụng cụ của phụ tá.")
+
+    def _update_assistant_equipment_report(self, cursor, data, user):
+        report_id = _parse_int(data.get("report_id") or data.get("id"), "Mã báo cáo", min_value=1)
+        status = str(data.get("status") or "").strip().upper()
+        note = str(data.get("resolution_note") or "").strip()
+        allowed_statuses = {"PENDING", "PROCESSING", "RESOLVED", "REJECTED"}
+        if status not in allowed_statuses:
+            return _fail("Trạng thái báo cáo dụng cụ không hợp lệ.")
+        if len(note) > 2000:
+            return _fail("Ghi chú xử lý không được vượt quá 2000 ký tự.")
+        if status == "REJECTED" and not note:
+            return _fail("Vui lòng nhập lý do từ chối báo cáo.")
+
+        cursor.execute(
+            "SELECT status FROM assistant_equipment_reports WHERE id=%s FOR UPDATE",
+            (report_id,),
+        )
+        existing = cursor.fetchone()
+        if not existing:
+            return _fail("Không tìm thấy báo cáo dụng cụ.")
+        transitions = {
+            "PENDING": {"PENDING", "PROCESSING", "RESOLVED", "REJECTED"},
+            "PROCESSING": {"PROCESSING", "RESOLVED", "REJECTED"},
+        }
+        current_status = str(existing.get("status") or "").upper()
+        if status not in transitions.get(current_status, set()):
+            return _fail(f"Không thể chuyển báo cáo từ {current_status} sang {status}.")
+
+        cursor.execute(
+            "UPDATE assistant_equipment_reports SET status=%s,resolution_note=%s,"
+            "updated_at=NOW() WHERE id=%s AND status=%s",
+            (status, note or None, report_id, current_status),
+        )
+        if not cursor.rowcount:
+            return _fail("Báo cáo vừa được cập nhật. Vui lòng tải lại danh sách.")
+        return _ok({"id": report_id, "status": status}, "Đã cập nhật báo cáo dụng cụ.")
+
+    def _list_assistant_equipment_handovers(self, cursor, data, user):
+        cursor.execute(
+            "SELECT h.id,h.assistant_id,u.username AS assistant_username,"
+            "h.appointment_id,h.handover_date,h.receiver_name,h.handover_note,"
+            "h.status,h.confirmed_at,h.created_at,i.id AS item_id,"
+            "i.equipment_name,i.quantity,i.condition_status,i.note AS item_note "
+            "FROM assistant_equipment_handover h "
+            "JOIN users u ON u.id=h.assistant_id "
+            "LEFT JOIN assistant_equipment_handover_items i ON i.handover_id=h.id "
+            "ORDER BY h.created_at DESC,h.id DESC,i.id"
+        )
+        handovers = []
+        by_id = {}
+        for row in cursor.fetchall():
+            handover_id = row["id"]
+            handover = by_id.get(handover_id)
+            if handover is None:
+                handover = {
+                    key: row.get(key)
+                    for key in (
+                        "id", "assistant_id", "assistant_username", "appointment_id",
+                        "handover_date", "receiver_name", "handover_note", "status",
+                        "confirmed_at", "created_at",
+                    )
+                }
+                handover["items"] = []
+                by_id[handover_id] = handover
+                handovers.append(handover)
+            if row.get("item_id") is not None:
+                handover["items"].append({
+                    "id": row["item_id"],
+                    "equipment_name": row.get("equipment_name"),
+                    "quantity": row.get("quantity"),
+                    "condition_status": row.get("condition_status"),
+                    "note": row.get("item_note"),
+                })
+        return _ok(handovers, "Đã tải lịch sử bàn giao dụng cụ.")
+
+    def _list_assistant_supply_reports(self, cursor, data, user):
+        cursor.execute(
+            "SELECT r.id,r.assistant_id,u.username AS assistant_username,"
+            "r.supply_name,r.current_quantity,r.minimum_quantity,"
+            "r.requested_quantity,r.unit,r.report_type,r.description,"
+            "r.status,r.resolution_note,r.created_at,r.updated_at "
+            "FROM assistant_supply_reports r "
+            "JOIN users u ON u.id=r.assistant_id "
+            "ORDER BY r.created_at DESC,r.id DESC LIMIT 500"
+        )
+        return _ok(cursor.fetchall(), "Đã tải báo cáo vật tư của phụ tá.")
+
+    def _update_assistant_supply_report(self, cursor, data, user):
+        report_id = _parse_int(data.get("report_id") or data.get("id"), "Mã báo cáo", min_value=1)
+        status = str(data.get("status") or "").strip().upper()
+        note = str(data.get("resolution_note") or "").strip()
+        allowed_statuses = {"PENDING", "PROCESSING", "COMPLETED", "REJECTED"}
+        if status not in allowed_statuses:
+            return _fail("Trạng thái báo cáo vật tư không hợp lệ.")
+        if len(note) > 2000:
+            return _fail("Ghi chú xử lý không được vượt quá 2000 ký tự.")
+        if status == "REJECTED" and not note:
+            return _fail("Vui lòng nhập lý do từ chối báo cáo.")
+
+        cursor.execute(
+            "SELECT status FROM assistant_supply_reports WHERE id=%s FOR UPDATE",
+            (report_id,),
+        )
+        existing = cursor.fetchone()
+        if not existing:
+            return _fail("Không tìm thấy báo cáo vật tư.")
+        transitions = {
+            "PENDING": {"PENDING", "PROCESSING", "COMPLETED", "REJECTED"},
+            "PROCESSING": {"PROCESSING", "COMPLETED", "REJECTED"},
+        }
+        current_status = str(existing.get("status") or "").upper()
+        if status not in transitions.get(current_status, set()):
+            return _fail(f"Không thể chuyển báo cáo từ {current_status} sang {status}.")
+
+        cursor.execute(
+            "UPDATE assistant_supply_reports SET status=%s,resolution_note=%s,"
+            "updated_at=NOW() WHERE id=%s AND status=%s",
+            (status, note or None, report_id, current_status),
+        )
+        if not cursor.rowcount:
+            return _fail("Báo cáo vừa được cập nhật. Vui lòng tải lại danh sách.")
+        return _ok({"id": report_id, "status": status}, "Đã cập nhật báo cáo vật tư.")
 
     # ==========================================================
     # 6. BÁO CÁO TÌNH HÌNH NHÂN SỰ & ĐIỀU HÀNH
