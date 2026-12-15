@@ -28,3 +28,11 @@ CREATE TABLE IF NOT EXISTS admin_audit (
     KEY idx_admin_audit_time (occurred_at),
     KEY idx_admin_audit_actor (user_id, occurred_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS admin_login_guard (
+    user_id BIGINT PRIMARY KEY,
+    failures INT NOT NULL,
+    window_started_at DATETIME(6) NOT NULL,
+    locked_until DATETIME(6) NULL,
+    CONSTRAINT fk_admin_login_guard_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

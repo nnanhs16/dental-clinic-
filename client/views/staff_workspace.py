@@ -1,12 +1,12 @@
 """Shared Dental Care workspace for personnel and system administration."""
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from client.views.components.sidebar import Sidebar
 from client.views.components.stat_card import StatCard
+from client.views.staff_theme import staff_palette
 
 
 class StaffWorkspace(QMainWindow):
@@ -26,9 +26,12 @@ class StaffWorkspace(QMainWindow):
                                          border-color: #278F8B; font-weight: bold; }
             QPushButton[primary="true"]:hover { background: #187B76; }
             QPushButton:disabled { color: #8296B2; }
-            QLineEdit, QComboBox { background: white; color: #334155;
+            QLineEdit, QComboBox, QDateEdit, QDateTimeEdit { background: white; color: #334155;
                                   border: 1px solid #D9DEE7; border-radius: 6px; padding: 6px; }
             QLineEdit { placeholder-text-color: #64748B; }
+            QDateEdit QLineEdit, QDateTimeEdit QLineEdit {
+                background: transparent; color: #334155; border: 0; padding: 0;
+            }
             QComboBox QAbstractItemView { background: white; color: #334155;
                                           selection-background-color: #DDF3F0; selection-color: #155E59; }
             QTableWidget { background: white; color: #334155; alternate-background-color: #F4F6F9;
@@ -43,21 +46,7 @@ class StaffWorkspace(QMainWindow):
 
     def __init__(self, title, user=None):
         super().__init__()
-        palette = self.palette()
-        for role, color in {
-            QPalette.ColorRole.Window: "#F4F6F9",
-            QPalette.ColorRole.WindowText: "#334155",
-            QPalette.ColorRole.Base: "#FFFFFF",
-            QPalette.ColorRole.AlternateBase: "#F4F6F9",
-            QPalette.ColorRole.Text: "#334155",
-            QPalette.ColorRole.PlaceholderText: "#64748B",
-            QPalette.ColorRole.Button: "#FFFFFF",
-            QPalette.ColorRole.ButtonText: "#172B4D",
-            QPalette.ColorRole.Highlight: "#DDF3F0",
-            QPalette.ColorRole.HighlightedText: "#155E59",
-        }.items():
-            palette.setColor(role, QColor(color))
-        self.setPalette(palette)
+        self.setPalette(staff_palette(self.palette()))
         self.setWindowTitle(f"Dental Care - {title}")
         self.resize(1250, 750)
         self.setMinimumSize(1000, 650)

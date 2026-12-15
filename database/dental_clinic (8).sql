@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 15, 2026 lúc 11:35 AM
+-- Thời gian đã tạo: Th12 15, 2026 lúc 12:23 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.1.25
 
@@ -161,7 +161,39 @@ INSERT INTO `admin_audit` (`id`, `occurred_at`, `user_id`, `action`, `outcome`, 
 (97, '2026-12-15 17:28:56.859550', 13, 'login', 'OK', NULL),
 (98, '2026-12-15 17:32:53.997398', 8, 'login', 'OK', NULL),
 (99, '2026-12-15 17:33:39.617234', 10, 'login', 'OK', NULL),
-(100, '2026-12-15 17:34:07.548678', 7, 'login', 'OK', NULL);
+(100, '2026-12-15 17:34:07.548678', 7, 'login', 'OK', NULL),
+(101, '2026-12-15 17:43:58.429426', 13, 'login', 'OK', NULL),
+(102, '2026-12-15 18:03:17.973955', NULL, 'demo_seed', 'OK', 'MOD10-MOD11 sample data'),
+(103, '2026-12-15 18:05:01.265980', NULL, 'login', 'DENIED', NULL),
+(104, '2026-12-15 18:11:12.365419', 14, 'login', 'OK', NULL),
+(105, '2026-12-15 18:11:21.513471', 14, 'logout', 'OK', NULL),
+(106, '2026-12-15 18:11:32.813415', 15, 'login', 'OK', NULL),
+(107, '2026-12-15 18:11:32.942888', 15, 'admin_dashboard', 'OK', NULL),
+(108, '2026-12-15 18:11:39.654613', 15, 'admin_accounts', 'OK', NULL),
+(109, '2026-12-15 18:11:46.842993', 15, 'admin_catalog', 'OK', NULL),
+(110, '2026-12-15 18:11:49.053487', 15, 'admin_backups', 'OK', NULL),
+(111, '2026-12-15 18:11:49.973871', 15, 'admin_sessions', 'OK', NULL),
+(112, '2026-12-15 18:11:50.861106', 15, 'admin_backups', 'OK', NULL),
+(113, '2026-12-15 18:11:53.296299', 15, 'admin_backups', 'OK', NULL),
+(114, '2026-12-15 18:11:54.661620', 15, 'admin_sessions', 'OK', NULL),
+(115, '2026-12-15 18:12:03.602599', 15, 'admin_backups', 'OK', NULL),
+(116, '2026-12-15 18:12:06.727942', 15, 'admin_catalog', 'OK', NULL),
+(117, '2026-12-15 18:12:07.721462', 15, 'admin_settings', 'OK', NULL),
+(118, '2026-12-15 18:12:08.451967', 15, 'admin_accounts', 'OK', NULL),
+(119, '2026-12-15 18:12:09.264326', 15, 'admin_dashboard', 'OK', NULL),
+(120, '2026-12-15 18:12:09.873012', 15, 'admin_dashboard', 'OK', NULL),
+(121, '2026-12-15 18:12:10.664032', 15, 'admin_dashboard', 'OK', NULL),
+(122, '2026-12-15 18:12:13.514311', 15, 'admin_dashboard', 'OK', NULL),
+(123, '2026-12-15 18:12:14.010383', 15, 'admin_dashboard', 'OK', NULL),
+(124, '2026-12-15 18:12:14.837151', 15, 'admin_accounts', 'OK', NULL),
+(125, '2026-12-15 18:12:15.455973', 15, 'admin_settings', 'OK', NULL),
+(126, '2026-12-15 18:12:17.311540', 15, 'admin_catalog', 'OK', NULL),
+(127, '2026-12-15 18:12:24.729603', 15, 'admin_backups', 'OK', NULL),
+(128, '2026-12-15 18:12:33.293209', 15, 'admin_backups', 'OK', NULL),
+(129, '2026-12-15 18:12:34.422476', 15, 'admin_accounts', 'OK', NULL),
+(130, '2026-12-15 18:12:52.518106', 15, 'admin_settings', 'OK', NULL),
+(131, '2026-12-15 18:12:53.167392', 15, 'admin_catalog', 'OK', NULL),
+(132, '2026-12-15 18:12:54.577454', 15, 'admin_backups', 'OK', NULL);
 
 -- --------------------------------------------------------
 
@@ -183,7 +215,9 @@ CREATE TABLE `admin_catalog` (
 INSERT INTO `admin_catalog` (`id`, `category`, `label`, `is_active`) VALUES
 (1, 'Vị trí tuyển dụng', 'Phụ tá nha khoa', 1),
 (2, 'Vị trí tuyển dụng', 'Lễ tân', 1),
-(3, 'Phòng phỏng vấn', 'Phòng demo A', 1);
+(3, 'Phòng phỏng vấn', 'Phòng demo A', 1),
+(4, 'Phòng phỏng vấn', 'Phòng demo B', 1),
+(5, 'Vị trí tuyển dụng', 'Bác sĩ nha khoa', 1);
 
 -- --------------------------------------------------------
 
@@ -219,6 +253,18 @@ CREATE TABLE `admin_settings` (
   `setting_key` varchar(40) NOT NULL,
   `setting_value` int(11) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `admin_settings`
+--
+
+INSERT INTO `admin_settings` (`setting_key`, `setting_value`) VALUES
+('backup_hour', -1),
+('catalog_page_size', 100),
+('login_attempt_limit', 5),
+('login_lock_minutes', 15),
+('password_min_length', 8),
+('session_minutes', 480);
 
 -- --------------------------------------------------------
 
@@ -1181,6 +1227,13 @@ CREATE TABLE `recruitment_room_slots` (
   `room_key` varchar(160) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Đang đổ dữ liệu cho bảng `recruitment_room_slots`
+--
+
+INSERT INTO `recruitment_room_slots` (`candidate_id`, `slot_at`, `room_key`) VALUES
+(2, '2026-12-15 15:23:07', 'phòng demo a');
+
 -- --------------------------------------------------------
 
 --
@@ -1298,7 +1351,9 @@ INSERT INTO `users` (`id`, `password`, `last_login`, `is_superuser`, `username`,
 (10, 'pbkdf2_sha256$720000$AI25V6WhW3zB71Xx$bw2ANRypOmRYWroPaksXaiSjEy6OHo6UzxrK7oSOvWk=', NULL, 0, 'assistant01', 'Phụ tá', 'Nha khoa', 'assistant01@gmail.com', 0, 1, '2026-12-13 16:05:49.304870', 'DENTAL_ASSISTANT', NULL, '2026-12-13 16:05:49.304870', '2026-12-13 16:05:49.304870', 0, 0),
 (11, 'pbkdf2_sha256$720000$5gU0e-5sD0yCitA3$ylwnd3gJ4TlbZ7ZPB/KdfHSsP7u4RJnKQQU4AK3BZl8=', NULL, 0, 'reception01', 'Le tan', '', 'reception01@dental.local', 0, 1, '2026-12-08 23:36:40.419539', 'RECEPTIONIST', NULL, '2026-12-08 23:36:40.419539', '2026-12-08 23:36:40.419539', 0, 0),
 (12, 'pbkdf2_sha256$720000$ds0tTL1Ow2NDAbUn$sf/IhDPWe4piCO8fDUUA1T1GzhHlOEh60q1OQgrggh8=', NULL, 0, 'Thùy Linh', 'Linh', 'Nguyễn Thùy', 'linhnguyen@gmail.com', 0, 1, '2026-12-09 10:48:33.086179', 'NURSE', NULL, '2026-12-09 10:48:33.086179', '2026-12-09 10:48:33.086179', 0, 0),
-(13, 'pbkdf2_sha256$720000$EZP5nV7X7FcAOzVbQAsLOt$QDx9PbkL5ru+WHY0L7znIpAYEVN+wfNXObn/nNUuNZM=', NULL, 0, 'manager01', 'Dental', 'Manager', 'manager01@gmail.com', 0, 1, '2026-12-15 16:45:14.517347', 'CLINIC_MANAGER', NULL, '2026-12-15 16:45:14.517347', '2026-12-15 16:45:14.517347', 1, 0);
+(13, 'pbkdf2_sha256$720000$EZP5nV7X7FcAOzVbQAsLOt$QDx9PbkL5ru+WHY0L7znIpAYEVN+wfNXObn/nNUuNZM=', NULL, 0, 'manager01', 'Dental', 'Manager', 'manager01@gmail.com', 0, 1, '2026-12-15 16:45:14.517347', 'CLINIC_MANAGER', NULL, '2026-12-15 16:45:14.517347', '2026-12-15 16:45:14.517347', 1, 0),
+(14, 'pbkdf2_sha256$720000$EZP5nV7X7FcAOzVbQAsLOt$QDx9PbkL5ru+WHY0L7znIpAYEVN+wfNXObn/nNUuNZM=', NULL, 0, 'nhansu_demo', '', '', 'nhansu_demo@gmail.com', 0, 1, '0000-00-00 00:00:00.000000', 'HR_STAFF', NULL, '0000-00-00 00:00:00.000000', '0000-00-00 00:00:00.000000', 0, 0),
+(15, 'pbkdf2_sha256$720000$EZP5nV7X7FcAOzVbQAsLOt$QDx9PbkL5ru+WHY0L7znIpAYEVN+wfNXObn/nNUuNZM=', NULL, 1, 'admin_demo', '', '', 'admin_demo@gmail.com', 0, 1, '0000-00-00 00:00:00.000000', 'SYSTEM_ADMIN', NULL, '0000-00-00 00:00:00.000000', '0000-00-00 00:00:00.000000', 0, 0);
 
 -- --------------------------------------------------------
 
@@ -1751,13 +1806,13 @@ ALTER TABLE `administrative_records`
 -- AUTO_INCREMENT cho bảng `admin_audit`
 --
 ALTER TABLE `admin_audit`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=101;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=133;
 
 --
 -- AUTO_INCREMENT cho bảng `admin_catalog`
 --
 ALTER TABLE `admin_catalog`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT cho bảng `appointments`
@@ -1979,7 +2034,7 @@ ALTER TABLE `supplies`
 -- AUTO_INCREMENT cho bảng `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
 
 --
 -- AUTO_INCREMENT cho bảng `users_groups`

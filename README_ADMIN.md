@@ -19,13 +19,22 @@ mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
    `python -m server.setup_admin admin`. Để tạo quản trị gốc mới, truyền tên tài
    khoản mới và `--email`. Công cụ nhập mật khẩu ẩn trên máy chủ.
 4. Để tạo tài khoản quản lý phòng khám trên mỗi database, chạy:
+
    `python -m server.setup_manager --username Manager --full-name "Manager" --email manager@example.com`.
+
    Công cụ yêu cầu nhập mật khẩu ẩn, tạo hồ sơ nhân viên tương ứng và không
    ghi mật khẩu mặc định vào code hay SQL. Username và email phải chưa được sử dụng.
-5. Chạy `python -m server.socket_server`, mở Client bằng
-   `python -m client.patient_main` rồi đăng nhập bằng tài khoản quản trị.
-   Dùng localhost hoặc tunnel được mã hóa khi quản trị qua máy khác. Giao
-   thức TCP của dự án không có TLS tích hợp.
+
+5. Chạy Socket Server:
+
+   `python -m server.socket_server`
+
+6. Mở Client bằng lệnh:
+
+   `python -m client.patient_main`
+
+   Client sử dụng luồng đăng nhập TCP chung. Tài khoản có role
+   `SYSTEM_ADMIN` được chuyển đến màn hình quản trị hệ thống.
 
 ## Phạm vi
 
@@ -54,3 +63,17 @@ mở [quy trình tuyển dụng MOD-10](README_RECRUITMENT.md).
 - Bản sao chứa bảng và dữ liệu. Kiểm tra bản phục hồi trên cơ sở dữ liệu
   riêng trước khi chuyển cấu hình triển khai. Nếu phục hồi thất bại giữa
   chừng, dùng một cơ sở dữ liệu đích trống cho lần tiếp theo.
+
+### Khóa tạm và sao lưu theo lịch
+
+Mục **Phiên và bảo mật** cho phép đặt số lần sai và thời gian khóa tạm. Mặc
+định tài khoản hoạt động bị khóa tạm 15 phút sau 5 lần sai trong khoảng
+theo dõi. Chạy lại `database/mod11_admin.sql` để thêm bảng theo dõi trước
+khi khởi động phiên bản mới.
+
+Mục **Sao lưu và phục hồi → Lịch sao lưu** đặt giờ theo đồng hồ của cơ sở dữ
+liệu. Mặc định lịch tắt. Khi bật, Socket Server sẽ tạo một bản sao SQL mỗi
+ngày ở lần kiểm tra đầu tiên từ giờ đã chọn. Màn hình hiển thị kết quả lần
+gần nhất. Nếu lần chạy thất bại, quản trị viên có thể sao lưu thủ công sau
+khi xử lý nguyên nhân. Bản sao này là bản dump đầy đủ theo lịch. Sao lưu
+binlog và phục hồi theo từng thời điểm cần cấu hình ở tầng MySQL/MariaDB.
