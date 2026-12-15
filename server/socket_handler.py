@@ -988,10 +988,9 @@ class SocketRequestHandler:
                 FROM medical_records m
                 JOIN users d ON d.id = m.doctor_id
                 WHERE m.patient_id = %s
-                  AND m.appointment_id = %s
-                ORDER BY m.examination_date DESC
+                ORDER BY m.examination_date DESC, m.id DESC
                 """,
-                (appointment["patient_id"], appointment_id),
+                (appointment["patient_id"],),
             )
 
             history = cursor.fetchall()

@@ -462,8 +462,8 @@ class AppointmentsPage(BasePage):
                 "#6D28D9",
             )
             history_button.clicked.connect(
-                lambda checked=False, aid=appointment_id:
-                    self.show_patient_medical_history(aid)
+                lambda checked=False,  appt=dict(appointment):
+                    self.show_patient_medical_history(appt)
             )
 
             detail_layout.addWidget(support_button)
@@ -560,20 +560,23 @@ class AppointmentsPage(BasePage):
 
     # ==================== LỊCH SỬ BỆNH ÁN ====================
 
-    def show_patient_medical_history(self, appointment_id):
-        """Lấy và hiển thị lịch sử khám trước đó của bệnh nhân."""
+    def show_patient_medical_history(self, appointment):
+        """Lấy toàn bộ lịch sử bệnh án theo bệnh nhân."""
 
-        if not appointment_id:
+        patient_id = (
+            appointment.get("patient_id")
+            or appointment.get("patient")
+        )
+
+        if not patient_id:
             QMessageBox.warning(
                 self,
                 "Lịch sử bệnh án",
-                "Không tìm thấy mã lịch hẹn.",
+                "Không tìm thấy mã bệnh nhân.",
             )
             return
 
-        result = self.controller.get_patient_medical_history(
-            appointment_id
-        )
+        result = self.controller.get_patient_medical_history(patient_id)
 
         if not result["success"]:
             QMessageBox.warning(
