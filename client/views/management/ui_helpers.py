@@ -125,56 +125,66 @@ def safe_text(value, default="—"):
 def make_button(text, variant="primary"):
     styles = {
         "primary": (
-            "background-color: #258F8A; color: white; border: none; "
-            "border-radius: 6px; padding: 8px 14px; font-weight: bold;"
+            "background-color: #258F8A; color: white; border: 1px solid #258F8A; "
+            "border-radius: 6px; padding: 8px 14px; font-weight: 600;"
         ),
         "secondary": (
-            "background-color: #E2E8F0; color: #1E293B; border: none; "
-            "border-radius: 6px; padding: 8px 14px; font-weight: bold;"
+            "background-color: white; color: #172B4D; border: 1px solid #D5DEE8; "
+            "border-radius: 6px; padding: 8px 14px; font-weight: 600;"
         ),
         "success": (
-            "background-color: #16A34A; color: white; border: none; "
-            "border-radius: 6px; padding: 8px 14px; font-weight: bold;"
+            "background-color: #16836F; color: white; border: 1px solid #16836F; "
+            "border-radius: 6px; padding: 8px 14px; font-weight: 600;"
         ),
         "danger": (
-            "background-color: #DC2626; color: white; border: none; "
-            "border-radius: 6px; padding: 8px 14px; font-weight: bold;"
+            "background-color: #B9424B; color: white; border: 1px solid #B9424B; "
+            "border-radius: 6px; padding: 8px 14px; font-weight: 600;"
         ),
         "warning": (
-            "background-color: #D97706; color: white; border: none; "
-            "border-radius: 6px; padding: 8px 14px; font-weight: bold;"
+            "background-color: #A96516; color: white; border: 1px solid #A96516; "
+            "border-radius: 6px; padding: 8px 14px; font-weight: 600;"
         ),
     }
     btn = QPushButton(text)
     btn.setCursor(Qt.CursorShape.PointingHandCursor)
-    btn.setMinimumHeight(34)
-    btn.setStyleSheet(f"QPushButton {{ {styles.get(variant, styles['primary'])} }}")
+    btn.setMinimumHeight(38)
+    btn.setStyleSheet(f"""
+        QPushButton {{ {styles.get(variant, styles['primary'])} }}
+        QPushButton:hover {{ border-color: #172B4D; }}
+        QPushButton:pressed {{ padding-top: 9px; }}
+        QPushButton:disabled {{
+            background-color: #E8EDF2;
+            color: #8290A2;
+            border-color: #E0E6EC;
+        }}
+    """)
     return btn
 
 
 def make_kpi_card(title, value_text="0", subtitle_text="", icon=""):
     card = QFrame()
     card.setObjectName("kpiCard")
-    card.setMinimumHeight(112)
+    card.setMinimumHeight(124)
     card.setStyleSheet("""
         QFrame#kpiCard {
-            background-color: white;
+            background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
-            border-radius: 10px;
+            border-radius: 9px;
         }
     """)
     layout = QVBoxLayout(card)
-    layout.setContentsMargins(16, 12, 16, 12)
-    layout.setSpacing(6)
+    layout.setContentsMargins(18, 14, 18, 14)
+    layout.setSpacing(7)
 
     title_lbl = QLabel(f"{icon}  {title}".strip())
-    title_lbl.setStyleSheet("color: #64748B; font-size: 13px; background: transparent;")
+    title_lbl.setStyleSheet("color: #52647A; font-size: 13px; background: transparent;")
 
     value_lbl = QLabel(value_text)
-    value_lbl.setStyleSheet("color: #172B4D; font-size: 22px; font-weight: bold; background: transparent;")
+    value_lbl.setStyleSheet("color: #172B4D; font-size: 24px; font-weight: 700; background: transparent;")
 
     sub_lbl = QLabel(subtitle_text)
-    sub_lbl.setStyleSheet("color: #258F8A; font-size: 12px; background: transparent;")
+    sub_lbl.setWordWrap(True)
+    sub_lbl.setStyleSheet("color: #52647A; font-size: 12px; background: transparent;")
 
     layout.addWidget(title_lbl)
     layout.addWidget(value_lbl)
@@ -190,28 +200,43 @@ def style_table(table: QTableWidget, headers: list[str]):
     table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
     table.verticalHeader().setVisible(False)
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    table.verticalHeader().setDefaultSectionSize(38)
+    table.horizontalHeader().setMinimumSectionSize(90)
+    table.horizontalHeader().setDefaultSectionSize(120)
+    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+    table.horizontalHeader().setStretchLastSection(True)
     table.setAlternatingRowColors(True)
+    table.setWordWrap(False)
+    table.setHorizontalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
+    table.setVerticalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
+    table.setMinimumHeight(260)
     table.setStyleSheet("""
         QTableWidget {
             background-color: white;
-            alternate-background-color: #F8FAFC;
+            alternate-background-color: #F5F8FB;
             border: 1px solid #E2E8F0;
-            border-radius: 8px;
-            gridline-color: #E2E8F0;
-            color: #1E293B;
+            border-radius: 7px;
+            gridline-color: #EDF1F5;
+            color: #26364A;
             font-size: 13px;
+            selection-background-color: #DDF3F0;
+            selection-color: #155E59;
         }
         QHeaderView::section {
-            background-color: #EEF2F6;
-            color: #334155;
-            padding: 9px;
+            background-color: #E8EFF6;
+            color: #172B4D;
+            padding: 10px 8px;
             border: none;
             font-weight: bold;
+            border-bottom: 1px solid #D8E1EA;
         }
         QTableWidget::item:selected {
-            background-color: #D8F0EE;
-            color: #172B4D;
+            background-color: #DDF3F0;
+            color: #155E59;
+        }
+        QTableCornerButton::section {
+            background-color: #E8EFF6;
+            border: none;
         }
     """)
 

@@ -92,7 +92,7 @@ class OwnerDashboardPage(BasePage):
 
         ann_title = QLabel("Thông báo nội bộ mới nhất")
         ann_title.setStyleSheet("font-size: 15px; font-weight: bold; color: #172B4D;")
-        self.main_layout.addWidget(ann_title)
+        self.add_content(ann_title)
         self.ann_table = QTableWidget()
         style_table(self.ann_table, ["Tiêu đề", "Phân loại", "Đối tượng", "Ghim", "Người đăng", "Ngày tạo"])
         self.ann_table.setMaximumHeight(190)

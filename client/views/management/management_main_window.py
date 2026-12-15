@@ -52,6 +52,35 @@ class ManagementMainWindow(QMainWindow):
         }.items():
             palette.setColor(role, QColor(color))
         self.setPalette(palette)
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #F4F6F9;
+            }
+            QTabWidget::pane {
+                background-color: #FFFFFF;
+                border: 1px solid #E2E8F0;
+                border-radius: 7px;
+                top: -1px;
+            }
+            QTabBar::tab {
+                background-color: #E8EFF6;
+                color: #40536B;
+                padding: 9px 15px;
+                margin-right: 4px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+            }
+            QTabBar::tab:hover {
+                background-color: #DCE7F1;
+            }
+            QTabBar::tab:selected {
+                background-color: #FFFFFF;
+                color: #176F6B;
+                font-weight: 600;
+                border: 1px solid #E2E8F0;
+                border-bottom: 2px solid #258F8A;
+            }
+        """)
 
         role_title = ROLE_LABELS.get(self.role, "Quản trị & Điều hành")
         self.setWindowTitle(f"Dental Care - {role_title}")
@@ -71,18 +100,27 @@ class ManagementMainWindow(QMainWindow):
 
         # Sidebar
         sidebar = QWidget()
+        sidebar.setObjectName("managementSidebar")
         sidebar.setFixedWidth(255)
-        sidebar.setStyleSheet("QWidget { background-color: #172B4D; }")
+        sidebar.setStyleSheet(
+            "QWidget#managementSidebar { background-color: #172B4D; }"
+        )
 
         sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(15, 22, 15, 15)
-        sidebar_layout.setSpacing(6)
+        sidebar_layout.setContentsMargins(15, 22, 15, 16)
+        sidebar_layout.setSpacing(7)
 
         brand_label = QLabel(f"DENTAL CARE\n{role_title.upper()}")
         brand_label.setWordWrap(True)
-        brand_label.setStyleSheet(
-            "QLabel { color: white; font-size: 17px; font-weight: bold; background: transparent; }"
-        )
+        brand_label.setStyleSheet("""
+            QLabel {
+                color: white;
+                font-size: 16px;
+                font-weight: 700;
+                background: transparent;
+                padding: 0 3px;
+            }
+        """)
         sidebar_layout.addWidget(brand_label)
         sidebar_layout.addSpacing(18)
 
@@ -119,9 +157,14 @@ class ManagementMainWindow(QMainWindow):
         display_name = self.user_data.get("full_name") or self.user_data.get("username") or "Quản trị viên"
         account_label = QLabel(display_name)
         account_label.setWordWrap(True)
-        account_label.setStyleSheet(
-            "QLabel { color: white; font-size: 13px; background: transparent; padding: 2px 4px 10px 4px; }"
-        )
+        account_label.setStyleSheet("""
+            QLabel {
+                color: #F8FAFC;
+                font-size: 13px;
+                background: transparent;
+                padding: 2px 4px 10px 4px;
+            }
+        """)
         sidebar_layout.addWidget(account_label)
 
         logout_btn = QPushButton("↪   Đăng xuất")
@@ -136,9 +179,13 @@ class ManagementMainWindow(QMainWindow):
                 border-radius: 6px;
                 background: transparent;
                 font-size: 13px;
+                padding: 9px 12px;
             }
             QPushButton:hover {
-                background-color: #29466F;
+                background-color: #233D62;
+            }
+            QPushButton:pressed {
+                background-color: #203758;
             }
         """)
         logout_btn.clicked.connect(self.logout_requested.emit)
@@ -181,19 +228,22 @@ class ManagementMainWindow(QMainWindow):
         button.setCheckable(True)
         button.setStyleSheet("""
             QPushButton {
-                color: white;
+                color: #E7EEF7;
                 text-align: left;
-                padding: 9px 12px;
-                border: none;
+                padding: 9px 10px;
+                border: 1px solid transparent;
+                border-left: 3px solid transparent;
                 border-radius: 6px;
                 background: transparent;
                 font-size: 13px;
             }
             QPushButton:hover {
-                background-color: #29466F;
+                background-color: #233D62;
             }
             QPushButton:checked {
-                background-color: #258F8A;
+                color: white;
+                background-color: #245A68;
+                border-left: 3px solid #6EE7D8;
                 font-weight: bold;
             }
         """)
