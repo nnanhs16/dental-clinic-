@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 15, 2026 lúc 12:23 PM
+-- Thời gian đã tạo: Th12 15, 2026 lúc 07:36 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.1.25
 
@@ -305,10 +305,11 @@ INSERT INTO `appointments` (`id`, `service_name`, `appointment_datetime`, `reaso
 (14, 'Khám răng tổng quát', '2026-12-14 09:00:00.000000', 'đau răng', 'PENDING', '2026-12-13 02:31:09.553267', '2026-12-13 05:04:07.967568', 3, 5),
 (15, 'Khám răng tổng quát', '2026-12-14 08:00:00.000000', 'đau răng', 'CANCELLED', '2026-12-13 05:04:13.623053', '2026-12-13 05:04:23.109694', 3, 5),
 (16, 'Khám răng tổng quát', '2026-12-14 08:00:00.000000', 'dau răng', 'COMPLETED', '2026-12-13 05:04:34.361186', '2026-12-14 17:05:57.352661', 3, 5),
-(20, 'Khám răng tổng quát', '2026-12-15 08:17:52.837000', 'đau răng', 'PENDING', '2026-12-13 22:00:53.324346', '2026-12-14 08:17:57.500802', 3, 6),
+(20, 'Khám răng tổng quát', '2026-12-15 08:17:52.837000', 'đau răng', 'CONFIRMED', '2026-12-13 22:00:53.324346', '2026-12-16 01:25:32.938992', 3, 6),
 (21, 'Khám răng tổng quát', '2026-12-15 08:00:00.000000', 'đau răng', 'COMPLETED', '2026-12-14 08:18:34.637568', '2026-12-14 15:30:00.486361', 8, 6),
 (22, 'Tẩy trắng răng', '2026-12-14 08:00:00.000000', 'lấy cao răng', 'COMPLETED', '2026-12-13 14:56:40.289805', '2026-12-13 15:03:00.894639', 8, 5),
-(23, 'Khám răng tổng quát', '2026-12-16 08:00:00.000000', 'Đau răng', 'COMPLETED', '2026-12-13 15:35:21.036360', '2026-12-13 15:35:52.097892', 8, 5);
+(23, 'Khám răng tổng quát', '2026-12-16 08:00:00.000000', 'Đau răng', 'COMPLETED', '2026-12-13 15:35:21.036360', '2026-12-13 15:35:52.097892', 8, 5),
+(24, 'Khám răng tổng quát', '2026-12-17 00:00:00.000000', 'đau răng', 'PENDING', '2026-12-16 01:22:02.776887', '2026-12-16 01:22:02.776887', 3, 6);
 
 -- --------------------------------------------------------
 
@@ -819,6 +820,62 @@ CREATE TABLE `internal_announcements` (
 -- --------------------------------------------------------
 
 --
+-- Cấu trúc bảng cho bảng `invoices`
+--
+
+CREATE TABLE `invoices` (
+  `id` bigint(20) NOT NULL,
+  `invoice_code` varchar(30) NOT NULL,
+  `patient_id` bigint(20) NOT NULL,
+  `appointment_id` bigint(20) DEFAULT NULL,
+  `subtotal` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `discount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `total_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `paid_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `balance` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `status` varchar(20) NOT NULL DEFAULT 'UNPAID',
+  `note` text DEFAULT NULL,
+  `created_by` bigint(20) NOT NULL,
+  `issued_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `updated_at` datetime(6) NOT NULL DEFAULT current_timestamp(6) ON UPDATE current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `invoices`
+--
+
+INSERT INTO `invoices` (`id`, `invoice_code`, `patient_id`, `appointment_id`, `subtotal`, `discount`, `total_amount`, `paid_amount`, `balance`, `status`, `note`, `created_by`, `issued_at`, `updated_at`) VALUES
+(1, 'HD2026121519502074E4', 2, NULL, 100000.00, 0.00, 100000.00, 0.00, 100000.00, 'UNPAID', NULL, 11, '2026-12-15 19:50:20.365552', '2026-12-15 19:50:20.365552'),
+(2, 'HD20261215224619702A', 3, NULL, 200000.00, 0.00, 200000.00, 200000.00, 0.00, 'PAID', NULL, 11, '2026-12-15 22:46:19.623633', '2026-12-15 22:46:19.623633');
+
+-- --------------------------------------------------------
+
+--
+-- Cấu trúc bảng cho bảng `invoice_items`
+--
+
+CREATE TABLE `invoice_items` (
+  `id` bigint(20) NOT NULL,
+  `invoice_id` bigint(20) NOT NULL,
+  `service_id` bigint(20) DEFAULT NULL,
+  `description` varchar(255) NOT NULL,
+  `quantity` int(11) NOT NULL DEFAULT 1,
+  `unit_price` decimal(12,2) NOT NULL,
+  `line_total` decimal(12,2) NOT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `invoice_items`
+--
+
+INSERT INTO `invoice_items` (`id`, `invoice_id`, `service_id`, `description`, `quantity`, `unit_price`, `line_total`, `created_at`) VALUES
+(1, 1, 1, 'Khám răng tổng quát', 1, 100000.00, 100000.00, '2026-12-15 19:50:20.370052'),
+(2, 2, 2, 'Lấy cao răng', 1, 200000.00, 200000.00, '2026-12-15 22:46:19.626630');
+
+-- --------------------------------------------------------
+
+--
 -- Cấu trúc bảng cho bảng `management_permissions`
 --
 
@@ -882,7 +939,8 @@ CREATE TABLE `nurse_appointment_assignments` (
 --
 
 INSERT INTO `nurse_appointment_assignments` (`id`, `nurse_id`, `appointment_id`, `assigned_by`, `assigned_at`, `status`) VALUES
-(1, 6, 2, NULL, '2026-12-13 22:27:58.608272', 'ASSIGNED');
+(1, 6, 2, NULL, '2026-12-13 22:27:58.608272', 'ASSIGNED'),
+(2, 12, 20, NULL, '2026-12-16 01:17:21.000000', 'ASSIGNED');
 
 -- --------------------------------------------------------
 
@@ -1068,6 +1126,32 @@ INSERT INTO `patient_otp_codes` (`id`, `user_id`, `channel`, `purpose`, `code_ha
 -- --------------------------------------------------------
 
 --
+-- Cấu trúc bảng cho bảng `payments`
+--
+
+CREATE TABLE `payments` (
+  `id` bigint(20) NOT NULL,
+  `payment_code` varchar(30) NOT NULL,
+  `invoice_id` bigint(20) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `payment_method` varchar(30) NOT NULL,
+  `reference_code` varchar(100) DEFAULT NULL,
+  `note` text DEFAULT NULL,
+  `received_by` bigint(20) NOT NULL,
+  `paid_at` datetime(6) NOT NULL DEFAULT current_timestamp(6),
+  `created_at` datetime(6) NOT NULL DEFAULT current_timestamp(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Đang đổ dữ liệu cho bảng `payments`
+--
+
+INSERT INTO `payments` (`id`, `payment_code`, `invoice_id`, `amount`, `payment_method`, `reference_code`, `note`, `received_by`, `paid_at`, `created_at`) VALUES
+(1, 'GD2026121522461955C6', 2, 200000.00, 'CASH', NULL, NULL, 11, '2026-12-15 22:46:19.632385', '2026-12-15 22:46:19.632385');
+
+-- --------------------------------------------------------
+
+--
 -- Cấu trúc bảng cho bảng `purchase_requests`
 --
 
@@ -1125,7 +1209,8 @@ INSERT INTO `reception_activity_log` (`id`, `actor_id`, `appointment_id`, `actio
 (11, 4, 4, 'APPOINTMENT_STATUS', 'WAITING', '2026-12-10 00:38:53.377715'),
 (12, 4, 2, 'CHECK_IN', 'Lễ tân xác nhận bệnh nhân đã đến.', '2026-12-13 10:23:43.019629'),
 (13, 4, 2, 'CHECK_IN', 'Lễ tân xác nhận bệnh nhân đã đến.', '2026-12-13 13:15:41.899193'),
-(14, 4, 4, 'UPDATE_APPOINTMENT_STATUS', 'WAITING -> CONFIRMED', '2026-12-14 12:35:25.570548');
+(14, 4, 4, 'UPDATE_APPOINTMENT_STATUS', 'WAITING -> CONFIRMED', '2026-12-14 12:35:25.570548'),
+(15, 11, 20, 'UPDATE_APPOINTMENT_STATUS', 'PENDING -> CONFIRMED', '2026-12-16 01:25:32.944485');
 
 -- --------------------------------------------------------
 
@@ -1602,6 +1687,26 @@ ALTER TABLE `internal_announcements`
   ADD KEY `fk_announcements_creator` (`created_by`);
 
 --
+-- Chỉ mục cho bảng `invoices`
+--
+ALTER TABLE `invoices`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_invoice_code` (`invoice_code`),
+  ADD UNIQUE KEY `uq_invoice_appointment` (`appointment_id`),
+  ADD KEY `idx_invoice_patient` (`patient_id`),
+  ADD KEY `idx_invoice_status` (`status`),
+  ADD KEY `idx_invoice_issued_at` (`issued_at`),
+  ADD KEY `fk_invoice_creator` (`created_by`);
+
+--
+-- Chỉ mục cho bảng `invoice_items`
+--
+ALTER TABLE `invoice_items`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_invoice_item_invoice` (`invoice_id`),
+  ADD KEY `idx_invoice_item_service` (`service_id`);
+
+--
 -- Chỉ mục cho bảng `management_permissions`
 --
 ALTER TABLE `management_permissions`
@@ -1681,6 +1786,16 @@ ALTER TABLE `patient_notifications`
 ALTER TABLE `patient_otp_codes`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_patient_otp_user_purpose` (`user_id`,`purpose`,`expires_at`);
+
+--
+-- Chỉ mục cho bảng `payments`
+--
+ALTER TABLE `payments`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_payment_code` (`payment_code`),
+  ADD KEY `idx_payment_invoice` (`invoice_id`),
+  ADD KEY `idx_payment_paid_at` (`paid_at`),
+  ADD KEY `idx_payment_receiver` (`received_by`);
 
 --
 -- Chỉ mục cho bảng `purchase_requests`
@@ -1812,13 +1927,13 @@ ALTER TABLE `admin_audit`
 -- AUTO_INCREMENT cho bảng `admin_catalog`
 --
 ALTER TABLE `admin_catalog`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT cho bảng `appointments`
 --
 ALTER TABLE `appointments`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
 
 --
 -- AUTO_INCREMENT cho bảng `assistant_appointment_assignments`
@@ -1929,6 +2044,18 @@ ALTER TABLE `internal_announcements`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT cho bảng `invoices`
+--
+ALTER TABLE `invoices`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
+-- AUTO_INCREMENT cho bảng `invoice_items`
+--
+ALTER TABLE `invoice_items`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
 -- AUTO_INCREMENT cho bảng `medical_records`
 --
 ALTER TABLE `medical_records`
@@ -1938,7 +2065,7 @@ ALTER TABLE `medical_records`
 -- AUTO_INCREMENT cho bảng `nurse_appointment_assignments`
 --
 ALTER TABLE `nurse_appointment_assignments`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT cho bảng `operational_tasks`
@@ -1983,6 +2110,12 @@ ALTER TABLE `patient_otp_codes`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
+-- AUTO_INCREMENT cho bảng `payments`
+--
+ALTER TABLE `payments`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
 -- AUTO_INCREMENT cho bảng `purchase_requests`
 --
 ALTER TABLE `purchase_requests`
@@ -1992,7 +2125,7 @@ ALTER TABLE `purchase_requests`
 -- AUTO_INCREMENT cho bảng `reception_activity_log`
 --
 ALTER TABLE `reception_activity_log`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
 
 --
 -- AUTO_INCREMENT cho bảng `reception_intake`
@@ -2004,7 +2137,7 @@ ALTER TABLE `reception_intake`
 -- AUTO_INCREMENT cho bảng `recruitment_candidates`
 --
 ALTER TABLE `recruitment_candidates`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT cho bảng `recruitment_candidate_events`
@@ -2178,6 +2311,21 @@ ALTER TABLE `internal_announcements`
   ADD CONSTRAINT `fk_announcements_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`);
 
 --
+-- Các ràng buộc cho bảng `invoices`
+--
+ALTER TABLE `invoices`
+  ADD CONSTRAINT `fk_invoice_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`),
+  ADD CONSTRAINT `fk_invoice_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
+  ADD CONSTRAINT `fk_invoice_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+
+--
+-- Các ràng buộc cho bảng `invoice_items`
+--
+ALTER TABLE `invoice_items`
+  ADD CONSTRAINT `fk_invoice_item_invoice` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_invoice_item_service` FOREIGN KEY (`service_id`) REFERENCES `services` (`id`);
+
+--
 -- Các ràng buộc cho bảng `management_permissions`
 --
 ALTER TABLE `management_permissions`
@@ -2218,6 +2366,13 @@ ALTER TABLE `patients`
 --
 ALTER TABLE `patient_otp_codes`
   ADD CONSTRAINT `fk_patient_otp_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
+-- Các ràng buộc cho bảng `payments`
+--
+ALTER TABLE `payments`
+  ADD CONSTRAINT `fk_payment_invoice` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`),
+  ADD CONSTRAINT `fk_payment_receiver` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`);
 
 --
 -- Các ràng buộc cho bảng `purchase_requests`
