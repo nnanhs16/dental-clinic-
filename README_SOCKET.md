@@ -12,7 +12,7 @@ Mỗi gói tin có định dạng: 4 byte độ dài (network byte order) + nộ
 
 1. Mở XAMPP, bật MySQL.
 2. Vào phpMyAdmin, tạo database `dental_clinic` nếu chưa có.
-3. Import [file SQL chung của nhóm](database/dental_clinic%20%282%29.sql) vào database trống đó. File chứa các bảng cho quản lý, phụ tá, tuyển dụng và quản trị hệ thống.
+3. Import [file SQL chung của nhóm](database/dental_clinic%20%28m%E1%BB%9Bi%20nh%E1%BA%A5t%29.sql) vào database trống đó. File chứa các bảng cho quản lý, phụ tá, tuyển dụng và quản trị hệ thống.
 
 Với database đã có dữ liệu, áp dụng các migration còn thiếu theo [hướng dẫn MOD-10 và MOD-11](README_RECRUITMENT.md), đồng thời chạy `database/migrations/assistant_management_reports.sql` nếu database chưa có các bảng báo cáo/bàn giao phụ tá.
 

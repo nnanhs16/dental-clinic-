@@ -24,6 +24,11 @@ VALID_EMPLOYEE_ROLES = {
     "RECEPTIONIST",
     "STAFF",
 }
+OWNER_ASSIGNABLE_ROLES = frozenset({
+    "CLINIC_MANAGER", "HR_ADMIN", "DOCTOR", "DENTAL_ASSISTANT", "RECEPTIONIST", "STAFF",
+})
+OWNER_MANAGED_ROLES = OWNER_ASSIGNABLE_ROLES | {"NURSE", "ADMIN_STAFF"}
+
 VALID_EMPLOYMENT_TYPES = {"FULL_TIME", "PART_TIME", "CONTRACT"}
 VALID_CONTRACT_STATUSES = {"ACTIVE", "PROBATION", "RESIGNED", "SUSPENDED"}
 VALID_SHIFT_NAMES = {"MORNING", "AFTERNOON", "EVENING", "FULL_DAY"}
@@ -168,6 +173,9 @@ class ManagementRequestHandler:
 
     def handle(self, cursor, action, data, user_id):
         handlers = {
+            "mgmt_owner_permissions": ({"CLINIC_OWNER"}, self._owner_permissions),
+            "mgmt_owner_assign_role": ({"CLINIC_OWNER"}, self._owner_assign_role),
+            "mgmt_owner_save_permissions": ({"CLINIC_OWNER"}, self._owner_save_permissions),
             "mgmt_dashboard_overview": (ALL_MGMT_ROLES, self._dashboard_overview),
             "mgmt_employees": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._list_employees),
             "mgmt_create_employee": (ACCOUNT_ROLES, self._create_employee),
@@ -395,6 +403,65 @@ class ManagementRequestHandler:
     # ==========================================================
     # 2. QUẢN LÝ NHÂN VIÊN VÀ LỊCH LÀM VIỆC
     # ==========================================================
+
+    def _owner_permissions(self, cursor, data, user):
+        roles = sorted(OWNER_MANAGED_ROLES)
+        placeholders = ", ".join(["%s"] * len(roles))
+        cursor.execute(
+            "SELECT e.id AS employee_id,e.user_id,e.employee_code,e.full_name,e.department,"
+            "u.username,u.role,u.is_active FROM employees e JOIN users u ON u.id=e.user_id "
+            f"WHERE u.is_superuser=0 AND u.role IN ({placeholders}) ORDER BY e.full_name,e.id",
+            roles,
+        )
+        employees = cursor.fetchall()
+        cursor.execute("SELECT user_id,permission_code,allowed FROM management_permissions")
+        grants = {(row["user_id"], row["permission_code"]): bool(row["allowed"])
+                  for row in cursor.fetchall()}
+        for employee in employees:
+            employee["permissions"] = {
+                group: grants.get((employee["user_id"], group), True)
+                for group in management_permissions.GROUPS
+            }
+        return _ok({"employees": employees})
+
+    def _owner_assign_role(self, cursor, data, user):
+        employee_id = _parse_int(data.get("employee_id"), "Mã nhân viên", min_value=1)
+        role = str(data.get("role") or "").strip().upper()
+        if role not in OWNER_ASSIGNABLE_ROLES:
+            raise ValueError("Vai trò không thuộc danh sách được phép gán.")
+        cursor.execute(
+            "SELECT u.id,u.role,u.is_superuser,u.is_active FROM employees e "
+            "JOIN users u ON u.id=e.user_id WHERE e.id=%s FOR UPDATE", (employee_id,),
+        )
+        account = cursor.fetchone()
+        if (not account or account["role"] not in OWNER_MANAGED_ROLES
+                or account["is_superuser"] or not account["is_active"]):
+            raise PermissionError("Chỉ có thể gán vai trò cho tài khoản nhân viên đang hoạt động.")
+        cursor.execute("UPDATE users SET role=%s,updated_at=NOW(6) WHERE id=%s",
+                       (role, account["id"]))
+        return _ok({"id": account["id"]}, "Đã cập nhật vai trò.")
+
+    def _owner_save_permissions(self, cursor, data, user):
+        target = _parse_int(data.get("user_id"), "Mã tài khoản", min_value=1)
+        grants = data.get("permissions")
+        if (not isinstance(grants, dict) or not grants
+                or any(group not in management_permissions.GROUPS or type(value) is not bool
+                       for group, value in grants.items())):
+            raise ValueError("Nhóm quyền hoặc trạng thái cấp quyền không hợp lệ.")
+        cursor.execute(
+            "SELECT u.id FROM users u JOIN employees e ON e.user_id=u.id "
+            "WHERE u.id=%s AND u.role='CLINIC_MANAGER' AND u.is_active=1 AND u.is_superuser=0 "
+            "FOR UPDATE", (target,),
+        )
+        if not cursor.fetchone():
+            raise PermissionError("Chỉ có thể cập nhật quyền của Quản lý phòng khám đang hoạt động.")
+        cursor.executemany(
+            "INSERT INTO management_permissions(user_id,permission_code,allowed,changed_by) "
+            "VALUES(%s,%s,%s,%s) ON DUPLICATE KEY UPDATE allowed=VALUES(allowed),changed_by=VALUES(changed_by),"
+            "changed_at=NOW(6)",
+            [(target, group, allowed, user["id"]) for group, allowed in grants.items()],
+        )
+        return _ok({"id": target}, "Đã lưu quyền truy cập.")
 
     def _list_employees(self, cursor, data, user):
         sql = (
