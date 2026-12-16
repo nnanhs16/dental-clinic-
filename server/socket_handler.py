@@ -8,6 +8,7 @@ from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 from decimal import Decimal
 
+from server import admin_handler
 from server.database import get_connection
 from server.patient_features import issue_otp, verify_otp, refresh_reminders, tier_for_points
 
@@ -152,6 +153,25 @@ class SocketRequestHandler:
         with self.sessions_lock:
             return self.sessions.get(token)
 
+    def session_rows(self):
+        """Số phiên đang đăng nhập của từng tài khoản (dùng cho admin)."""
+        with self.sessions_lock:
+            user_ids = list(self.sessions.values())
+        return [{"user_id": uid, "sessions": user_ids.count(uid)} for uid in sorted(set(user_ids))]
+
+    def _revoke_sessions(self, target_id):
+        with self.sessions_lock:
+            self.sessions = {t: u for t, u in self.sessions.items() if u != target_id}
+
+    def _audit_admin(self, user_id, action, outcome, data, result=None):
+        """Ghi nhật ký các thao tác quản trị làm thay đổi dữ liệu."""
+        if not action.startswith(("admin_save_", "admin_create_", "admin_restore_", "admin_revoke_")):
+            return
+        info = (result or {}).get("data")
+        info = info if isinstance(info, dict) else {}
+        target = info.get("backup_id") or data.get("backup_id") or info.get("id") or data.get("id")
+        admin_handler.record_event(user_id, action, outcome, target)
+
     def handle(self, packet):
         if not isinstance(packet, dict):
             return _fail("Gói tin không hợp lệ.")
@@ -170,6 +190,10 @@ class SocketRequestHandler:
                 with connection.cursor() as cursor:
                     result = self._dispatch(cursor, connection, action, data, user_id)
                 connection.commit()
+                if action.startswith("admin_"):
+                    self._audit_admin(user_id, action, "OK" if result.get("success") else "ERROR", data, result)
+                    if action == "admin_revoke_sessions" and result.get("success"):
+                        self._revoke_sessions(result["data"]["id"])
                 if action == "login" and result.get("success"):
                     token = secrets.token_urlsafe(32)
                     result.setdefault("data", {})["session_token"] = token
@@ -179,16 +203,21 @@ class SocketRequestHandler:
                     with self.sessions_lock:
                         self.sessions.pop(session_token, None)
                 return result
-        except PermissionError as exc:
-            return _fail(str(exc))
-        except ValueError as exc:
+        except (PermissionError, ValueError) as exc:
+            self._audit_admin(user_id, action, "ERROR", data)
             return _fail(str(exc))
         except Exception as exc:
+            self._audit_admin(user_id, action, "ERROR", data)
             # Lỗi chi tiết được in ở Socket Server; không gửi SQL/credential cho Client.
             print(f"[SERVER ERROR] action={action}: {exc}")
             return _fail("Server không xử lý được yêu cầu. Kiểm tra dữ liệu hoặc kết nối database.")
 
     def _dispatch(self, cursor, connection, action, data, user_id):
+        if action.startswith("admin_"):
+            result = admin_handler.dispatch(
+                cursor, self, action[len("admin_"):], data, user_id, _hash_password
+            )
+            return _ok(result)
         if action == "login":
             return self._login(cursor, data)
         if action == "logout":
