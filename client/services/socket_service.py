@@ -278,7 +278,7 @@ class SocketService:
     # ==================== Lß╗èCH Hß║╕N ====================
 
     def create_appointment(self, data):
-        return self._call("create_appointment", data)
+        return self._call("create_appointment", data, timeout=max(self.timeout, 60))
 
     def get_appointments(self):
         return self._call("appointments")

@@ -184,16 +184,6 @@ class NursePatientPage(QWidget):
                 return
 
             appointments = result.get("data") or []
-            print("\n========== NURSE DEBUG ==========")
-            print("Ngày truy vấn:", selected_date)
-            print("Kết quả:", result)
-            print("Số lịch:", len(appointments) if isinstance(appointments, list) else "Không phải list")
-
-            if isinstance(appointments, list) and appointments:
-                print("Các key của lịch đầu tiên:", appointments[0].keys())
-                print("Lịch đầu tiên:", appointments[0])
-
-            print("================================\n")
             if not isinstance(appointments, list):
                 appointments = []
 

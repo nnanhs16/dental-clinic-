@@ -919,7 +919,7 @@ class BookingPage(QWidget):
                 QMessageBox.information(
                     self,
                     "Đặt lịch thành công",
-                    "Lịch khám của bạn đã được gửi thành công."
+                    result.get("message", "Lịch khám của bạn đã được gửi thành công.")
                 )
 
                 self.reason_input.clear()

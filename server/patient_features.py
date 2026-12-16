@@ -14,7 +14,7 @@ def _hash_otp(code, salt):
     return hashlib.sha256((salt + code).encode("utf-8")).hexdigest()
 
 
-def _send_email(to_email, subject, body):
+def _send_email(to_email, subject, body, *, timeout=20):
     host = os.getenv("SMTP_HOST", "smtp.gmail.com")
     port = int(os.getenv("SMTP_PORT", "587"))
     username = os.getenv("SMTP_USERNAME", "")
@@ -27,13 +27,13 @@ def _send_email(to_email, subject, body):
     msg["From"] = sender
     msg["To"] = to_email
     msg.set_content(body)
-    with smtplib.SMTP(host, port, timeout=20) as smtp:
+    with smtplib.SMTP(host, port, timeout=timeout) as smtp:
         smtp.starttls(context=ssl.create_default_context())
         smtp.login(username, password)
         smtp.send_message(msg)
 
 
-def send_appointment_confirmation(to_email, patient_name, appointment_id, service_name, doctor_name, appointment_datetime, reason):
+def send_appointment_confirmation(to_email, patient_name, appointment_id, service_name, doctor_name, appointment_datetime):
     """Gui email xac nhan da tiep nhan yeu cau dat lich."""
     if not to_email:
         raise ValueError("Tai khoan benh nhan chua cap nhat email.")
@@ -50,13 +50,12 @@ def send_appointment_confirmation(to_email, patient_name, appointment_id, servic
         f"Dich vu: {service_name}\n"
         f"Bac si: {doctor_name or 'Dang cap nhat'}\n"
         f"Thoi gian: {appointment_text}\n"
-        f"Ly do kham: {reason}\n"
         f"Trang thai: Dang cho xac nhan (PENDING)\n\n"
         "Luu y: Email nay xac nhan he thong da tiep nhan yeu cau, "
         "khong phai thong bao lich da duoc bac si xac nhan.\n\n"
         "Tran trong,\nDental Clinic"
     )
-    _send_email(to_email, f"Dental Clinic - Xac nhan tiep nhan lich hen #{appointment_id}", body)
+    _send_email(to_email, f"Dental Clinic - Xac nhan tiep nhan lich hen #{appointment_id}", body, timeout=5)
 
 
 def _send_sms(to_phone, body):
