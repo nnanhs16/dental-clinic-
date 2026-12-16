@@ -470,8 +470,17 @@ class SocketService:
         """Tß║ío b├ío c├ío vß║¡t t╞░ y tß║┐."""
         return self._call("assistant_create_supply_report", data)
 
-    def get_mgmt_dashboard_overview(self):
-        return self._call("mgmt_dashboard_overview")
+    def get_mgmt_dashboard_overview(self, filters=None):
+        return self._call("mgmt_dashboard_overview", filters or {})
+
+    def get_mgmt_owner_permissions(self):
+        return self._call("mgmt_owner_permissions")
+
+    def assign_mgmt_owner_role(self, employee_id, role):
+        return self._call("mgmt_owner_assign_role", {"employee_id": employee_id, "role": role})
+
+    def save_mgmt_owner_permissions(self, user_id, permissions):
+        return self._call("mgmt_owner_save_permissions", {"user_id": user_id, "permissions": permissions})
 
     def get_mgmt_employees(self, filters=None):
         return self._call("mgmt_employees", filters or {})
@@ -590,8 +599,8 @@ class SocketService:
     def get_mgmt_hr_report(self):
         return self._call("mgmt_hr_report")
 
-    def get_mgmt_executive_report(self):
-        return self._call("mgmt_executive_report")
+    def get_mgmt_executive_report(self, filters=None):
+        return self._call("mgmt_executive_report", filters or {})
 
     def get_mgmt_admin_records(self, filters=None):
         return self._call("mgmt_admin_records", filters or {})

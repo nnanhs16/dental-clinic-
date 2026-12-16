@@ -19,6 +19,9 @@ from client.views.management.hr_reports_page import HrReportsPage
 from client.views.management.manager_dashboard_page import ManagerDashboardPage
 from client.views.management.operations_tracking_page import OperationsTrackingPage
 from client.views.management.owner_dashboard_page import OwnerDashboardPage
+from client.views.management.owner_access_page import OwnerAccessPage
+from client.views.management.owner_financial_page import OwnerFinancialPage
+from client.views.management.owner_purchase_page import OwnerPurchasePage
 from client.views.management.services_catalog_page import ServicesCatalogPage
 from client.views.management.supplies_procurement_page import SuppliesProcurementPage
 from client.views.management.ui_helpers import ROLE_LABELS
@@ -158,8 +161,18 @@ class ManagementMainWindow(QMainWindow):
             self.switch_page(0)
 
     def _build_page_specs(self):
+        # Chủ phòng khám có workspace riêng đúng 5 giao diện C1-C5 của MOD-07.
+        # Không hiển thị các màn hình tác nghiệp/quản lý tài khoản của MOD-08/09.
+        if self.role == "CLINIC_OWNER":
+            return [
+                ("C1 - Dashboard tổng quan", OwnerDashboardPage),
+                ("C2 - Gán vai trò & quyền", OwnerAccessPage),
+                ("C3 - Danh mục dịch vụ & giá", ServicesCatalogPage),
+                ("C4 - Báo cáo doanh thu / chi phí", OwnerFinancialPage),
+                ("C5 - Phê duyệt mua sắm", OwnerPurchasePage),
+            ]
         specs = []
-        if self.role in {"CLINIC_OWNER", "SYSTEM_ADMIN"}:
+        if self.role == "SYSTEM_ADMIN":
             specs.append(("Dashboard Chủ phòng khám", OwnerDashboardPage))
         specs.append(("Dashboard Quản lý", ManagerDashboardPage))
         specs.append(("Nhân sự & Lịch làm việc", EmployeesSchedulePage))

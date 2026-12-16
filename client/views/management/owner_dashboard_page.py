@@ -1,5 +1,7 @@
 """Dashboard Chủ phòng khám (MOD-07)."""
 
+from PySide6.QtCore import QDate
+
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -9,6 +11,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QVBoxLayout,
     QWidget,
+    QDateEdit,
 )
 
 from client.views.base.base_page import BasePage
@@ -39,8 +42,20 @@ class OwnerDashboardPage(BasePage):
         toolbar = QHBoxLayout()
         self.rating_label = QLabel("Đánh giá dịch vụ: —")
         self.rating_label.setStyleSheet("color: #334155; font-weight: bold;")
+        self.date_from = QDateEdit()
+        self.date_from.setCalendarPopup(True)
+        self.date_from.setDisplayFormat("dd/MM/yyyy")
+        self.date_from.setDate(QDate.currentDate().addDays(-30))
+        self.date_to = QDateEdit()
+        self.date_to.setCalendarPopup(True)
+        self.date_to.setDisplayFormat("dd/MM/yyyy")
+        self.date_to.setDate(QDate.currentDate())
         refresh_btn = make_button("Làm mới", "secondary")
         refresh_btn.clicked.connect(self.load_data)
+        toolbar.addWidget(QLabel("Từ ngày:"))
+        toolbar.addWidget(self.date_from)
+        toolbar.addWidget(QLabel("Đến ngày:"))
+        toolbar.addWidget(self.date_to)
         toolbar.addWidget(self.rating_label)
         toolbar.addStretch()
         toolbar.addWidget(refresh_btn)
@@ -103,7 +118,14 @@ class OwnerDashboardPage(BasePage):
             self.reject_btn.setEnabled(False)
 
     def load_data(self):
-        result = self.controller.get_dashboard_overview()
+        if self.date_from.date() > self.date_to.date():
+            QMessageBox.warning(self, "Khoảng thời gian", "Từ ngày không được lớn hơn đến ngày.")
+            return
+        filters = {
+            "date_from": self.date_from.date().toString("yyyy-MM-dd"),
+            "date_to": self.date_to.date().toString("yyyy-MM-dd"),
+        }
+        result = self.controller.get_dashboard_overview(filters)
         if not result["success"]:
             QMessageBox.warning(self, "Dashboard Chủ phòng khám", result["message"])
             return

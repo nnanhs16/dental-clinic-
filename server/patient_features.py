@@ -33,6 +33,32 @@ def _send_email(to_email, subject, body):
         smtp.send_message(msg)
 
 
+def send_appointment_confirmation(to_email, patient_name, appointment_id, service_name, doctor_name, appointment_datetime, reason):
+    """Gui email xac nhan da tiep nhan yeu cau dat lich."""
+    if not to_email:
+        raise ValueError("Tai khoan benh nhan chua cap nhat email.")
+
+    try:
+        appointment_text = appointment_datetime.strftime("%d/%m/%Y %H:%M")
+    except AttributeError:
+        appointment_text = str(appointment_datetime)
+
+    body = (
+        f"Xin chao {patient_name or 'Quy khach'},\n\n"
+        f"Dental Clinic da tiep nhan yeu cau dat lich cua ban.\n\n"
+        f"Ma lich hen: #{appointment_id}\n"
+        f"Dich vu: {service_name}\n"
+        f"Bac si: {doctor_name or 'Dang cap nhat'}\n"
+        f"Thoi gian: {appointment_text}\n"
+        f"Ly do kham: {reason}\n"
+        f"Trang thai: Dang cho xac nhan (PENDING)\n\n"
+        "Luu y: Email nay xac nhan he thong da tiep nhan yeu cau, "
+        "khong phai thong bao lich da duoc bac si xac nhan.\n\n"
+        "Tran trong,\nDental Clinic"
+    )
+    _send_email(to_email, f"Dental Clinic - Xac nhan tiep nhan lich hen #{appointment_id}", body)
+
+
 def _send_sms(to_phone, body):
     sid = os.getenv("TWILIO_ACCOUNT_SID", "")
     token = os.getenv("TWILIO_AUTH_TOKEN", "")

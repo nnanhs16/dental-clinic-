@@ -16,6 +16,7 @@ from client.models.recruitment import RecruitmentModel
 from client.controllers.management.management_controller import ManagementController
 from client.models.management.management_model import ManagementModel
 from client.views.management.management_main_window import ManagementMainWindow
+from client.views.management.hr_admin_main_window import HRAdminMainWindow
 from client.views.system_admin import AdminWindow
 from client.views.recruitment import RecruitmentWindow
 from client.views.staff_theme import staff_palette
@@ -115,6 +116,10 @@ class PatientLoginWindow(QMainWindow):
 
         elif role == "HR_STAFF":
             window = RecruitmentWindow(RecruitmentModel(self.socket_service), user_data)
+
+        elif role in ("ADMIN_STAFF", "STAFF"):
+            controller = ManagementController(ManagementModel(self.socket_service), user_data)
+            window = HRAdminMainWindow(controller, user_data)
 
         elif role in ("CLINIC_MANAGER", "CLINIC_OWNER", "HR_ADMIN"):
             controller = ManagementController(ManagementModel(self.socket_service), user_data)

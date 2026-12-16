@@ -16,11 +16,21 @@ ROLE_LABELS = {
     "CLINIC_MANAGER": "Quản lý phòng khám",
     "HR_ADMIN": "Hành chính - Nhân sự",
     "DOCTOR": "Bác sĩ",
+    "NURSE": "Y tá / Điều dưỡng",
     "DENTAL_ASSISTANT": "Phụ tá nha khoa",
     "RECEPTIONIST": "Lễ tân",
     "STAFF": "Nhân viên",
     "SYSTEM_ADMIN": "Quản trị hệ thống",
 }
+
+# Các role nhân viên thông thường được phép thêm trong MOD-08.
+MANAGEABLE_EMPLOYEE_ROLES = (
+    "DOCTOR",
+    "NURSE",
+    "DENTAL_ASSISTANT",
+    "RECEPTIONIST",
+    "STAFF",
+)
 
 EMPLOYMENT_TYPE_LABELS = {
     "FULL_TIME": "Toàn thời gian",

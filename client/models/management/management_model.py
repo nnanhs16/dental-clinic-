@@ -5,8 +5,17 @@ class ManagementModel:
     def __init__(self, socket_service):
         self.socket_service = socket_service
 
-    def get_dashboard_overview(self):
-        return self.socket_service.get_mgmt_dashboard_overview()
+    def get_dashboard_overview(self, filters=None):
+        return self.socket_service.get_mgmt_dashboard_overview(filters)
+
+    def get_owner_permissions(self):
+        return self.socket_service.get_mgmt_owner_permissions()
+
+    def assign_owner_role(self, employee_id, role):
+        return self.socket_service.assign_mgmt_owner_role(employee_id, role)
+
+    def save_owner_permissions(self, user_id, permissions):
+        return self.socket_service.save_mgmt_owner_permissions(user_id, permissions)
 
     def get_employees(self, filters=None):
         return self.socket_service.get_mgmt_employees(filters)
@@ -102,8 +111,8 @@ class ManagementModel:
     def get_hr_report(self):
         return self.socket_service.get_mgmt_hr_report()
 
-    def get_executive_report(self):
-        return self.socket_service.get_mgmt_executive_report()
+    def get_executive_report(self, filters=None):
+        return self.socket_service.get_mgmt_executive_report(filters)
 
     def get_admin_records(self, filters=None):
         return self.socket_service.get_mgmt_admin_records(filters)

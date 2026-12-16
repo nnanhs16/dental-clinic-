@@ -22,6 +22,7 @@ from client.views.base.base_page import BasePage
 from client.views.management.ui_helpers import (
     CONTRACT_STATUS_LABELS,
     EMPLOYMENT_TYPE_LABELS,
+    MANAGEABLE_EMPLOYEE_ROLES,
     ROLE_LABELS,
     SCHEDULE_STATUS_LABELS,
     SHIFT_LABELS,
@@ -53,9 +54,9 @@ class EmployeeFormDialog(QDialog):
         self.fullname_input = QLineEdit()
 
         self.role_combo = QComboBox()
-        for code, label in ROLE_LABELS.items():
-            if code != "SYSTEM_ADMIN":
-                self.role_combo.addItem(f"{label} ({code})", code)
+        for code in MANAGEABLE_EMPLOYEE_ROLES:
+            label = ROLE_LABELS.get(code, code)
+            self.role_combo.addItem(f"{label} ({code})", code)
 
         self.dept_input = QLineEdit()
         self.dept_input.setPlaceholderText("VD: Bác sĩ, Phụ tá, Quản lý, Hành chính - Nhân sự")

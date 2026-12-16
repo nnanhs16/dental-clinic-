@@ -44,8 +44,17 @@ class ManagementController:
             "data": data,
         }
 
-    def get_dashboard_overview(self):
-        return self._normalize(self.model.get_dashboard_overview(), default_data={})
+    def get_dashboard_overview(self, filters=None):
+        return self._normalize(self.model.get_dashboard_overview(filters), default_data={})
+
+    def get_owner_permissions(self):
+        return self._normalize(self.model.get_owner_permissions(), default_data={"employees": []})
+
+    def assign_owner_role(self, employee_id, role):
+        return self._normalize(self.model.assign_owner_role(employee_id, role), default_data={})
+
+    def save_owner_permissions(self, user_id, permissions):
+        return self._normalize(self.model.save_owner_permissions(user_id, permissions), default_data={})
 
     def get_employees(self, filters=None):
         return self._normalize(self.model.get_employees(filters), default_data=[])
@@ -146,8 +155,8 @@ class ManagementController:
     def get_hr_report(self):
         return self._normalize(self.model.get_hr_report(), default_data={})
 
-    def get_executive_report(self):
-        return self._normalize(self.model.get_executive_report(), default_data={})
+    def get_executive_report(self, filters=None):
+        return self._normalize(self.model.get_executive_report(filters), default_data={})
 
     def get_admin_records(self, filters=None):
         return self._normalize(self.model.get_admin_records(filters), default_data=[])

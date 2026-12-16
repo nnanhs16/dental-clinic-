@@ -561,22 +561,58 @@ class AppointmentsPage(BasePage):
     # ==================== LỊCH SỬ BỆNH ÁN ====================
 
     def show_patient_medical_history(self, appointment):
-        """Lấy toàn bộ lịch sử bệnh án theo bệnh nhân."""
+        """Lấy lịch sử bệnh án thông qua mã lịch hẹn được chọn.
 
-        patient_id = (
-            appointment.get("patient_id")
-            or appointment.get("patient")
-        )
-
-        if not patient_id:
+        Server xác thực quyền bác sĩ bằng appointment_id và user_id trong
+        session. Không truyền patient_id vào action này.
+        """
+        if not isinstance(appointment, dict):
             QMessageBox.warning(
                 self,
                 "Lịch sử bệnh án",
-                "Không tìm thấy mã bệnh nhân.",
+                "Dữ liệu lịch hẹn không hợp lệ.",
             )
             return
 
-        result = self.controller.get_patient_medical_history(patient_id)
+        appointment_id = (
+            appointment.get("id")
+            or appointment.get("appointment_id")
+        )
+
+        if not appointment_id:
+            QMessageBox.warning(
+                self,
+                "Lịch sử bệnh án",
+                "Không tìm thấy mã lịch hẹn.",
+            )
+            return
+
+        # Quan trọng: truyền ID lịch hẹn, không truyền ID bệnh nhân.
+        result = self.controller.get_patient_medical_history(
+            appointment_id
+        )
+
+        if not isinstance(result, dict) or not result.get("success"):
+            message = (
+                result.get("message", "Không thể tải lịch sử bệnh án.")
+                if isinstance(result, dict)
+                else "Phản hồi từ server không hợp lệ."
+            )
+            QMessageBox.warning(
+                self,
+                "Lịch sử bệnh án",
+                message,
+            )
+            return
+
+        history = result.get("data") or []
+        if not isinstance(history, list):
+            QMessageBox.warning(
+                self,
+                "Lịch sử bệnh án",
+                "Dữ liệu lịch sử bệnh án không đúng định dạng.",
+            )
+            return
 
         if not result["success"]:
             QMessageBox.warning(

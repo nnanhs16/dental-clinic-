@@ -12,14 +12,15 @@ from server import management_permissions
 ALL_MGMT_ROLES = {"CLINIC_OWNER", "CLINIC_MANAGER", "HR_ADMIN"}
 EXECUTIVE_ROLES = {"CLINIC_OWNER", "CLINIC_MANAGER"}
 ACCOUNT_ROLES = {"CLINIC_MANAGER", "HR_ADMIN"}
+HR_ADMIN_STAFF_ROLES = {"ADMIN_STAFF", "STAFF"}
 RESTRICTED_ROLES = {*PROTECTED_ROLES, "HR_ADMIN"}
 
+# Các vai trò nhân viên thông thường mà Quản lý được phép tạo/cập nhật
+# trong MOD-08. Tài khoản quản trị/quản lý cấp cao vẫn do MOD-11 quản lý.
 VALID_EMPLOYEE_ROLES = {
     "DOCTOR",
+    "NURSE",
     "DENTAL_ASSISTANT",
-    "CLINIC_MANAGER",
-    "HR_ADMIN",
-    "CLINIC_OWNER",
     "RECEPTIONIST",
     "STAFF",
 }
@@ -152,17 +153,27 @@ def _require_management_user(cursor, user_id, allowed_roles):
     return user
 
 
+def _admin_staff_employee(cursor, user):
+    """Hồ sơ nhân viên gắn với tài khoản hành chính đang đăng nhập."""
+    cursor.execute(
+        "SELECT id, department FROM employees WHERE user_id=%s LIMIT 1",
+        (user["id"],),
+    )
+    return cursor.fetchone()
+
+
+
 class ManagementRequestHandler:
     """Điều phối các action mgmt_* cho MOD-07, MOD-08, MOD-09."""
 
     def handle(self, cursor, action, data, user_id):
         handlers = {
             "mgmt_dashboard_overview": (ALL_MGMT_ROLES, self._dashboard_overview),
-            "mgmt_employees": (ALL_MGMT_ROLES, self._list_employees),
+            "mgmt_employees": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._list_employees),
             "mgmt_create_employee": (ACCOUNT_ROLES, self._create_employee),
-            "mgmt_update_employee": (ALL_MGMT_ROLES, self._update_employee),
+            "mgmt_update_employee": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._update_employee),
             "mgmt_delete_employee": (ACCOUNT_ROLES, self._delete_employee),
-            "mgmt_work_schedules": (ALL_MGMT_ROLES, self._list_work_schedules),
+            "mgmt_work_schedules": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._list_work_schedules),
             "mgmt_create_work_schedule": (ALL_MGMT_ROLES, self._create_work_schedule),
             "mgmt_update_work_schedule": (ALL_MGMT_ROLES, self._update_work_schedule),
             "mgmt_delete_work_schedule": (ALL_MGMT_ROLES, self._delete_work_schedule),
@@ -171,9 +182,9 @@ class ManagementRequestHandler:
             "mgmt_update_service": (EXECUTIVE_ROLES, self._update_service),
             "mgmt_toggle_service_status": (EXECUTIVE_ROLES, self._toggle_service_status),
             "mgmt_operations_overview": (ALL_MGMT_ROLES, self._operations_overview),
-            "mgmt_tasks": (ALL_MGMT_ROLES, self._list_tasks),
+            "mgmt_tasks": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._list_tasks),
             "mgmt_create_task": (ALL_MGMT_ROLES, self._create_task),
-            "mgmt_update_task": (ALL_MGMT_ROLES, self._update_task),
+            "mgmt_update_task": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._update_task),
             "mgmt_delete_task": (ALL_MGMT_ROLES, self._delete_task),
             "mgmt_supplies": (ALL_MGMT_ROLES, self._list_supplies),
             "mgmt_create_supply": (EXECUTIVE_ROLES, self._create_supply),
@@ -189,11 +200,12 @@ class ManagementRequestHandler:
             "mgmt_update_assistant_supply_report": (EXECUTIVE_ROLES, self._update_assistant_supply_report),
             "mgmt_hr_report": (ALL_MGMT_ROLES, self._hr_report),
             "mgmt_executive_report": (EXECUTIVE_ROLES, self._executive_report),
-            "mgmt_admin_records": (ALL_MGMT_ROLES, self._list_admin_records),
-            "mgmt_create_admin_record": (ALL_MGMT_ROLES, self._create_admin_record),
+            "mgmt_admin_records": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._list_admin_records),
+            "mgmt_create_admin_record": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._create_admin_record),
             "mgmt_update_admin_record": (ALL_MGMT_ROLES, self._update_admin_record),
             "mgmt_delete_admin_record": (ALL_MGMT_ROLES, self._delete_admin_record),
-            "mgmt_announcements": (ALL_MGMT_ROLES, self._list_announcements),
+            # Nhân viên hành chính được xem thông báo nội bộ, không được tạo/sửa/xóa.
+            "mgmt_announcements": (ALL_MGMT_ROLES | HR_ADMIN_STAFF_ROLES, self._list_announcements),
             "mgmt_create_announcement": (ALL_MGMT_ROLES, self._create_announcement),
             "mgmt_update_announcement": (ALL_MGMT_ROLES, self._update_announcement),
             "mgmt_delete_announcement": (ALL_MGMT_ROLES, self._delete_announcement),
@@ -393,6 +405,8 @@ class ManagementRequestHandler:
             "FROM employees e JOIN users u ON u.id=e.user_id WHERE 1=1"
         )
         params = []
+        # H2: nhân viên hành chính được tra cứu hồ sơ nhân viên khác.
+        # Phạm vi dữ liệu nhạy cảm được loại bỏ bên dưới; không giới hạn cùng phòng ban.
         search = str(data.get("search") or "").strip()
         if search:
             sql += " AND (e.full_name LIKE %s OR e.employee_code LIKE %s OR u.username LIKE %s)"
@@ -408,7 +422,16 @@ class ManagementRequestHandler:
             params.append(contract_status)
         sql += " ORDER BY e.id DESC"
         cursor.execute(sql, params)
-        return _ok(cursor.fetchall(), "Đã tải danh sách nhân viên.")
+        rows = cursor.fetchall()
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            # Chỉ trả về các trường hành chính cần thiết cho H2.
+            # Không tiết lộ lương, ghi chú nội bộ hoặc địa chỉ của người khác.
+            for row in rows:
+                row.pop("base_salary", None)
+                row.pop("admin_document_note", None)
+                if row.get("user_id") != user["id"]:
+                    row.pop("address", None)
+        return _ok(rows, "Đã tải danh sách nhân viên.")
 
     def _create_employee(self, cursor, data, user):
         username = str(data.get("username") or "").strip()
@@ -542,6 +565,24 @@ class ManagementRequestHandler:
         cursor.execute("SELECT role, is_active, is_superuser FROM users WHERE id=%s FOR UPDATE",
                        (existing["user_id"],))
         user_row = cursor.fetchone()
+        if not user_row:
+            return _fail("Không tìm thấy tài khoản nhân viên.")
+
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            if existing["user_id"] != user["id"]:
+                return _fail("Nhân viên hành chính chỉ được cập nhật thông tin cá nhân của mình.")
+            first_name, last_name = _split_full_name(full_name)
+            now = _now_str()
+            cursor.execute(
+                "UPDATE employees SET full_name=%s, phone_number=%s, email=%s, address=%s, updated_at=%s WHERE id=%s",
+                (full_name, phone_number, email or None, address or None, now, employee_id),
+            )
+            cursor.execute(
+                "UPDATE users SET first_name=%s, last_name=%s, email=%s, phone_number=%s, updated_at=%s WHERE id=%s",
+                (first_name, last_name, email or None, phone_number, now, user["id"]),
+            )
+            return _ok({"id": employee_id}, "Đã cập nhật thông tin cá nhân.")
+
         if not user_row or user_row["is_superuser"] or user_row["role"] in RESTRICTED_ROLES:
             return _fail("Tài khoản này phải được quản lý trong MOD-11.")
         role = str(data.get("role") or user_row.get("role") or "").strip().upper()
@@ -619,14 +660,27 @@ class ManagementRequestHandler:
             "FROM work_schedules ws JOIN employees e ON e.id=ws.employee_id WHERE 1=1"
         )
         params = []
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            # H3: mặc định xem lịch bản thân; có thể chọn nhân viên khác để xem.
+            # Endpoint này chỉ đọc, không cho phép sửa/phân công lịch.
+            own_employee = _admin_staff_employee(cursor, user)
+            if not own_employee:
+                return _ok([], "Tài khoản chưa được liên kết hồ sơ nhân viên.")
+            requested_employee_id = _parse_int(
+                data.get("employee_id"), "Mã nhân viên", min_value=1, allow_none=True
+            )
+            selected_employee_id = requested_employee_id or own_employee["id"]
+            sql += " AND ws.employee_id=%s"
+            params.append(selected_employee_id)
         work_date = _parse_optional_date(data.get("work_date"), "Ngày làm việc")
         if work_date:
             sql += " AND ws.work_date=%s"
             params.append(work_date)
-        employee_id = _parse_int(data.get("employee_id"), "Mã nhân viên", min_value=1, allow_none=True)
-        if employee_id:
-            sql += " AND ws.employee_id=%s"
-            params.append(employee_id)
+        if user.get("role") not in HR_ADMIN_STAFF_ROLES:
+            employee_id = _parse_int(data.get("employee_id"), "Mã nhân viên", min_value=1, allow_none=True)
+            if employee_id:
+                sql += " AND ws.employee_id=%s"
+                params.append(employee_id)
         status = str(data.get("status") or "").strip().upper()
         if status:
             sql += " AND ws.status=%s"
@@ -884,6 +938,12 @@ class ManagementRequestHandler:
             "JOIN users u ON u.id=t.created_by WHERE 1=1"
         )
         params = []
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            own_employee = _admin_staff_employee(cursor, user)
+            if not own_employee:
+                return _ok([], "Tài khoản chưa được liên kết hồ sơ nhân viên.")
+            sql += " AND t.assigned_to_employee_id=%s"
+            params.append(own_employee["id"])
         status = str(data.get("status") or "").strip().upper()
         if status:
             sql += " AND t.status=%s"
@@ -939,6 +999,19 @@ class ManagementRequestHandler:
         existing = cursor.fetchone()
         if not existing:
             return _fail("Không tìm thấy công việc.")
+
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            own_employee = _admin_staff_employee(cursor, user)
+            if not own_employee or existing.get("assigned_to_employee_id") != own_employee["id"]:
+                return _fail("Bạn chỉ được cập nhật trạng thái công việc được giao cho mình.")
+            status = str(data.get("status", existing["status"]) or "").strip().upper()
+            if status not in {"PENDING", "IN_PROGRESS", "COMPLETED"}:
+                return _fail("Trạng thái công việc không hợp lệ.")
+            cursor.execute(
+                "UPDATE operational_tasks SET status=%s, updated_at=%s WHERE id=%s",
+                (status, _now_str(), task_id),
+            )
+            return _ok({"id": task_id}, "Đã cập nhật trạng thái công việc.")
 
         title = str(data.get("title", existing["title"]) or "").strip()
         description = str(data.get("description", existing.get("description") or "") or "").strip()
@@ -1569,6 +1642,13 @@ class ManagementRequestHandler:
             "JOIN users u ON u.id=r.created_by WHERE 1=1"
         )
         params = []
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            own_employee = _admin_staff_employee(cursor, user)
+            if not own_employee:
+                return _ok([], "Tài khoản chưa được liên kết hồ sơ nhân viên.")
+            # Chỉ xem tài liệu do mình tải lên hoặc tài liệu gắn với hồ sơ của mình.
+            sql += " AND (r.created_by=%s OR r.employee_id=%s)"
+            params.extend([user["id"], own_employee["id"]])
         record_type = str(data.get("record_type") or "").strip().upper()
         if record_type:
             sql += " AND r.record_type=%s"
@@ -1682,6 +1762,9 @@ class ManagementRequestHandler:
             "FROM internal_announcements a JOIN users u ON u.id=a.created_by WHERE 1=1"
         )
         params = []
+        # Nhân viên hành chính chỉ xem thông báo gửi toàn bộ hoặc riêng nhóm hành chính.
+        if user.get("role") in HR_ADMIN_STAFF_ROLES:
+            sql += " AND a.target_role IN ('ALL', 'ADMIN_STAFF', 'STAFF')"
         category = str(data.get("category") or "").strip().upper()
         if category:
             sql += " AND a.category=%s"
